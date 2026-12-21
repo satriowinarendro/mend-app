@@ -1,0 +1,37 @@
+# Mend
+
+A private Android companion for people who want to show up more consistently in their relationships. Choose a behavior to practice, remember specific promises and reflect on what actually happened.
+
+**Milestone · v0.1 product and design handoff**  
+The MVP requirements and design direction are ready for engineering planning. This repository contains the specification, bundled content and an interactive web prototype. Native development and device validation are ahead.
+
+[Product requirements](docs/product/PRD.md) · [Scope and decisions](docs/product/BASELINE.md) · [User flows](docs/diagrams/End-to-end.md) · [Full documentation](docs/README.md)
+
+## Try the prototype
+
+Download [Mend-Prototype.html](docs/design/Mend-Prototype.html) using the file's download button. Open the downloaded file in a browser. Everything needed for the demo is in that file. Use fictional data. Refresh clears changes. Reminders, permissions, lock and backups are simulated.
+
+| Choose a scenario | Try this |
+|---|---|
+| First open | Skip setup or find a practice from a familiar situation. |
+| Everyday | Log capacity, add a thought, then open the journal. |
+| After work | Choose Drained. Check the two due plans and the unchanged practice reminder. |
+| Busy schedule | Open four simultaneous plans. Snooze one reminder and inspect its due time. |
+| Journal | Compare one dot with four. Open a previous saved day, edit and return. |
+| My week | Trace a count to a dated answer. Correct the answer and review the result. |
+| Three months later | Find a note among 500 examples and revisit a previously active practice. |
+
+<img src="docs/design/Mend-Capacity-Picker.png" width="410" alt="Mend capacity controls with four labeled water levels">
+
+## Build from here
+
+| Question | Start here |
+|---|---|
+| What must ship? | [Feature contracts](docs/product/FEATURE_REQUIREMENTS.md) and [acceptance criteria](docs/product/ACCEPTANCE_CRITERIA.md) |
+| How do screens connect? | [Navigation](docs/design/INFORMATION_ARCHITECTURE.md), [screen states](docs/design/SCREEN_SPECIFICATIONS.md) and [module dependencies](docs/product/MODULE_IMPACTS.md) |
+| What should it look like? | [Design system](docs/design/DESIGN_SYSTEM.md) and [design inventory](docs/design/INDEX.md) |
+| What content is bundled? | [Practices](docs/content/PRACTICES.json), [questions](docs/content/CHECK_INS.md) and [editorial evidence](docs/content/REFLECTION_EVIDENCE.md) |
+| What stays private? | [Privacy requirements](docs/privacy/PRIVACY_REQUIREMENTS.md), [safety rules](docs/privacy/SAFETY_GUIDELINES.md) and [security review](docs/architecture/SECURITY.md) |
+| What comes first? | [Engineering kickoff](docs/development/KICKOFF.md), [architecture](docs/architecture/ARCHITECTURE.md) and [delivery plan](docs/development/IMPLEMENTATION_PLAN.md) |
+
+Read [AGENTS.md](AGENTS.md) before making changes. Run `python3 scripts/check_handoff.py` from the repository root to check the handoff. Keep all samples synthetic. Never commit personal journals, screenshots of real entries, credentials or backups.
