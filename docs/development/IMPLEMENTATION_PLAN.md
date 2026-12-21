@@ -6,6 +6,8 @@
 
 Review the [project structure and dependencies](../architecture/PROJECT_STRUCTURE.md) for ownership and the [testing and distribution costs](DISTRIBUTION.md) for the proposed local build and pilot options.
 
+The [database design](../architecture/DATABASE.md) defines the record boundaries. Use the [upgrade and recovery protocol](../architecture/STORAGE_RECOVERY.md) and [D01–D17 acceptance matrix](DATABASE_TESTS.md) alongside each milestone. The chosen starting point is direct SQLite with numbered migrations. Verify storage on Android before advancing.
+
 ## Delivery sequence
 
 The [backlog](BACKLOG.md) defines the units of work and acceptance IDs. A milestone is complete only when its exit evidence exists. The graph shows dependencies. The privacy and recovery path starts during foundation work.
@@ -51,7 +53,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 | Persistence | SQLCipher via Expo SQLite. Protect the device key through SecureStore. Start with direct parameterized queries, ordered migrations and [one verified connection](../architecture/DATABASE.md#m0-connection-contract). | Reassess if isolation, migration safety or query latency fails the native checks. Require the same evidence for any future wrapper. |
 | Navigation | Expo Router native stack and three native tabs. Test restoration, back, keyboard, lock and accessibility on Android. | A specific Android blocker requires a documented alternative within Router. |
 | Presentation | Use the single approved light theme, native controls where suitable and virtualized long lists. Keep stored records in repositories. | Choose a list implementation using measured 500-note behavior and accessibility. Limit additional state libraries to proven cross-screen needs. |
-| Backup | Separate portable, passphrase-protected manual exports from the device-bound database key. | A maintained library must support the target build, offline authenticated recovery, versioning and acceptable memory use. The library remains undecided. |
+| Backup | Export authenticated, versioned logical records independently of the device key. Verify a separately keyed candidate before replacing the active store. | A maintained library must support the target build, offline authenticated recovery, versioning and acceptable memory use. The library remains undecided. |
 
 ### M0 exit evidence
 

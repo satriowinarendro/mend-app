@@ -1,22 +1,99 @@
-# Proposed local schema
+# Mend Android data model
 
-All user tables are in the encrypted database. Use stable local IDs, creation/update instants and schema migrations. Store event instants alongside the original local day and zone so travel will not move recorded history.
+Engineering decision for v0.1, 21 December 2026. This is the target schema for the [Android plan](../development/IMPLEMENTATION_PLAN.md). The app has no deployed database. Table names describe responsibilities and constraints for implementation. Introduce them only as each milestone needs them.
 
-| Table group | Essential fields and rules |
+**Use one encrypted SQLite database per installation.** Use `expo-sqlite` directly, strict TypeScript repositories, bound values and reviewed numbered migrations. Keep one owner for all live queries. [Drizzle supports Expo and bundled migrations](https://orm.drizzle.team/docs/sqlite/connect-expo-sqlite). Defer it because our first risks are key handling, isolation, cross-row invariants and safe recovery. We accept manual mapping and migration review. Reconsider if schema drift or repetitive mapping causes defects. Require the same [storage tests](../development/DATABASE_TESTS.md) for any adapter.
+
+Read alongside [recovery](STORAGE_RECOVERY.md), [state ownership](STATE_MANAGEMENT.md) and the [product contract](../product/BASELINE.md). The [engineering guidance](../development/REQUIRED_SKILLS.md) informs the native build and derived views. A local query can be pending, unavailable or empty. Only a successful empty read means no records. No network cache, parallel store or analytics.
+
+## Conventions and ownership
+
+- Use opaque random text IDs generated once per intent. Bundled practices use permanent catalog IDs. Identifiable mutable records have creation and update instants plus an integer revision. Children edited together can use their parent's revision. Reject stale edits. Composite keys below replace a separate row ID where appropriate.
+- Use integer UTC milliseconds for instants, ISO calendar dates for days, minutes since midnight for wall times, IANA zone IDs and signed offset minutes for captured events. Keep event time distinct from a later edit time. A dated journal owns its original day even when editing abroad. A scheduled time may exist without a delivery time.
+- Require values by default, with absent optional values represented by null. Use checked enums, boolean checks, valid ranges, foreign keys and unique indexes. Validate real calendar dates, zone meanings, payload bounds and cross-row rules in the command and import validator. Use explicit ordering with an ID tie-breaker.
+- Bundle [practices](../content/PRACTICES.json), [prompts](../content/REFLECTION_PROMPTS.json) and [templates](../content/JOURNAL_TEMPLATES.json). Validate new references against the bundle. Historical practice IDs survive a missing catalog entry. Keep practice display labels with archived references when available. No foreign key from observations to active selections. Keep the saved wording readable. Block creation of custom practices.
+- Default to restricting parent removal. Cascade only owned children on deliberate permanent removal. Unlink associations without deleting the other record. Archiving is reversible and never cascades. Index child keys used for reverse lookups. See SQLite [foreign keys](https://www.sqlite.org/foreignkeys.html) and [partial uniqueness](https://www.sqlite.org/partialindex.html).
+
+## Preferences and practices
+
+| Table | Fields and enforced identity | Write rules |
+|---|---|---|
+| `preferences` | Single fixed row. Setup status, locale, optional private label, quiet interval, general prompt limit, category opt-ins | No account. Keep current OS permission and device lock enrollment outside portable settings. |
+| `routine_windows` | Day type, weekday, named window, local start and end. Unique per combination of day type, weekday and name | Validate overlaps and midnight wrap. Editing windows cannot move explicit deadlines. |
+| `day_choices` | Original local day as key. Optional day override, current suggestion choice and skip or rest state for that day | Refresh remaining general suggestions only. No evidence or implied outcome. |
+| `pauses` | Scope as key, start and optional end instant | Independent contact and full pauses. Full wins while active. Ending one leaves the other intact. An open-ended pause persists until deliberately lifted. |
+| `discovery_preferences` | One row per selected discovery key | Clearing these leaves practice selections and writing untouched. |
+| `practice_selections` | One row per chosen or saved practice ID. Optional private reason, behavior, cue, response and reminder override, saved order | A selection with no current period is saved. No row is needed to answer a question. Resolve defaults from bundled content. |
+| `practice_periods` | Selection ID, slot, original start day and instant, optional exclusive end instant and local closing day, captured zones | Three slots only. Unique open period per slot and per practice. Keep ended periods across returns. |
+| `daily_offers` | Original day as primary key, optional suggestion ID and version, reserved instant | Reserve before presenting any unsolicited question. Never reserve for a manual request, suppressed offer or mere open. A crash can skip an offer but cannot double it. No prose or manual topic history. |
+
+For a confirmed swap, close displaced periods first, open new ones and check the final set in one transaction. If any slot is active there must be one main. Validate no overlapping periods per slot or practice. A same-day swap can touch two practices. Count an active date once per practice, respect the exclusive end at midnight and omit inactive gaps. An explicit answer remains visible even outside those dates. Never generate missing periods from answers. See [history](../design/PRACTICE_HISTORY.md).
+
+## Notes, daily journal and review
+
+```mermaid
+erDiagram
+    NOTES ||--o{ NOTE_BLOCKS : contains
+    NOTES ||--o{ CAPACITY_EVENTS : records
+    NOTES ||--o{ NOTE_TAGS : carries
+    NOTES ||--o{ NOTE_PLAN_LINKS : links
+    PLANS ||--o{ NOTE_PLAN_LINKS : references
+```
+
+| Table | Fields and enforced identity | Write rules |
+|---|---|---|
+| `notes` | ID, kind (ordinary or journal), original local day and zone, optional category and title, optional pinned and archived instants, show-on-Today flag | Unique day only for journals, including archived journals. Unlimited ordinary notes per day. Show-on-Today requires an active pin. Unpin or archive clears that opt-in. |
+| `note_blocks` | ID, note ID, position, kind and saved instant. Unique position within note. For text, store body, optional editable timestamp and optional prompt or template provenance | Use separate ordered text blocks for an inserted question and its reply. Preserve writing on removal. Timestamp removal leaves event times intact. Ordinary details, preferences, feelings and moments use the same notes and blocks. |
+| `note_blocks` answer variant | Require practice ID, question version, original question, selected option key, original label and response instant. Unique (note ID, practice ID) for answer blocks only | Journal parent required. No body on answers or answer fields on text. Corrections preserve block ID and position. Distinguish mixed, no occasion, uncertain and absent. Never decode by option order. |
+| `note_tags` | Note ID and tag key as composite primary key. Preserve display label | Index tag then note. Search only on explicit request. |
+| `capacity_events` | ID, journal note ID, checked level, recorded instant, original zone and offset. Index note, instant, ID | Journal parent required. Record only for today. Multiple identical taps are valid. Edit only the level, undo by ID. Associated writing is an independent block. |
+| `note_plan_links` | Note ID and plan ID as composite primary key. Index reverse direction | Link existing or commit with new plan. Never copy prose automatically. Unlinking cannot change a schedule. |
+| `legacy_context` | Original record ID, source format, supported legacy kind and original label or text, optional original day and instant | Use only for recognized historical fields without a safe current mapping, including prior stress flags. Preserve for reading and export. Never feed rules, chart points or reports. Reject arbitrary payloads. |
+| `assessments` | Exact inclusive seven-day range, non-null scope key (overall or practice ID), question snapshot, selected key and label, saved instant, optional reference range | Unique range and scope. No required journal, activity or plan. A source correction cannot rewrite an impression. |
+
+**First save.** Bind every entry route to a calendar date. Within one transaction, resolve or create the parent and write the first meaningful child. Confirm restoration of an archived date before any new write there. Serialize concurrent first appends, merge independent additions and retain conflicting drafts for explicit resolution. Retry with the original IDs. Flush autosave before navigating. Display Saved only after commit. Guard undo against newer revisions.
+
+**History and search.** Show dates containing nonblank saved text, an answer or a capacity event. Exclude a now-empty shell after Undo. Keep independently linked metadata intact. Arrows skip blanks. Ordinary Notes browsing hides archives. A historical source can still lead to a protected archived entry. Index notes by archive state, original day and ID, plus pinned order. Page by the last sort key. Search bound literal text and tags inside the encrypted store, deduplicate by note before paging, omit displayed pins from the rest and return bounded previews. Profile 500 notes before adding full-text indexing.
+
+**My week.** Read seven dates by calendar arithmetic. Group surviving answer blocks by practice, question version and option key. Index practice, version and note for historical lookup. Read explicitly linked occurrences separately by their scheduled local day. Keep unknown dates unknown. No saved totals, grades or cross-source sums. Capacity is visible on Today and in the journal, never a practice or scheduling input.
+
+## Plans, occurrences and reminders
+
+```mermaid
+erDiagram
+    PLANS ||--|{ PLAN_VERSIONS : defines
+    PLAN_VERSIONS ||--o{ PLAN_OCCURRENCES : supplies
+    PLAN_OCCURRENCES o|--o{ ALERT_INTENTS : requests
+    REMINDER_SCHEDULES o|--o{ ALERT_INTENTS : requests
+    ALERT_GROUPS o|--o{ ALERT_INTENTS : groups
+```
+
+Each intent has exactly one source. A group is optional until an alert is eligible. The two diagrams share the same Plans table.
+
+| Table | Fields and enforced identity | Write rules |
+|---|---|---|
+| `plans` | ID, stable creation order, optional originating occurrence for a follow-up, optional stop boundary and optional last generated promise slot | One identity through edits. Remove optional provenance if its target disappears. No separate promise record. |
+| `plan_versions` | ID, plan ID, effective start and optional exclusive end in series order. Title, action, optional practice ID, promise flag, contact scope, cue type, optional situation or event key, scheduling mode, optional date, wall time, zone policy, repeat rule, day type and reminder choice | One initial version even for Later. Check non-overlap. Preserve prior definitions on a future edit. Keep reminder timing independent of due time. |
+| `plan_occurrences` | ID, plan and version IDs with matching composite foreign key, immutable source slot, original and effective due fields, optional instance override, explicit linked practice if any, optional outcome and recorded time, optional snooze and suppression | Unique plan plus original slot. Reference the definition that supplied this occurrence. Keep separate rows for simultaneous plans. Index open items by due day and time, and linked practice by day. |
+| `reminder_schedules` | ID, kind (general, journal or transition), enabled, private label, wall time or window, weekdays and contact scope | Transitions start empty and private. Keep desired settings when OS permission is denied. |
+| `alert_intents` | ID, exactly one occurrence or schedule reference, source revision, trigger slot, desired instant, eligibility, optional snooze override for non-plan alerts and optional group ID | Separate unique indexes per source type and trigger slot. Use a plan occurrence's own snooze for its intent. Prevent duplicate logical alerts. |
+| `alert_groups` | Opaque ID, effective delivery instant, membership revision, desired state, optional OS identifier and reconciliation state | Unique live group per delivery instant. Invalidate an old revision even if membership alone changes. Retain cancellations until reconciled. |
+| `applied_commands` | Command ID, kind, result reference, commit instant and store generation | Commit with the change. Same retry returns prior result. An intentional second tap gets a new ID. No text payloads. |
+
+**Occurrence identity.** Use a single slot for a one-time plan, a source calendar date and sequence for a repeating slot, or a deliberately recorded event ID for an event cue. A situational cue that never happens creates no failure. Include creation order and ID in tie-breaking. Represent Later without a day and Anytime with a day but no clock time. Validate this distinction on restore.
+
+**Series edits.** Generate a bounded view for the requested dates and alert horizon. Materialize before any action, override, link to an instance or notification. Persist a per-series generation cursor for scheduled promises. Catch up unresolved promised slots in bounded, restartable batches before reporting the backlog complete. Advance the cursor in the same transaction. Keep explicit historical outcomes, moves and cancellations. Never backfill a failure for an ordinary routine. A version change preserves previously addressed slots and replaces only untouched future projections. Boundaries use the original series order even if an instance later moves.
+
+| Action | Durable result |
 |---|---|
-| preferences, routine_windows | locale, optional label, quiet hours, day type, weekday, local start/end, pause scope, optional end |
-| practice_selections | Stable local practice ID, required catalog reference for new selections, optional private reason, cue, response and concise reminder. One main when active, at most two others, unlimited saved. Permit an empty selection. |
-| bundled content | Internal category and discovery keys are catalog metadata. Never use a category key as a practice identity or a user rank. |
-| plans | Stable ID, optional practice and origin, promise flag, cue, due time and zone, optional repeat rule, reminder choice, enabled state and revision. Capacity never selects a different cue. |
-| plan_occurrences | Plan ID, stable occurrence key, scheduled time, explicit outcome and revision. Unique plan plus occurrence key. Index status and due time. |
-| capacity_events | ID, level, instant, original local day and offset. Many per journal day. Index day, instant and stable ID. |
-| transition_reminders | ID, private label, local wall time, repeat days, enabled and revision. Starts empty. |
-| care_notes | category and private text. A derived item stores its own copy and optional source ID |
-| moments, reflections | kind, tags, optional private text, nullable origin. Index local day and type |
-| reminder_jobs | target kind and ID, revision, desired instant, OS ID, state. Unique active logical reminder |
-| applied_commands | idempotency key, completed instant, result reference. Bound retention |
+| Edit this occurrence | Keep its ID and source slot. Change effective values only. A moved occurrence is suppressed at its old time and appears once at its new time. |
+| Edit this and future | Close the preceding interval, add a new definition, retain earlier slots and explicit exceptions, invalidate affected alerts and reset generation from the boundary. |
+| Respond or follow up | Persist only the person's explicit outcome, such as kept, changed, missed or cancelled. Open and unknown are derived. A follow-up has a new ID. Preserve the earlier occurrence. |
+| Snooze, pause or change permission | Recalculate alert eligibility and delivery groups. Keep the due time and outcome. A stale tap must pass session, revision, access and eligibility checks. |
 
-Use transactions for practice swaps, linked writes and status plus reminder invalidation. Enforce foreign keys and enum constraints. Detach optional source references when the source is removed. Recompute summaries from original observations. Never export device secrets, OS notification IDs or transient state. Test upgrade from every supported backup version.
+Use a fixed instant for an explicitly timed one-off. Default recurring routines and transitions to local wall time. Keep one-time dates without an hour as calendar dates. Preserve original event dates through travel. For a nonexistent wall time, ask for a valid time when setting an explicit deadline. For a recurring general reminder, use the next valid local time only if still eligible. Show a recurring promise with an invalid time for review without silently moving its deadline. For a repeated time, generate one slot at the earlier offset. A reminder never changes a promise deadline. These are proposed scheduling defaults to test with the [plan fixtures](../development/DATABASE_TESTS.md).
+
+**Transactions and jobs.** Save intent changes with the command. Publish changed keys only after commit. Schedule outside the transaction using opaque group ID and revision, never note text. Reconcile the OS inventory after interruption, including a crash between scheduling and recording its ID. Preserve other members when one is snoozed. See [reminder policy](NOTIFICATIONS.md). Expire command receipts only after the retry window closes. Reject expired requests and old generations. A retry after Undo must never recreate a removed observation.
 
 ## M0 connection contract
 
@@ -28,33 +105,11 @@ Prove this proposal on a disposable device fixture before creating feature table
 4. At this SDK, `withExclusiveTransactionAsync` opens another connection. The original foreign key setting does not carry over and cannot be enabled inside that transaction. Ordinary asynchronous transactions can accidentally include unrelated queries on the same handle. The queue guards against that second risk. Verify both isolation and constraint enforcement in M0.3.
 5. Keep reads bounded to avoid delaying saves. Measure latency under the 500-note fixture before considering parallel readers. Each additional connection, including a staging store, would need independent cipher, key and integrity checks. Quiesce the live queue before closing or replacing the store.
 
-## Approved UI mapping
-
-The app presents unified lists and editors. The internal table groups describe storage responsibilities only. Expose one plan identity with optional repeat, promise, source and reminder properties. A routine that is also promised has one occurrence and one outcome per scheduled instance. Never duplicate it as a second promise. Expose a unified Notes query across preference, moment, feeling and free-text sources. Preserve source identity and avoid duplicating a single note in weekly counts.
-
-## Daily journal identity
-
-Proposed model for the single local profile. Journal notes carry a stable ID, kind, local calendar date, editable content and revision. Enforce a unique local day for journal notes only. Ordinary notes can share a date. Route all opens through the same repository. Create only after first content. Use a transaction and version checks to avoid duplicate creation or last-writer draft loss. Preserve the date key when the device changes time zones. Bind responses to the same note ID. Indexing and backup must honor the existing encryption and privacy constraints.
-
-## Review data and migration checks
-
-Associate structured answers with the original dated journal, question, answer definition and local time. A correction replaces its earlier response. Keep the originating plan occurrence ID for explicit links. Save optional weekly self-assessments independently with date, scope and selected answer. Support a review with no daily records. Keep all records in the same encrypted store and manual backup. Restore a pre-review backup with no inferred practice observations or self-assessments. Round-trip a newer fixture with revised answers and optional assessments. Verify recomputation and delete all. See [practice history](../design/PRACTICE_HISTORY.md) for the approved retention rules.
-
-## Practice migration fixtures
+## Migration compatibility
 
 Round-trip an empty setup, a single practice and three active practices with saved entries, long personal text and an existing repeating promise. Preserve original local dates, practice IDs, rank and link targets through encrypted backup and restore. For any older fixture with only an area reference, retain original records and leave ambiguous links unset. An old area cannot identify a chosen behavior. A catalogue wording change must never overwrite a private edit. Verify deletion clears sensitive local data, cancelled migration rolls back and repeated migration cannot duplicate a plan.
 
-## Practice discovery preferences and journal answers
-
-Store only selected discovery keys in encrypted local preferences. Clearing those keys leaves plans, practice choices and journal records intact. Carry preferences through manual encrypted backup and delete all. Older backups without these keys default to no preferences.
-
-Keep prose, user-editable prompt text and structured answer references as independent ordered blocks in the same note. The proposed upsert key is journal ID plus practice ID. Preserve a stable block ID and original option label and question version. Correct or remove a single answer atomically. Recompute its summary without replacing the surrounding journal. For an older backup with prose only, retain the exact writing and create zero structured answers. Keep unknown versions readable from the saved wording and do not infer compatible option keys.
-
-## Practice timeline and original dates
-
-Keep activity intervals and role changes separate from responses. Use a stable practice ID across returns, even when an answer predates activation. Preserve original local day, option keys and assessment window. Use one unique current response per journal ID and practice ID. Add mixed without changing earlier answer keys. Correct or remove at source transactionally and invalidate any summary containing that date. Keep all unrelated blocks intact. No automatic history purge. Delete all includes selections, earlier answers, intervals, assessments and derived local data.
-
-Migration fixtures must preserve original option wording from older backups, prose order, unselected answers, gaps, mixed outcomes and the same practice across reactivation. Test a correction after restore and interrupted migration rollback. Never infer activity periods from old journal text or alter the contents of a previously exported backup.
+Older backups without discovery preferences default to none. For prose-only imports preserve the writing exactly and create zero structured answers. Validate stable option keys against the saved question version. Preserve unsupported historical wording for reading and removal. Never infer active periods or achievements from text.
 
 ## Catalog update · Q228–235
 
@@ -67,3 +122,5 @@ Snapshot each answer with practice ID, original question and option wording, opt
 Attach entries to the local journal day. Insert by a stable command ID. Repeated user taps are distinct commands even within one minute. Editing a level keeps the original instant. Preserve prose in the journal independently. Avoid cascading removal into writing or practice answers.
 
 For imports containing a legacy capacity field, retain known events, original timestamps and labels. Keep Overwhelmed and prior stress flags as historical context. Never infer Drained, a pause or a new time from these values. Preserve older custom text privately. Default to the catalog reminder unless the user deliberately personalized the cue. Do not enable schedules during upgrade. Include events and schedule definitions in local backup, restore and Delete all. Reconcile device jobs against current permissions and pauses after restore.
+
+See [upgrade and replacement protocol](STORAGE_RECOVERY.md) and [acceptance evidence required](../development/DATABASE_TESTS.md).

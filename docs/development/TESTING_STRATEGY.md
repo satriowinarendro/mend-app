@@ -16,6 +16,8 @@ No schema change. Restore a previous backup with one moment, identical timestamp
 
 The web prototype review covered a single dot at compact and regular sizes, adding a second and undoing, a four-point past journal, correction from the list, a crowded seven-entry day, a prose-only date, skipped dates and return navigation. Android checks remain outstanding.
 
+The [database test matrix](DATABASE_TESTS.md) expands the native and product checks with expected results for M0 through M6. All database execution is pending.
+
 ## Engineering checkpoints
 
 Use the [current flow diagrams](../diagrams/End-to-end.md) and [acceptance criteria](../product/ACCEPTANCE_CRITERIA.md) as the test oracle. Record synthetic fixture IDs and sanitized observations. Never include keys or personal text in evidence.

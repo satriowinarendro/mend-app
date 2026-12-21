@@ -1,5 +1,7 @@
 # Security review
 
+Follow the [storage and recovery protocol](STORAGE_RECOVERY.md) for key loss, encrypted export, interrupted replacement and deletion. Verify with [D01 to D08](../development/DATABASE_TESTS.md#native-foundation-and-recovery).
+
 Threats include casual access to an unlocked device, lock-screen disclosure, lost backup files, accidental OS transfer, sensitive logs and stale local reminders. Do not promise protection against a compromised device or coercion.
 
 - Use SQLCipher and a random database key protected by SecureStore. Require a native build and verify encryption on disk. Treat the optional biometric entry lock separately from database encryption. Handle unavailable authentication and changed enrollment without wiping the database.
