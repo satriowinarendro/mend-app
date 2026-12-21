@@ -10,6 +10,8 @@ The [database design](../architecture/DATABASE.md) defines the record boundaries
 
 Use the [state and data access contract](../architecture/STATE_MANAGEMENT.md) for late reads, edit conflicts, lock transitions and autosave. Start with local React state and refresh focused queries after commit. Exercise S01–S08 as the screens land.
 
+The [development workflow](WORKFLOW.md) defines the proposed branch, dependency and CI process. Run C01–C05 after M0 automation exists. Keep signing for distribution local and verify C06 at M6. No workflow or repository settings have been enabled by this plan.
+
 ## Delivery sequence
 
 The [backlog](BACKLOG.md) defines the units of work and acceptance IDs. A milestone is complete only when its exit evidence exists. The graph shows dependencies. The privacy and recovery path starts during foundation work.
@@ -61,7 +63,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 
 | Check | Future experiment with synthetic data | Pass condition |
 |---|---|---|
-| M0.1 · Reproducible build | Record exact SDK, package, Android toolchain and device versions. Build from a clean checkout twice. | A second build starts without undocumented native edits. The release-like build cold starts in airplane mode with the development server stopped. |
+| M0.1 · Reproducible build | Record exact SDK, package, Android toolchain and device versions. Build from a clean checkout twice. Capture the [APK inspection results](WORKFLOW.md#android-variants-and-privacy) and toolchain record. | A second build starts without undocumented native edits. The release-like build cold starts in airplane mode with the development server stopped. |
 | M0.2 · Encrypted round trip | Verify SQLCipher availability on the open connection before any app schema or data writes. Set the key before reading application data. Write a fictional dated entry, close the process and reopen. | Cipher support is present, the entry survives and a plain SQLite connection cannot read the test schema. A build missing SQLCipher refuses to initialize personal storage. |
 | M0.3 · Failure and migration | Simulate lost key access, cancelled local authentication, an interrupted migration and [overlapping reads and writes](TESTING_STRATEGY.md#m03--transaction-isolation) on disposable fixtures. | No replacement key or blank store is silently created for an existing database. Preserve the previous data, allow retry and show a safe recovery route. |
 | M0.4 · Privacy boundary | Inspect the release-like merged manifest, cloud backup and device transfer rules, app switcher, logs and bundled assets. | No release internet permission, remote update dependence, private previews or automatic transfer of records and keys. Keep evidence free of personal content. |

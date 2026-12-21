@@ -1,5 +1,6 @@
 # Release checklist
 
+- [ ] The exact commit passed [verification](WORKFLOW.md#ci-contract). C06 confirms the intended signer and a successful upgrade. Record the artifact digest and inspect the packaged manifest before distribution.
 - [ ] Design review approved. All F01 to F12 scenarios and variants pass.
 - [ ] Saved data survives a restart. Migrations, restore failures and deletion are tested on device.
 - [ ] S01–S08 pass. The personal build warns before JSON export, imports only validated snapshots, clears temporary copies and requires reminder review. Reassess encrypted backups before wider testing.

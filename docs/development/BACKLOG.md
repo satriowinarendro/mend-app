@@ -8,13 +8,13 @@ D1 and D2 produced the hybrid design and [interactive prototype](../design/Mend-
 
 | Order | Scope | Depends on | Evidence |
 |---|---|---|---|
-| E1a | Confirm compatible Expo, Android, React Native and storage versions. Plan local dev and bundled release configurations. | Existing handoff | M0.1 with exact versions and clean-build result |
+| E1a | Confirm compatible Expo, Android, React Native and storage versions. Establish local development and bundled verification builds using the [build workflow](WORKFLOW.md). | Existing handoff | M0.1 with exact versions and clean-build result |
 | E1b | Prove storage initialization, protected key access and process restart on Android. | E1a | M0.2 with one synthetic record and a missing-cipher negative test |
 | E1c | Verify migration rollback, unavailable keys and safe retry. | E1b | M0.3 with original record preserved |
 | E1d | Check release permissions, offline launch, transfer exclusions, logs and preview masking. | E1a, E1b | M0.4 with merged configuration and observed behavior |
 | E1e | Verify plain JSON transfer and recovery on a clean installation. | E1b | M0.5 with a decision record, including any remaining blocker |
 
-E1a through E1d precede M1. E1e informs E7. Resolve it before using real data. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
+E1a through E1d precede M1. Introduce the shared checks and disposable build in E1a. Exercise [C01–C05](WORKFLOW.md#commissioning-checks) before making the final status required. E8 includes C06 on the locally signed candidate. E1e informs E7. Resolve it before using real data. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
 
 ## Product work · P0
 

@@ -4,6 +4,8 @@ Planning snapshot, 21 December 2026. Prices in USD, assuming existing developmen
 
 **Recommendation for Mend**. Budget $0 in Expo service fees through production. Start with local Android builds. If the target is Google Play, allow $25 once for a new eligible publisher account and plan its testing window before promising a date.
 
+For automated checks the [proposed workflow](WORKFLOW.md) uses standard GitHub-hosted Linux runners on the public repository. It avoids paid build services and artifact uploads. Recheck [GitHub billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) if visibility, storage or runner size changes. Device signing and publication remain separate.
+
 ## Android paths
 
 | When | Route | Direct fee | Constraint |

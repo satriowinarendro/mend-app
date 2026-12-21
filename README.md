@@ -9,7 +9,7 @@ The MVP requirements and design direction are documented. Engineering planning h
 
 ## Engineering planning
 
-Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [architecture decisions](docs/architecture/PROJECT_STRUCTURE.md), [testing and distribution costs](docs/development/DISTRIBUTION.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first proposed checkpoint is an encrypted offline restart on Android with synthetic data. Implementation has not started.
+Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [development workflow](docs/development/WORKFLOW.md), [architecture decisions](docs/architecture/PROJECT_STRUCTURE.md), [testing and distribution costs](docs/development/DISTRIBUTION.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first proposed checkpoint is an encrypted offline restart on Android with synthetic data. Implementation has not started.
 
 **Personal backup decision.** The app database stays encrypted. A manually exported [JSON backup](docs/diagrams/End-to-end.md#personal-backup-and-restore) is readable by anyone with the file and survives Delete all.
 
