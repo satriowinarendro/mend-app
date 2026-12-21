@@ -3,7 +3,7 @@
 - Pure TypeScript and jest-expo. Inject clock, time zone, day type and records. Test every capacity against pause, permission and a due item. Assert unchanged deadlines, deterministic output, no implied misses and stable tie-breaking.
 - React Native Testing Library. Exercise practice swaps, skip paths, font scaling, semantic labels, edit cancellation, blocked permissions and repeated taps.
 - Native integration. Test SQLCipher migrations and failed key access, interrupted restore, storage exhaustion, old backup, revoked permission and notification reconciliation after an edit.
-- Maestro and physical Android. Run pages 2, 3, 5 and 7 with fictitious data, then check TalkBack, lock-screen copy, recents, reboot, timezone travel, battery restrictions and a cold start in airplane mode.
+- Maestro and physical Android. Exercise onboarding, the after-work and busy-schedule scenarios, historical corrections and restore with fictitious data, then check TalkBack, lock-screen copy, recents, reboot, timezone travel, battery restrictions and a cold start in airplane mode.
 - Release audit. Inspect merged manifest and packaged assets. Check network behavior and backup exclusions. Confirm no identifiers or private text in logs. Keep a record of device, OS, build, result and gaps.
 
 ## Q244 to Q253
@@ -15,3 +15,26 @@ Use the [capacity cases](../product/ACCEPTANCE_CRITERIA.md) as regression fixtur
 No schema change. Restore a previous backup with one moment, identical timestamps, a skipped date and a capacity-only date. Verify stable day membership and IDs before and after rendering. Keep contact pause and lock active across history navigation. Check keyboard access, TalkBack, increased font scale and scrolling on Android.
 
 The web prototype review covered a single dot at compact and regular sizes, adding a second and undoing, a four-point past journal, correction from the list, a crowded seven-entry day, a prose-only date, skipped dates and return navigation. Android checks remain outstanding.
+
+## Engineering checkpoints
+
+Use the [current flow diagrams](../diagrams/End-to-end.md) and [acceptance criteria](../product/ACCEPTANCE_CRITERIA.md) as the test oracle. Record synthetic fixture IDs and sanitized observations. Never include keys or personal text in evidence.
+
+| When | Minimum coverage | Failure to investigate |
+|---|---|---|
+| M0 native feasibility | Clean Android build, cipher capability check, encrypted restart, key unavailable, failed migration, airplane mode and release manifest | Plaintext fallback, missing or silently reset store, unexpected permission or network dependency |
+| Each domain change | Fixed local clock, window boundaries, time zone changes, tied due times, both pause scopes, denied permission and all capacity levels | Any inferred miss, shifted deadline, duplicate date or altered practice cue |
+| Each screen change | Component interactions, large text, TalkBack names, keyboard and Android back behavior, empty and retry states | Hidden action, leaked preview, mistargeted navigation or lost draft |
+| Integration | Two routes to one journal date, distinct same-minute logs, 500-note search, concurrent edits, repeated reminder retries, history corrections | Duplicate plan, stale list row, leaked content or inconsistent review total |
+| Release candidate | Signed artifact with embedded bundle on physical Android, clean install and upgrade, process death, restore onto another device, interrupted deletion, reboot and revoked permissions | Any exposure, silent loss, unsafe prompt or unresolved recovery failure |
+
+### Example evidence record
+
+| Field | Planning example |
+|---|---|
+| Case | M0.2 · Synthetic journal round trip |
+| Build and device | Pending. Record exact SDK, commit, build type, OS and device model. |
+| Setup | One fabricated journal entry. Development server stopped. Airplane mode enabled. |
+| Expected | Cipher available before writing. Reopening after process death returns the same record. A missing cipher fails closed. |
+| Observed | Not run. No native app exists at planning time. |
+| Evidence | Pending. Record redacted pass or failure details and remaining coverage. |

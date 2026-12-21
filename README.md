@@ -3,9 +3,13 @@
 A private Android companion for people who want to show up more consistently in their relationships. Choose a behavior to practice, remember specific promises and reflect on what actually happened.
 
 **Milestone · v0.1 product and design handoff**  
-The MVP requirements and design direction are ready for engineering planning. This repository contains the specification, bundled content and an interactive web prototype. Native development and device validation are ahead.
+The MVP requirements and design direction are documented. Engineering planning has begun. This repository contains the specification, bundled content and an interactive web prototype. Native development and device validation are ahead.
 
 [Product requirements](docs/product/PRD.md) · [Scope and decisions](docs/product/BASELINE.md) · [User flows](docs/diagrams/End-to-end.md) · [Full documentation](docs/README.md)
+
+## Engineering planning
+
+Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first proposed checkpoint is an encrypted offline restart on Android with synthetic data. Implementation has not started.
 
 ## Try the prototype
 

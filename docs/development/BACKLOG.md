@@ -1,17 +1,40 @@
-# Initial backlog
+# Engineering backlog
 
-P0 items block the personal pilot. P1 items improve the pilot. Work in dependency order.
+Planning only. No implementation has started. [Milestones and dependencies](IMPLEMENTATION_PLAN.md) describe the intended order. Stage numbers indicate delivery groups, while the original E identifiers preserve traceability. P0 covers the private pilot requirements. P1 uses volunteer feedback to refine a working build.
 
-| ID | Priority | Work | Requires | Verification |
-|---|---|---|---|---|
-| D1 | P0 | Compare three directions on identical data | Brief | D approved with four landscapes |
-| D2 | P0 | Prototype the single light theme, friction and exit paths | D1 | Prototype ready. Validate copy and reachability with users. |
-| E1 | P0 | Native development build and encrypted schema | D2 | Persistence, migration and offline smoke tests |
-| E2 | P0 | Navigation, setup, practices and daily selection | E1 | F01, F02, F04 |
-| E3 | P0 | Habit cues and reminder reconciliation | E2 | F03, F11 |
-| E4 | P0 | Capacity, overrides, rest and support | E3 | F05, F05b |
-| E5 | P0 | Capture, note conversion, due items | E4 | F06 to F08 |
-| E6 | P0 | Reflection and weekly evidence | E5 | F09, F10, F10b |
-| E7 | P0 | Authentication, backup, recovery and reset | E6 | F12, F12b and failure injection |
-| E8 | P0 | Audit signed build, copy, accessibility and permissions | E7 | Release checklist |
-| E9 | P1 | Tune cue timing and wording from volunteer feedback | E8 | Repeat timed tasks |
+D1 and D2 produced the hybrid design and [interactive prototype](../design/Mend-Prototype.html). [Remaining usability questions](VALIDATION.md) travel with the relevant work below.
+
+## First planned work · E1 / M0
+
+| Order | Scope | Depends on | Evidence |
+|---|---|---|---|
+| E1a | Confirm compatible Expo, Android, React Native and storage versions. Plan local dev and bundled release configurations. | Existing handoff | M0.1 with exact versions and clean-build result |
+| E1b | Prove storage initialization, protected key access and process restart on Android. | E1a | M0.2 with one synthetic record and a missing-cipher negative test |
+| E1c | Verify migration rollback, unavailable keys and safe retry. | E1b | M0.3 with original record preserved |
+| E1d | Check release permissions, offline launch, transfer exclusions, logs and preview masking. | E1a, E1b | M0.4 with merged configuration and observed behavior |
+| E1e | Investigate portable, passphrase-protected recovery on a clean installation. | E1b | M0.5 with a decision record, including any remaining blocker |
+
+E1a through E1d precede M1. E1e informs E7. Resolve it before using real data. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
+
+## Product work · P0
+
+| ID and stage | Deliverable | Depends on | Acceptance and demonstration |
+|---|---|---|---|
+| E2a · M1 | App shell, access gate, three tabs, Add and Help entry points, local light theme | E1a–d | F01, F08, F12. Skip onboarding, open all tabs, return to the right origin and avoid requesting permission at launch. |
+| E2b · M1 | Discovery, catalog, My practices, personalized cue and history-preserving swaps | E2a | F02, F04. Start from a situation, fill all slots, cancel a swap and confirm another. No automatic plan or notification. |
+| E4a · M1 | Day windows, eligibility and separate contact and full pauses | E2a | F04, F05b. A contact pause hides contact cues. Help stays reachable. No automatic return. |
+| E3a · M2 | Plan and routine editor, occurrence identity and outcomes | E2b, E4a | F03, F07. A recurring promise has one occurrence and one outcome. Change one instance without rewriting history. |
+| E5a · M2 | Today grouping, stable ordering and earlier open items | E3a | F04, F07. Handle ties, Anytime, Later and an unresolved promise through midnight. |
+| E6a · M3 | Dated journal, draft recovery, quick answers, writing menus and history navigation | E2b, E4a | F09, Q211–217, Q219–220, Q228–234. Two entry routes share one date. A failed save retains the draft. Only explicit answers count. |
+| E4b · M3 | One-tap capacity, timed events, daily dots, correction and Undo | E6a | F05, Q244–262. Preserve adjacent minutes, repeated levels, optional writing and blank dates. Never rewrite the practice cue. |
+| E5b · M4 | Ordinary notes, search, pins, archive, explicit conversions, Add and journal context actions | E5a, E6a | F06, F08, Q151–156. Search 500 notes, cancel a conversion and preserve the source and list position. |
+| E3b · M4 | Local plan and transition reminders with permissions, grouping and reconciliation | E5a, E4a, E4b | F05b, F11. Denial leaves manual flows available. Snoozing one grouped item preserves the others. Recheck a stale tap after unlock. |
+| E6b · M5 | My week, historical answers, corrections, linked outcomes and optional impressions | E5a, E6a, E4b | F10, F10b, Q235. Trace four recorded dates to their sources. Correct one and check that the day count stays at four. |
+| E7 · M6 | Lock lifecycle, encrypted export, restore, cancellation and Delete all | E1e, E3b, E5b, E6b | F12, F12b. Recover on another device. Cancel or interrupt recovery. Verify stale alerts after reset and independent backup survival. |
+| E8 · M6 | Release audit, accessibility, content and safety review | E7 | All [acceptance cases](../product/ACCEPTANCE_CRITERIA.md) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
+
+## Pilot · M7
+
+**E9 · P1.** After E8, run the voluntary four-week pilot with [usability tasks](../design/USABILITY_TEST_PLAN.md). Evaluate recall, retrieval and perceived pressure. Revisit wording or timing using consented observations only. Keep personal records off GitHub.
+
+For each completed item, record the acceptance IDs, fixture, build and device when relevant, expected and observed results, regressions and remaining gaps. See [testing strategy](TESTING_STRATEGY.md).

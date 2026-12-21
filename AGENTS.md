@@ -1,7 +1,20 @@
 # Working on Mend
 
-Read the [scope](docs/product/MVP_SCOPE.md), [safety rules](docs/privacy/SAFETY_GUIDELINES.md), [design approval steps](docs/design/PROTOTYPE_REQUIREMENTS.md) and [required engineering guidance](docs/development/REQUIRED_SKILLS.md) first. Start with the [MVP baseline](docs/product/BASELINE.md). The design direction and illustrated capacity control are accepted. Use the [validation summary](docs/development/VALIDATION.md) to distinguish agreed behavior from engineering choices and outstanding validation.
+## Always use both engineering skill sets
 
-Keep the Android app offline, private, individual and usable with no notification permission. Do not add analytics, AI, accounts, network dependencies at runtime or partner communication. Preserve the difference between an unrecorded outcome and an explicit miss. Keep due records independent of routine load.
+For every task in this repository, including planning, implementation, testing, debugging and review, consult both sources before making decisions. Apply the guidance relevant to the task.
 
-Use synthetic fixtures. Include acceptance IDs and relevant tests with changes. Update diagrams, rules, migration tests and safety cases when behavior changes. Report checks actually run and any device coverage still missing.
+1. Start with [Expo Skills](https://docs.expo.dev/skills/) and load [expo-overview](https://github.com/expo/skills/blob/main/plugins/expo/skills/expo-overview/SKILL.md). Follow its routing to the relevant official Expo skills and read their referenced guidance for the work.
+2. Always load [`vercel-react-native-skills`](https://github.com/vercel-labs/agent-skills/blob/main/skills/react-native-skills/SKILL.md). Read the applicable rule files before selecting a pattern or reviewing a change.
+
+Use the installed skills when available. If one is missing, read its actual upstream files directly. [Required skills](docs/development/REQUIRED_SKILLS.md) records the source revisions, specific paths and fallback. If you cannot retrieve a required source, state the gap and which decision is affected. Never claim guidance was applied without reading it.
+
+Check guidance against the target Expo SDK, Android support and Mend’s approved product, safety and privacy constraints. Record any relevant conflict or exception with the decision. A recommendation for a remote service does not authorize accounts, uploads or runtime network access.
+
+## Project context
+
+Read the [MVP baseline](docs/product/BASELINE.md), [scope](docs/product/MVP_SCOPE.md), [safety rules](docs/privacy/SAFETY_GUIDELINES.md), [privacy requirements](docs/privacy/PRIVACY_REQUIREMENTS.md) and [engineering plan](docs/development/IMPLEMENTATION_PLAN.md). Use [prototype requirements](docs/design/PROTOTYPE_REQUIREMENTS.md) and [validation status](docs/development/VALIDATION.md) to distinguish agreed behavior from pending checks.
+
+Keep Mend offline, private, individual and usable without notification permission. Never add analytics, AI, accounts, network dependencies at runtime or partner communication. Capacity is a private journal event. Preserve deadlines and distinguish a missing outcome from an explicit miss.
+
+Use synthetic fixtures. Include acceptance IDs and relevant tests with changes. Update diagrams, rules, migration tests and safety cases when behavior changes. Report checks actually run and any missing device coverage. Keep planning requests documentation-only until implementation is requested.

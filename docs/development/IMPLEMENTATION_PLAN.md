@@ -1,15 +1,79 @@
-# Delivery plan
+# Mend v0.1 engineering plan
 
-| Stage | Deliverable | Exit |
+**Planning baseline · 21 December 2026.** The product handoff and browser prototype exist. No native implementation has started. This plan proposes delivery order and technical decisions. It does not change [product scope](../product/BASELINE.md) or authorize implementation.
+
+**First milestone.** Show that a fictional journal entry survives an offline Android restart in encrypted storage, and that a missing key or failed migration leaves the original data intact. Validate the release configuration early. If either property fails, fix the platform decision before building feature screens.
+
+## Delivery sequence
+
+The [backlog](BACKLOG.md) defines the units of work and acceptance IDs. A milestone is complete only when its exit evidence exists. The graph shows dependencies. The privacy and recovery path starts during foundation work.
+
+```mermaid
+flowchart TD
+ A["M0 · Encrypted offline foundation"] --> B["M1 · First practice and Today"]
+ A --> C["M0 · Recovery feasibility"]
+ B --> D["M2 · Plans and routines"]
+ B --> E["M3 · Journal and capacity"]
+ D --> F["M4 · Notes and reminders"]
+ E --> F
+ D --> G["M5 · Weekly review"]
+ E --> G
+ C --> H["M6 · Recovery and release audit"]
+ F --> H
+ G --> H
+ H --> I["M7 · Private pilot"]
+```
+
+| Stage | End-to-end result | Evidence to leave behind |
 |---|---|---|
-| D | Three visual directions, brand concepts, full screens and clickable prototype | Hybrid direction chosen and demo available. Continue usability checks per slice. |
-| M0 | Expo development build, strict TypeScript, tokens, local DB and key management | Encrypted offline round trip on device |
-| M1 | Setup, profile, three tabs and Today | Reach an action without permission |
-| M2 | Habits and local reminder adapter | Edit, cancel and restart without duplicate prompts |
-| M3 | Day windows, capacity, boundaries and deterministic plan | Hard-day and pause scenarios pass |
-| M4 | Notes and Add, including promises and follow-ups in Plans | Deadline survives capacity changes |
-| M5 | Reflections and weekly review | Sparse evidence and acceptance paths pass |
-| M6 | Lock, backup, restoration, deletion, security and accessibility review | Recovery drill and signed-release audit pass |
-| M7 | Four-week personal pilot followed by private beta | Resolve safety, loss and usability issues before public release |
+| D · Existing reference | Review the [seven demo scenarios](../../README.md) and [known gaps](VALIDATION.md). | Approved constraints are traceable. Browser checks count only as design evidence. |
+| M0 · Foundation | Run a local development build and a self-contained release-like build. Persist and recover a synthetic record. Evaluate a maintained encrypted export option. | [Foundation checks](#m0--first-engineering-checkpoint) and version record. No real data. |
+| M1 · First useful action | Skip onboarding or start a practice. Reopen offline, see the same concise cue, switch practice, inspect Help and set a pause. | Reach a useful action with permission denied. Preserve saved practices and past records. |
+| M2 · Plans | Create a repeating promise and a one-time plan. Group simultaneous occurrences and handle independent outcomes. | A four-item group shows two rows and a count. One promised recurring action produces one occurrence. |
+| M3 · Journal | Write through Today and Notes, add capacity events, optionally answer a practice question, then correct an earlier entry. | One local-day record. Adjacent times remain distinct. Changing capacity never alters prompts, plan order, practice text or pauses. |
+| M4 · Notes and reminders | Find an older note, link or create a plan and handle optional transition and plan reminders. | Preserve list position and private content. Group by alert time. Snoozing one item preserves due times and other alerts. |
+| M5 · My week | Follow a seven-day summary to its source and back. Change practice and revisit prior weeks. | Corrected answer replaces its prior value. Independent plan outcomes and self-assessments remain separate. |
+| M6 · Recovery and release | Restore onto a clean device with a new key. Exercise lock, interruption, Delete all, privacy and accessibility. | Signed artifact passes [release checklist](DEFINITION_OF_DONE.md). No unresolved exposure, unsafe contact behavior or silent loss. |
+| M7 · Pilot | Run the voluntary four-week evaluation described in the [PRD](../product/PRD.md). | Review usability, recall and pressure without collecting personal journal data or adding telemetry. |
 
-Bring privacy checks forward into every stage. Keep real personal data out until recovery and security checks pass.
+M2 and M3 can progress independently once the shared clock, record identity and navigation boundaries are defined. M4 depends on both because an alert can open a plan or capacity picker. M5 depends on their committed source records and can proceed without notification delivery. M6 completes integration across all record types. Use a single sequential workstream by default.
+
+## M0 · First engineering checkpoint
+
+### Starting assumptions
+
+| Decision | Proposed direction | What changes the decision |
+|---|---|---|
+| Runtime | Expo SDK 58, React Native 0.88, React 19.3 and strict TypeScript. Select compatible patch releases and a supported Node version meeting Expo’s minimum when implementation starts. | A required native dependency fails the clean Android build or lacks maintained support. Verify the version matrix again before pinning. |
+| Build | One app package, local Android builds and reproducible native configuration. Use a dev client for iteration and a bundled release-like build for privacy and offline checks. | Generated native changes fail to survive a clean build. Resolve configuration before relying on an artifact. |
+| Persistence | SQLCipher via Expo SQLite. Protect the device key through SecureStore. Start with a minimal native round trip, then confirm Drizzle transactions and migrations on that same protected connection. | A wrapper opens an unprotected connection or applies migrations before the key is set. Keep the repository boundary and reassess the adapter. |
+| Navigation | Expo Router native stack and three native tabs. Test restoration, back, keyboard, lock and accessibility on Android. | A specific Android blocker requires a documented alternative within Router. |
+| Presentation | Use the single approved light theme, native controls where suitable and virtualized long lists. Keep stored records in repositories. | Choose a list implementation using measured 500-note behavior and accessibility. Limit additional state libraries to proven cross-screen needs. |
+| Backup | Separate portable, passphrase-protected manual exports from the device-bound database key. | A maintained library must support the target build, offline authenticated recovery, versioning and acceptable memory use. The library remains undecided. |
+
+### M0 exit evidence
+
+| Check | Future experiment with synthetic data | Pass condition |
+|---|---|---|
+| M0.1 · Reproducible build | Record exact SDK, package, Android toolchain and device versions. Build from a clean checkout twice. | A second build starts without undocumented native edits. The release-like build cold starts in airplane mode with the development server stopped. |
+| M0.2 · Encrypted round trip | Verify SQLCipher availability on the open connection before any app schema or data writes. Set the key before reading application data. Write a fictional dated entry, close the process and reopen. | Cipher support is present, the entry survives and a plain SQLite connection cannot read the test schema. A build missing SQLCipher refuses to initialize personal storage. |
+| M0.3 · Failure and migration | Simulate lost key access, cancelled local authentication and an interrupted migration on disposable fixtures. | No replacement key or blank store is silently created for an existing database. Preserve the previous data, allow retry and show a safe recovery route. |
+| M0.4 · Privacy boundary | Inspect the release-like merged manifest, cloud backup and device transfer rules, app switcher, logs and bundled assets. | No release internet permission, remote update dependence, private previews or automatic transfer of records and keys. Keep evidence free of personal content. |
+| M0.5 · Portable recovery | Compare maintained export options with synthetic data on a second clean install. Try an incorrect passphrase and cancellation. | Record the choice or unresolved risk. The original store remains usable after failures. Require a proven round trip before real-data use. |
+
+**Decision after M0.** M0.1 through M0.4 are the prerequisite for feature work. Record the M0.5 feasibility result before committing to a backup format. If portable recovery remains unresolved, continue only with synthetic data. Repeat the full recovery drill at M6 after the schema is complete.
+
+## Decisions to keep explicit
+
+- **Product owner before distribution.** Confirm the permanent Android application ID, signing ownership and initial distribution channel. Keep local trials independent of store accounts. The public repository name alone does not determine a package identity.
+- **Engineering during M0.** Pin versions after compatibility checks, decide whether the proposed database abstraction is viable and document the export-library choice. Estimate delivery dates after the native feasibility checks.
+- **Design validation during M1 to M5.** Use [open questions](VALIDATION.md) for cue timing, writing timestamp behavior, prompt rotation, copy and large text. Keep the safety rules and fixed practice evidence model intact.
+
+## Sources and decision boundaries
+
+The [mandatory guidance](REQUIRED_SKILLS.md) informed the layout, navigation, list and state decisions. The engineering sequence and exit criteria are Mend proposals. These official sources establish platform constraints.
+
+- [Expo SDK 58 release](https://expo.dev/changelog/sdk-58) and [version matrix](https://docs.expo.dev/versions/latest/) for the runtime combination.
+- [Development builds](https://docs.expo.dev/develop/development-builds/introduction/) and [SQLCipher setup and detection](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#sqlcipher) for testing native encryption support. A successful key command alone does not prove the cipher is available.
+- [SecureStore](https://docs.expo.dev/versions/v58.0.0/sdk/securestore/), [Android backup rules](https://developer.android.com/identity/data/autobackup) and [Expo permissions](https://docs.expo.dev/guides/permissions/) for the release audit.
+- [Native tabs](https://docs.expo.dev/router/advanced/native-tabs/) and [local notifications](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/) for platform behavior. Verify everything on the chosen SDK and Android versions.
