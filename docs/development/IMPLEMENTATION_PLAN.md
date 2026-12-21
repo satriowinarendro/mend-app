@@ -4,6 +4,8 @@
 
 **First milestone.** Show that a fictional journal entry survives an offline Android restart in encrypted storage, and that a missing key or failed migration leaves the original data intact. Validate the release configuration early. If either property fails, fix the platform decision before building feature screens.
 
+Review the [project structure and dependencies](../architecture/PROJECT_STRUCTURE.md) for ownership and the [testing and distribution costs](DISTRIBUTION.md) for the proposed local build and pilot options.
+
 ## Delivery sequence
 
 The [backlog](BACKLOG.md) defines the units of work and acceptance IDs. A milestone is complete only when its exit evidence exists. The graph shows dependencies. The privacy and recovery path starts during foundation work.
@@ -46,7 +48,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 |---|---|---|
 | Runtime | Expo SDK 58, React Native 0.88, React 19.3 and strict TypeScript. Select compatible patch releases and a supported Node version meeting Expo’s minimum when implementation starts. | A required native dependency fails the clean Android build or lacks maintained support. Verify the version matrix again before pinning. |
 | Build | One app package, local Android builds and reproducible native configuration. Use a dev client for iteration and a bundled release-like build for privacy and offline checks. | Generated native changes fail to survive a clean build. Resolve configuration before relying on an artifact. |
-| Persistence | SQLCipher via Expo SQLite. Protect the device key through SecureStore. Start with a minimal native round trip, then confirm Drizzle transactions and migrations on that same protected connection. | A wrapper opens an unprotected connection or applies migrations before the key is set. Keep the repository boundary and reassess the adapter. |
+| Persistence | SQLCipher via Expo SQLite. Protect the device key through SecureStore. Start with direct parameterized queries, ordered migrations and [one verified connection](../architecture/DATABASE.md#m0-connection-contract). | Reassess if isolation, migration safety or query latency fails the native checks. Require the same evidence for any future wrapper. |
 | Navigation | Expo Router native stack and three native tabs. Test restoration, back, keyboard, lock and accessibility on Android. | A specific Android blocker requires a documented alternative within Router. |
 | Presentation | Use the single approved light theme, native controls where suitable and virtualized long lists. Keep stored records in repositories. | Choose a list implementation using measured 500-note behavior and accessibility. Limit additional state libraries to proven cross-screen needs. |
 | Backup | Separate portable, passphrase-protected manual exports from the device-bound database key. | A maintained library must support the target build, offline authenticated recovery, versioning and acceptable memory use. The library remains undecided. |
@@ -57,7 +59,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 |---|---|---|
 | M0.1 · Reproducible build | Record exact SDK, package, Android toolchain and device versions. Build from a clean checkout twice. | A second build starts without undocumented native edits. The release-like build cold starts in airplane mode with the development server stopped. |
 | M0.2 · Encrypted round trip | Verify SQLCipher availability on the open connection before any app schema or data writes. Set the key before reading application data. Write a fictional dated entry, close the process and reopen. | Cipher support is present, the entry survives and a plain SQLite connection cannot read the test schema. A build missing SQLCipher refuses to initialize personal storage. |
-| M0.3 · Failure and migration | Simulate lost key access, cancelled local authentication and an interrupted migration on disposable fixtures. | No replacement key or blank store is silently created for an existing database. Preserve the previous data, allow retry and show a safe recovery route. |
+| M0.3 · Failure and migration | Simulate lost key access, cancelled local authentication, an interrupted migration and [overlapping reads and writes](TESTING_STRATEGY.md#m03--transaction-isolation) on disposable fixtures. | No replacement key or blank store is silently created for an existing database. Preserve the previous data, allow retry and show a safe recovery route. |
 | M0.4 · Privacy boundary | Inspect the release-like merged manifest, cloud backup and device transfer rules, app switcher, logs and bundled assets. | No release internet permission, remote update dependence, private previews or automatic transfer of records and keys. Keep evidence free of personal content. |
 | M0.5 · Portable recovery | Compare maintained export options with synthetic data on a second clean install. Try an incorrect passphrase and cancellation. | Record the choice or unresolved risk. The original store remains usable after failures. Require a proven round trip before real-data use. |
 
@@ -66,7 +68,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 ## Decisions to keep explicit
 
 - **Product owner before distribution.** Confirm the permanent Android application ID, signing ownership and initial distribution channel. Keep local trials independent of store accounts. The public repository name alone does not determine a package identity.
-- **Engineering during M0.** Pin versions after compatibility checks, decide whether the proposed database abstraction is viable and document the export-library choice. Estimate delivery dates after the native feasibility checks.
+- **Engineering during M0.** Pin versions after compatibility checks, verify the connection and migration contract and document the export-library choice. Estimate delivery dates after the native feasibility checks.
 - **Design validation during M1 to M5.** Use [open questions](VALIDATION.md) for cue timing, writing timestamp behavior, prompt rotation, copy and large text. Keep the safety rules and fixed practice evidence model intact.
 
 ## Sources and decision boundaries

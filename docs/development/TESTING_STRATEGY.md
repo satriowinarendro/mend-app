@@ -28,6 +28,19 @@ Use the [current flow diagrams](../diagrams/End-to-end.md) and [acceptance crite
 | Integration | Two routes to one journal date, distinct same-minute logs, 500-note search, concurrent edits, repeated reminder retries, history corrections | Duplicate plan, stale list row, leaked content or inconsistent review total |
 | Release candidate | Signed artifact with embedded bundle on physical Android, clean install and upgrade, process death, restore onto another device, interrupted deletion, reboot and revoked permissions | Any exposure, silent loss, unsafe prompt or unresolved recovery failure |
 
+### M0.3 · Transaction isolation
+
+Use synthetic parent and child rows in a native Android build. Repeat on a cold reopen.
+
+| Exercise | Required observation |
+|---|---|
+| Insert a child with an absent parent inside the same transaction path used by commands. | Foreign key enforcement rejects it. No partial change remains. |
+| Pause a test transaction after an uncommitted edit. Submit an unrelated read and write through the public storage boundary, then force the edit to roll back. | The read waits and sees the original value. The independent write commits once outside the failed transaction. The queue accepts the next operation. |
+| Interrupt a migration after a data change and before the version bump. Reopen and retry. | Original rows and prior version survive together. A successful retry advances the version once. |
+| Deny key access or supply an unreadable existing fixture. | Initialization stops before migration. No replacement database, schema or key is created. |
+
+Record device and library versions, constraint result, operation order and final fixture counts. Keep keys and row contents out of evidence.
+
 ### Example evidence record
 
 | Field | Planning example |

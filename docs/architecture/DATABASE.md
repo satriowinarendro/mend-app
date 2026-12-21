@@ -7,16 +7,26 @@ All user tables are in the encrypted database. Use stable local IDs, creation/up
 | preferences, routine_windows | locale, optional label, quiet hours, day type, weekday, local start/end, pause scope, optional end |
 | practice_selections | Stable local practice ID, required catalog reference for new selections, optional private reason, cue, response and concise reminder. One main when active, at most two others, unlimited saved. Permit an empty selection. |
 | bundled content | Internal category and discovery keys are catalog metadata. Never use a category key as a practice identity or a user rank. |
-| habits, habit_occurrences | optional practice reference, cue kind, days, normal and light text, enabled, occurrence key and explicit status. Unique habit plus occurrence key |
+| plans | Stable ID, optional practice and origin, promise flag, cue, due time and zone, optional repeat rule, reminder choice, enabled state and revision. Capacity never selects a different cue. |
+| plan_occurrences | Plan ID, stable occurrence key, scheduled time, explicit outcome and revision. Unique plan plus occurrence key. Index status and due time. |
 | capacity_events | ID, level, instant, original local day and offset. Many per journal day. Index day, instant and stable ID. |
 | transition_reminders | ID, private label, local wall time, repeat days, enabled and revision. Starts empty. |
 | care_notes | category and private text. A derived item stores its own copy and optional source ID |
-| commitments | due instant, display zone, status, reminder choice, optional origin, revision. Index status plus due time |
 | moments, reflections | kind, tags, optional private text, nullable origin. Index local day and type |
 | reminder_jobs | target kind and ID, revision, desired instant, OS ID, state. Unique active logical reminder |
 | applied_commands | idempotency key, completed instant, result reference. Bound retention |
 
 Use transactions for practice swaps, linked writes and status plus reminder invalidation. Enforce foreign keys and enum constraints. Detach optional source references when the source is removed. Recompute summaries from original observations. Never export device secrets, OS notification IDs or transient state. Test upgrade from every supported backup version.
+
+## M0 connection contract
+
+Prove this proposal on a disposable device fixture before creating feature tables. See [Expo SQLite transactions](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#executing-queries-within-an-async-transaction) and [SQLCipher detection](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#sqlcipher).
+
+1. Distinguish first use from an existing store or interrupted replacement. Never silently initialize over unreadable data. Open one live connection behind the storage boundary. Check `PRAGMA cipher_version` before writing anything. Apply the protected key before reading the schema. Verify access to the existing database or stop for recovery.
+2. Enable and read back `PRAGMA foreign_keys` before any transaction on each open. Run numbered migrations with their version advance in the same transaction. Check references before commit. Refuse unsupported newer schemas without modifying the data.
+3. Serialize **all** live reads and writes through one queue, including foreground refreshes. Use `withTransactionAsync` on that verified connection for grouped changes. Pass a transaction-scoped executor to participating operations. Never enqueue recursively or await user input, device effects or unrelated work inside a transaction.
+4. At this SDK, `withExclusiveTransactionAsync` opens another connection. The original foreign key setting does not carry over and cannot be enabled inside that transaction. Ordinary asynchronous transactions can accidentally include unrelated queries on the same handle. The queue guards against that second risk. Verify both isolation and constraint enforcement in M0.3.
+5. Keep reads bounded to avoid delaying saves. Measure latency under the 500-note fixture before considering parallel readers. Each additional connection, including a staging store, would need independent cipher, key and integrity checks. Quiesce the live queue before closing or replacing the store.
 
 ## Approved UI mapping
 
