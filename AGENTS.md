@@ -47,3 +47,7 @@ python3 scripts/audit-apk.py android/app/build/outputs/apk/release/app-release.a
 ```
 
 The preparation script uses a disposable signer only in generated Android files. Never use it for a pilot or production build. Keep generated files, private records and keys out of Git. Share only sanitized verification results in public pull requests. For a failed or unavailable check, record the exact command, blocker and unverified scope. Never report a blocked build or APK audit as passed. Fix and rerun before a normal push. If the user explicitly authorizes a push with a blocker, report the exception and preserve the hold on release verification.
+
+## Delegation and review
+
+The lead agent must delegate implementation, test execution and administrative work, including Git commits, pushes and merges, to GPT-6 Luna with maximum reasoning effort. The lead retains responsibility for key decisions and reviews the completed work. On each iteration, delegate these work types again and review the results before proceeding. If the requested model or effort is unavailable, report the limitation accurately.
