@@ -37,7 +37,7 @@ flowchart TD
 | M1 · First useful action | Skip onboarding or start a practice. Reopen offline, see the same concise cue, switch practice, inspect Help and set a pause. | Reach a useful action with permission denied. Preserve saved practices and past records. |
 | M2 · Plans | Create a repeating promise and a one-time plan. Group simultaneous occurrences and handle independent outcomes. | A four-item group shows two rows and a count. One promised recurring action produces one occurrence. |
 | M3 · Journal | Write through Today and Notes, add capacity events, optionally answer a practice question, then correct an earlier entry. | One local-day record. Adjacent times remain distinct. Changing capacity never alters prompts, plan order, practice text or pauses. |
-| M4 · Notes and reminders | Find an older note, link or create a plan and handle optional transition and plan reminders. | Preserve list position and private content. Group by alert time. Snoozing one item preserves due times and other alerts. |
+| M4 · Notes and reminders | First prove [closed-app delivery checks](NOTIFICATION_TESTS.md#first-feasibility-check). Find an older note, link or create a plan and handle optional transition and plan reminders. | Preserve list position and private content. Group by alert time. Snoozing one item preserves due times and other alerts. |
 | M5 · My week | Follow a seven-day summary to its source and back. Change practice and revisit prior weeks. | Corrected answer replaces its prior value. Independent plan outcomes and self-assessments remain separate. |
 | M6 · Recovery and release | Restore onto a clean device with a new key. Exercise lock, interruption, Delete all, privacy and accessibility. | Signed artifact passes [release checklist](DEFINITION_OF_DONE.md). No unresolved exposure, unsafe contact behavior or silent loss. |
 | M7 · Pilot | Run the voluntary four-week evaluation described in the [PRD](../product/PRD.md). | Review usability, recall and pressure without collecting personal journal data or adding telemetry. |
@@ -68,6 +68,10 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 | M0.5 · Portable recovery | Export synthetic JSON and restore on a second clean install. Test cancellation, malformed and valid edited files, resource limits and cache cleanup. | Record the choice or unresolved risk. The original store remains usable after failures. Require a proven round trip before real-data use. |
 
 **Decision after M0.** M0.1 through M0.4 are the prerequisite for feature work. Record the M0.5 feasibility result before finalizing JSON size limits. If portable recovery remains unresolved, continue only with synthetic data. Repeat the full recovery drill at M6 after the schema is complete.
+
+## Reminder feasibility at M4
+
+Use the [Android decision record](../architecture/NOTIFICATIONS.md) and [N01–N14](NOTIFICATION_TESTS.md). Use inexact wake-ups and an app-private delivery snapshot. Prove suppression during quiet hours with React stopped, re-arm after force-stop on return and repeat the M0.4 privacy audit with all native dependencies included. The 30-date recurrence window and 60-minute late limit are trial values. Measure on Android before committing to the adapter.
 
 ## Decisions to keep explicit
 

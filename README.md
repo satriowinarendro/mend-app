@@ -37,6 +37,7 @@ Download [Mend-Prototype.html](docs/design/Mend-Prototype.html) using the file's
 | How do screens connect? | [Navigation](docs/design/INFORMATION_ARCHITECTURE.md), [screen states](docs/design/SCREEN_SPECIFICATIONS.md) and [module dependencies](docs/product/MODULE_IMPACTS.md) |
 | What should it look like? | [Design system](docs/design/DESIGN_SYSTEM.md) and [design inventory](docs/design/INDEX.md) |
 | What content is bundled? | [Practices](docs/content/PRACTICES.json), [questions](docs/content/CHECK_INS.md) and [editorial evidence](docs/content/REFLECTION_EVIDENCE.md) |
+| How do offline alerts work? | [Reminder flow](docs/diagrams/End-to-end.md#local-reminder-delivery), [Android decisions](docs/architecture/NOTIFICATIONS.md) and [device checks](docs/development/NOTIFICATION_TESTS.md) |
 | How do drafts and saved views stay in sync? | [State and local data access](docs/architecture/STATE_MANAGEMENT.md) |
 | How is history stored and recovered? | [Data model](docs/architecture/DATABASE.md), [storage and recovery](docs/architecture/STORAGE_RECOVERY.md) and [database checks](docs/development/DATABASE_TESTS.md) |
 | What stays private? | [Privacy requirements](docs/privacy/PRIVACY_REQUIREMENTS.md), [safety rules](docs/privacy/SAFETY_GUIDELINES.md) and [security review](docs/architecture/SECURITY.md) |

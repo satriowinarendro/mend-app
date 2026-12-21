@@ -45,6 +45,24 @@ Dashed arrows represent deliberate actions. Only explicit journal answers and li
 
 Help is available on every tab. Local storage, backup and deletion apply to every saved record. The [current JSON flow](#personal-backup-and-restore) supersedes the earlier passphrase diagram on page 7.
 
+## Local reminder delivery
+
+```mermaid
+flowchart TD
+ A["Committed reminder settings"] --> B{"Eligible at requested time?"}
+ B -->|No| C["Keep the plan without an alert"]
+ B -->|Yes| D["Group by alert instant"]
+ D --> E["Arm next eligible wake-ups"]
+ E --> F{"Still eligible when Android wakes?"}
+ F -->|No| G["Suppress expired or blocked slots"]
+ F -->|Yes| H["Show one generic notification"]
+ H -->|Tap| I["Unlock and check current members"]
+ I -->|Current| J["Open the item or group"]
+ I -->|Stale| K["Safe home screen"]
+```
+
+Both delivery paths advance to the next eligible wake-ups. Snoozing changes only one member's alert. Review [Android constraints](../architecture/NOTIFICATIONS.md) and [device tests](../development/NOTIFICATION_TESTS.md).
+
 ## Personal backup and restore
 
 ```mermaid
