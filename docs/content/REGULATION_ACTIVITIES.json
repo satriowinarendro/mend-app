@@ -1,0 +1,52 @@
+[
+  {
+    "id": "reset_1",
+    "text": "Notice where your feet are resting if comfortable.",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "optional": true
+  },
+  {
+    "id": "reset_2",
+    "text": "Let your hands rest and soften your shoulders.",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "optional": true
+  },
+  {
+    "id": "reset_3",
+    "text": "Take a few comfortable breaths at your own pace.",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "optional": true
+  },
+  {
+    "id": "reset_4",
+    "text": "Look around and name three ordinary objects.",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "optional": true
+  },
+  {
+    "id": "reset_5",
+    "text": "Move to a quieter place if it feels safe.",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "optional": true
+  }
+]

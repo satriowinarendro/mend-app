@@ -1,0 +1,323 @@
+[
+  {
+    "id": "habit_templates_01",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "cue": "End of work",
+    "normal": "Notice what is still on your mind.",
+    "light": "Name one distraction.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_02",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "cue": "Before going home",
+    "normal": "Choose a way to wind down.",
+    "light": "Pause briefly.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_03",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "cue": "After lunch",
+    "normal": "Check how much energy you have left.",
+    "light": "Pick an energy level.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_04",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "cue": "When someone shares",
+    "normal": "Ask whether listening or ideas would help.",
+    "light": "Listen first.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_05",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "cue": "When unsure",
+    "normal": "Check your understanding in your own words.",
+    "light": "Ask one clarifying question.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_06",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "cue": "Before replying",
+    "normal": "Let the speaker finish their thought.",
+    "light": "Wait a beat.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_07",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "cue": "Morning",
+    "normal": "Review today’s commitments.",
+    "light": "Check the next due time.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_08",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "cue": "Before agreeing",
+    "normal": "Check your schedule first.",
+    "light": "Pause before saying yes.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_09",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "cue": "Evening",
+    "normal": "Review any unresolved promise.",
+    "light": "Look at one due item.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_10",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "cue": "After hearing a preference",
+    "normal": "Remember one welcome way to help.",
+    "light": "Pick a keyword.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_11",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "cue": "Before a shared task",
+    "normal": "Check what support is welcome.",
+    "light": "Ask first.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_12",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "cue": "After an important day",
+    "normal": "Offer to listen if wanted.",
+    "light": "Leave an opening.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_13",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "cue": "After a miss",
+    "normal": "Name the action and acknowledge its effect when safe.",
+    "light": "Own the specific miss.",
+    "trigger": "event"
+  },
+  {
+    "id": "habit_templates_14",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "cue": "After apologizing",
+    "normal": "Offer a realistic change.",
+    "light": "Name one possible step.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_15",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "cue": "When correcting an error",
+    "normal": "Explain what changed clearly.",
+    "light": "Correct one fact.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_16",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "cue": "When space is requested",
+    "normal": "Pause optional contact reminders.",
+    "light": "Stop the current prompt.",
+    "trigger": "event"
+  },
+  {
+    "id": "habit_templates_17",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "cue": "Before reconnecting",
+    "normal": "Review the boundary that was set.",
+    "light": "Check whether contact is welcome.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_18",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "cue": "When tension rises",
+    "normal": "Notice your posture and take a quiet moment.",
+    "light": "Relax your hands.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_19",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "cue": "Before a reply",
+    "normal": "Consider whether it is safe to continue.",
+    "light": "Check your surroundings.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_20",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "cue": "After receiving help",
+    "normal": "Name the help and why it mattered.",
+    "light": "Say a simple thank you.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_21",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "cue": "At the end of the day",
+    "normal": "Share a good moment if welcome.",
+    "light": "Mention one detail.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_22",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "cue": "When plans change",
+    "normal": "Offer a clear update if safe.",
+    "light": "Mention the change.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_23",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "cue": "Before a busy period",
+    "normal": "Explain when you expect to be available.",
+    "light": "Name the busy period.",
+    "trigger": "situational"
+  },
+  {
+    "id": "habit_templates_24",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "cue": "Evening",
+    "normal": "Recall one helpful choice from today.",
+    "light": "Notice one thing that helped.",
+    "trigger": "scheduled"
+  },
+  {
+    "id": "habit_templates_25",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "cue": "Weekly review",
+    "normal": "Choose a change worth testing.",
+    "light": "Keep or change one cue.",
+    "trigger": "event"
+  }
+]

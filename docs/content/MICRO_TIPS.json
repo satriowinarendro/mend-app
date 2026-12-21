@@ -1,0 +1,296 @@
+[
+  {
+    "id": "micro_tips_01",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "A cue can be closing a laptop."
+  },
+  {
+    "id": "micro_tips_02",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "A short check-in can be enough for today."
+  },
+  {
+    "id": "micro_tips_03",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "Name the pressure without blaming anyone."
+  },
+  {
+    "id": "micro_tips_04",
+    "scope": "private",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "An open question leaves room for a different answer."
+  },
+  {
+    "id": "micro_tips_05",
+    "scope": "private",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "Advice can wait until it is welcome."
+  },
+  {
+    "id": "micro_tips_06",
+    "scope": "private",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "You can acknowledge an emotion and keep a boundary."
+  },
+  {
+    "id": "micro_tips_07",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "A reminder is private."
+  },
+  {
+    "id": "micro_tips_08",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Changing a deadline in the app tells nobody else."
+  },
+  {
+    "id": "micro_tips_09",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Make the next step specific enough to recognize."
+  },
+  {
+    "id": "micro_tips_10",
+    "scope": "private",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "A preference can change."
+  },
+  {
+    "id": "micro_tips_11",
+    "scope": "private",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Keep sensitive details out of saved notes when possible."
+  },
+  {
+    "id": "micro_tips_12",
+    "scope": "private",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Let the person choose the kind of help."
+  },
+  {
+    "id": "micro_tips_13",
+    "scope": "private",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "A specific action is easier to revisit than a broad promise."
+  },
+  {
+    "id": "micro_tips_14",
+    "scope": "private",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "An apology carries no deadline for forgiveness."
+  },
+  {
+    "id": "micro_tips_15",
+    "scope": "private",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "You can acknowledge harm without accepting insults."
+  },
+  {
+    "id": "micro_tips_16",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "A pause need not have a countdown."
+  },
+  {
+    "id": "micro_tips_17",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "Silence does not establish consent."
+  },
+  {
+    "id": "micro_tips_18",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "You can seek help privately."
+  },
+  {
+    "id": "micro_tips_19",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "A difficult exchange can end for now."
+  },
+  {
+    "id": "micro_tips_20",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "A private reset is optional."
+  },
+  {
+    "id": "micro_tips_21",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "Safety comes before finishing a discussion."
+  },
+  {
+    "id": "micro_tips_22",
+    "scope": "private",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "Appreciation can be brief."
+  },
+  {
+    "id": "micro_tips_23",
+    "scope": "private",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "Good moments can coexist with unresolved hurt."
+  },
+  {
+    "id": "micro_tips_24",
+    "scope": "private",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "A thank you needs no response."
+  },
+  {
+    "id": "micro_tips_25",
+    "scope": "private",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "An estimate can be labeled as tentative."
+  },
+  {
+    "id": "micro_tips_26",
+    "scope": "private",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "A direct update can be one sentence."
+  },
+  {
+    "id": "micro_tips_27",
+    "scope": "private",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "Avoid making promises you cannot control."
+  },
+  {
+    "id": "micro_tips_28",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "A missed log says little about what happened."
+  },
+  {
+    "id": "micro_tips_29",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "Change one part of a routine at a time."
+  },
+  {
+    "id": "micro_tips_30",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "A plan can be revised without erasing progress."
+  }
+]

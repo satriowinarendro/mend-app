@@ -32,6 +32,6 @@ Download [Mend-Prototype.html](docs/design/Mend-Prototype.html) using the file's
 | What should it look like? | [Design system](docs/design/DESIGN_SYSTEM.md) and [design inventory](docs/design/INDEX.md) |
 | What content is bundled? | [Practices](docs/content/PRACTICES.json), [questions](docs/content/CHECK_INS.md) and [editorial evidence](docs/content/REFLECTION_EVIDENCE.md) |
 | What stays private? | [Privacy requirements](docs/privacy/PRIVACY_REQUIREMENTS.md), [safety rules](docs/privacy/SAFETY_GUIDELINES.md) and [security review](docs/architecture/SECURITY.md) |
-| What comes first? | [Engineering kickoff](docs/development/KICKOFF.md), [architecture](docs/architecture/ARCHITECTURE.md) and [delivery plan](docs/development/IMPLEMENTATION_PLAN.md) |
+| What comes first? | [Validation status](docs/development/VALIDATION.md), [architecture](docs/architecture/ARCHITECTURE.md) and [delivery plan](docs/development/IMPLEMENTATION_PLAN.md) |
 
-Read [AGENTS.md](AGENTS.md) before making changes. Run `python3 scripts/check_handoff.py` from the repository root to check the handoff. Keep all samples synthetic. Never commit personal journals, screenshots of real entries, credentials or backups.
+Read [AGENTS.md](AGENTS.md) before making changes. Keep all samples synthetic. Never commit personal journals, screenshots of real entries, credentials or backups.

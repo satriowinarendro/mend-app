@@ -1,0 +1,394 @@
+[
+  {
+    "id": "daily_intentions_01",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "I will notice when work follows me home."
+  },
+  {
+    "id": "daily_intentions_02",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "I will make room for a quiet moment."
+  },
+  {
+    "id": "daily_intentions_03",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "I will be honest about my energy."
+  },
+  {
+    "id": "daily_intentions_04",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "I will put work aside before listening."
+  },
+  {
+    "id": "daily_intentions_05",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "I will listen for what matters."
+  },
+  {
+    "id": "daily_intentions_06",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "I will leave room for silence."
+  },
+  {
+    "id": "daily_intentions_07",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "I will ask before giving advice."
+  },
+  {
+    "id": "daily_intentions_08",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "I will check my assumptions."
+  },
+  {
+    "id": "daily_intentions_09",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "I will promise only what I can do."
+  },
+  {
+    "id": "daily_intentions_10",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "I will check the timing before agreeing."
+  },
+  {
+    "id": "daily_intentions_11",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "I will notice changes early."
+  },
+  {
+    "id": "daily_intentions_12",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "I will be precise about what I can offer."
+  },
+  {
+    "id": "daily_intentions_13",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "I will notice small preferences."
+  },
+  {
+    "id": "daily_intentions_14",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "I will make help easy to decline."
+  },
+  {
+    "id": "daily_intentions_15",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "I will respect a different answer today."
+  },
+  {
+    "id": "daily_intentions_16",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "I will remember one detail."
+  },
+  {
+    "id": "daily_intentions_17",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "I will own my part clearly."
+  },
+  {
+    "id": "daily_intentions_18",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "I will avoid asking for immediate reassurance."
+  },
+  {
+    "id": "daily_intentions_19",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "I will leave room for a response."
+  },
+  {
+    "id": "daily_intentions_20",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "I will match words with action."
+  },
+  {
+    "id": "daily_intentions_21",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "I will take a request for space seriously."
+  },
+  {
+    "id": "daily_intentions_22",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "I will leave room for a no."
+  },
+  {
+    "id": "daily_intentions_23",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "I will respect my own limits."
+  },
+  {
+    "id": "daily_intentions_24",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "I will accept a change of mind."
+  },
+  {
+    "id": "daily_intentions_25",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "I will notice rising tension."
+  },
+  {
+    "id": "daily_intentions_26",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "I will take a pause when needed."
+  },
+  {
+    "id": "daily_intentions_27",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "I will choose whether to continue."
+  },
+  {
+    "id": "daily_intentions_28",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "I will speak at a comfortable pace."
+  },
+  {
+    "id": "daily_intentions_29",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "I will notice ordinary kindness."
+  },
+  {
+    "id": "daily_intentions_30",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "I will be specific in my appreciation."
+  },
+  {
+    "id": "daily_intentions_31",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "I will enjoy a small good moment."
+  },
+  {
+    "id": "daily_intentions_32",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "I will give thanks without expecting a reply."
+  },
+  {
+    "id": "daily_intentions_33",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "I will distinguish estimates from promises."
+  },
+  {
+    "id": "daily_intentions_34",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "I will explain a delay promptly."
+  },
+  {
+    "id": "daily_intentions_35",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "I will be clear about uncertainty."
+  },
+  {
+    "id": "daily_intentions_36",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "I will say when I need quiet time."
+  },
+  {
+    "id": "daily_intentions_37",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "I will look for a workable next step."
+  },
+  {
+    "id": "daily_intentions_38",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "I will notice effort without scoring it."
+  },
+  {
+    "id": "daily_intentions_39",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "I will learn from a missed cue."
+  },
+  {
+    "id": "daily_intentions_40",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "I will let an unknown day stay unknown."
+  }
+]

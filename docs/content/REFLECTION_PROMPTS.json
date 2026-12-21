@@ -1,0 +1,334 @@
+[
+  {
+    "id": "reflection_prompts_01",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "What was competing for my attention when we were together?",
+    "topic": "Stress & boundaries",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_02",
+    "scope": "private",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "What helped me leave work behind?",
+    "topic": "Stress & boundaries",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_03",
+    "scope": "private",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "What did I learn from something my partner said?",
+    "topic": "Listening & communication",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_04",
+    "scope": "private",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "Is there anything I’ve been assuming about my partner’s point of view?",
+    "topic": "Listening & communication",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_05",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Is there a plan whose timing I still need to clarify?",
+    "topic": "Decisions & teamwork",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_06",
+    "scope": "private",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "What helped me keep a promise today?",
+    "topic": "Decisions & teamwork",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_07",
+    "scope": "private",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "What detail from my partner’s day would I like to remember?",
+    "topic": "Connection & care",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_08",
+    "scope": "private",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "What kind of support, if any, has my partner said they’d like?",
+    "topic": "Connection & care",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_09",
+    "scope": "private",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "What part of what happened was within my control?",
+    "topic": "Trust & honesty",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_10",
+    "scope": "private",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "What is one thing I could try if this happens again?",
+    "topic": "Trust & honesty",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_11",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "What boundary would I like to keep in mind today?",
+    "topic": "Stress & boundaries",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_12",
+    "scope": "private",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "If someone needed space, what made it easier or harder to respect that?",
+    "topic": "Stress & boundaries",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_13",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "What did I notice before reacting?",
+    "topic": "Stress & boundaries",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_14",
+    "scope": "private",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "When might a short pause help me today?",
+    "topic": "Stress & boundaries",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_15",
+    "scope": "private",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "What felt good today?",
+    "topic": "Appreciation & growth",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_16",
+    "scope": "private",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "What small effort did I notice my partner making?",
+    "topic": "Appreciation & growth",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_17",
+    "scope": "private",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "Is there a change my partner might need to know about while there’s still time to plan?",
+    "topic": "Listening & communication",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_18",
+    "scope": "private",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "What timing might still be unclear between us?",
+    "topic": "Listening & communication",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_19",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "What would I like to repeat?",
+    "topic": "Appreciation & growth",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_20",
+    "scope": "private",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "What can I simplify next week?",
+    "topic": "Appreciation & growth",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_21",
+    "scope": "private",
+    "area": "honesty",
+    "refs": [
+      "R1",
+      "R7"
+    ],
+    "text": "What would make it easier to speak honestly?",
+    "topic": "Trust & honesty",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_22",
+    "scope": "private",
+    "area": "honesty",
+    "refs": [
+      "R1",
+      "R7"
+    ],
+    "text": "What did I want to say more clearly?",
+    "topic": "Trust & honesty",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_23",
+    "scope": "private",
+    "area": "decisions",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Whose plans might change if I say yes?",
+    "topic": "Decisions & teamwork",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_24",
+    "scope": "private",
+    "area": "decisions",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "If I asked for my partner’s view, what was I still willing to change?",
+    "topic": "Decisions & teamwork",
+    "selection": "context_only"
+  },
+  {
+    "id": "reflection_prompts_25",
+    "scope": "private",
+    "area": "connection",
+    "refs": [
+      "R2",
+      "R3"
+    ],
+    "text": "Was there a moment when I felt close to my partner today?",
+    "topic": "Connection & care",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_26",
+    "scope": "private",
+    "area": "connection",
+    "refs": [
+      "R2",
+      "R3"
+    ],
+    "text": "What kind of time together would I enjoy?",
+    "topic": "Connection & care",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_27",
+    "scope": "private",
+    "area": "teamwork",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "What could I take responsibility for, from planning through to finishing?",
+    "topic": "Decisions & teamwork",
+    "selection": "default_eligible"
+  },
+  {
+    "id": "reflection_prompts_28",
+    "scope": "private",
+    "area": "teamwork",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Which part of my schedule could I change to make room for someone else’s plans?",
+    "topic": "Decisions & teamwork",
+    "selection": "default_eligible"
+  }
+]

@@ -1,0 +1,394 @@
+[
+  {
+    "id": "care_suggestions_01",
+    "scope": "connection",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "Offer a few quiet minutes together."
+  },
+  {
+    "id": "care_suggestions_02",
+    "scope": "connection",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "Mention that work ran long if it affects plans."
+  },
+  {
+    "id": "care_suggestions_03",
+    "scope": "connection",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "Ask whether now is a good time to talk."
+  },
+  {
+    "id": "care_suggestions_04",
+    "scope": "connection",
+    "area": "presence",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "text": "Put away one distraction before checking in."
+  },
+  {
+    "id": "care_suggestions_05",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "Ask what felt important about the day."
+  },
+  {
+    "id": "care_suggestions_06",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "Reflect one thing you heard."
+  },
+  {
+    "id": "care_suggestions_07",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "Thank someone for telling you something difficult."
+  },
+  {
+    "id": "care_suggestions_08",
+    "scope": "connection",
+    "area": "listen",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "text": "Give the other person time to finish."
+  },
+  {
+    "id": "care_suggestions_09",
+    "scope": "connection",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Follow up on a detail you promised to revisit."
+  },
+  {
+    "id": "care_suggestions_10",
+    "scope": "connection",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Give an early update if timing has changed."
+  },
+  {
+    "id": "care_suggestions_11",
+    "scope": "connection",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Check whether a proposed time works for both of you."
+  },
+  {
+    "id": "care_suggestions_12",
+    "scope": "connection",
+    "area": "reliable",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "text": "Complete a task you already agreed to handle."
+  },
+  {
+    "id": "care_suggestions_13",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Offer help with a routine task."
+  },
+  {
+    "id": "care_suggestions_14",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Ask how an important appointment went if welcome."
+  },
+  {
+    "id": "care_suggestions_15",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Leave time for an activity they enjoy."
+  },
+  {
+    "id": "care_suggestions_16",
+    "scope": "connection",
+    "area": "care",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "text": "Offer a favorite snack if appropriate."
+  },
+  {
+    "id": "care_suggestions_17",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "Correct an inaccurate update when appropriate."
+  },
+  {
+    "id": "care_suggestions_18",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "Acknowledge what you forgot without minimizing it."
+  },
+  {
+    "id": "care_suggestions_19",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "Give the other person space after an apology."
+  },
+  {
+    "id": "care_suggestions_20",
+    "scope": "connection",
+    "area": "repair",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "text": "Offer a practical way to address an inconvenience."
+  },
+  {
+    "id": "care_suggestions_21",
+    "scope": "connection",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "Let an unanswered invitation rest."
+  },
+  {
+    "id": "care_suggestions_22",
+    "scope": "connection",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "Leave a quiet period uninterrupted."
+  },
+  {
+    "id": "care_suggestions_23",
+    "scope": "connection",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "Ask before offering physical comfort."
+  },
+  {
+    "id": "care_suggestions_24",
+    "scope": "connection",
+    "area": "space",
+    "refs": [
+      "R7"
+    ],
+    "text": "Respect a declined invitation without asking for a reason."
+  },
+  {
+    "id": "care_suggestions_25",
+    "scope": "connection",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "Use a calm tone if you choose to speak."
+  },
+  {
+    "id": "care_suggestions_26",
+    "scope": "connection",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "Pause a tense exchange when safe."
+  },
+  {
+    "id": "care_suggestions_27",
+    "scope": "connection",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "Give each person room to step away."
+  },
+  {
+    "id": "care_suggestions_28",
+    "scope": "connection",
+    "area": "steady",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "text": "Offer to revisit a topic only if both want to."
+  },
+  {
+    "id": "care_suggestions_29",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "Thank someone for making time."
+  },
+  {
+    "id": "care_suggestions_30",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "Mention a small gesture you noticed."
+  },
+  {
+    "id": "care_suggestions_31",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "Recognize effort on a shared task."
+  },
+  {
+    "id": "care_suggestions_32",
+    "scope": "connection",
+    "area": "thanks",
+    "refs": [
+      "R2"
+    ],
+    "text": "Share something you enjoyed doing together."
+  },
+  {
+    "id": "care_suggestions_33",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "Share an updated estimate if plans shift."
+  },
+  {
+    "id": "care_suggestions_34",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "Check what an agreement means to each person."
+  },
+  {
+    "id": "care_suggestions_35",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "Say when a decision is still open."
+  },
+  {
+    "id": "care_suggestions_36",
+    "scope": "connection",
+    "area": "clarity",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "text": "Clarify whether an invitation still stands."
+  },
+  {
+    "id": "care_suggestions_37",
+    "scope": "connection",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "Repeat a small gesture that was welcome before if it still suits today."
+  },
+  {
+    "id": "care_suggestions_38",
+    "scope": "connection",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "Consider a less busy time for a shared task."
+  },
+  {
+    "id": "care_suggestions_39",
+    "scope": "connection",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "Make a plan easier for either person to decline."
+  },
+  {
+    "id": "care_suggestions_40",
+    "scope": "connection",
+    "area": "reflect",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "text": "Ask what would make a routine more comfortable."
+  }
+]

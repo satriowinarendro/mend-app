@@ -1,0 +1,31 @@
+# Handoff status
+
+21 December 2026 · Product specifications, design studies and existing prototype
+
+## What the review established
+
+The [demo](../design/Mend-Prototype.html) contains seven independent scenarios with fictional records. It demonstrates the agreed direction and key navigation. It stores changes in the open page. Restart resets one scenario. Reload resets everything. Local storage security, biometrics, backup files, permission prompts and reminder delivery are not implemented as native functionality in the demo.
+
+| Earlier concern | Current result |
+|---|---|
+| A large time group buried the practice | Two due plans, the unchanged cue and journal access remained visible in the compact After work example. More items open in the day view. |
+| Low energy changed the cue and Drained suppressed content | The same practice reminder survives all four levels. Rendering checks covered 42 practices in seven scenario fixtures, including repeat logs, pinned notes, prompts and weekly counts. Explicit pauses remain independent. |
+| Delaying an answer could be mistaken for consulting | The example keeps the decision open until both can discuss it. The obsolete alternative was removed from the catalog and embedded demo data. |
+| Several entries became hard to scan | Reviewed one and four observations, adjacent minutes, a crowded day, a day with writing alone, list correction and Undo. The four water levels share clear labels on Today and in the sheet. |
+| Earlier answers were hard to reach | Browser walkthroughs reached an earlier week, read a past day before editing and skipped empty dates. Corrections remain attached to the original day. |
+| Notification permission might block use | The simulated denial path kept manual logging available. Transition preview used generic text and allowed dismissal without an entry. |
+
+These were prototype walkthroughs and fixture checks. They establish no participant results, clinical outcomes or Android release readiness.
+
+## Open validation questions
+
+| Review area | What remains uncertain |
+|---|---|
+| Recall | Can someone name the action after closing the app on a busy day? Does the practice reminder get noticed below multiple plans? |
+| Discovery | Do the six groups and search terms help users find the desired behavior among 42? Are additional local synonyms needed? |
+| Comprehension | Can a person tell which writing is private prose, which check-in affects My week and how to correct a date? Do they understand that another tap saves a new moment? |
+| Editorial | Verify all 42 cue and question pairs, including boundaries, manual-only content and non-applicable choices. Refine example copy and ranking with consented feedback. |
+| Exact interaction details | The lead time for surfacing upcoming plans, inactivity threshold for writing timestamps, prompt rotation and precise typography at larger sizes remain testable choices. |
+| Native feasibility | SDK and library revisions, encryption and key handling, backup and recovery, notification scheduling and reliability, accessibility, large text, device lifecycle and release network restrictions need physical Android validation. |
+
+The [usability plan](../design/USABILITY_TEST_PLAN.md), [acceptance cases](../product/ACCEPTANCE_CRITERIA.md), [test strategy](TESTING_STRATEGY.md) and [release checklist](DEFINITION_OF_DONE.md) describe how these checks will be evaluated. The existing [delivery plan](IMPLEMENTATION_PLAN.md) and [backlog](BACKLOG.md) are reference documents only.

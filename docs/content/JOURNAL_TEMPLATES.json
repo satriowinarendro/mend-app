@@ -1,0 +1,75 @@
+[
+  {
+    "id": "journal.good",
+    "scope": "private",
+    "name": "A good moment",
+    "prompts": [
+      "What happened?",
+      "What made it feel good?",
+      "What would I like to remember?"
+    ],
+    "refs": [
+      "R2"
+    ],
+    "selection": "manual_only"
+  },
+  {
+    "id": "journal.hard",
+    "scope": "private",
+    "name": "A difficult moment",
+    "prompts": [
+      "What part of this moment do I want to write about?",
+      "What did I notice in myself?",
+      "What would help me feel safe or supported right now?"
+    ],
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "selection": "manual_only"
+  },
+  {
+    "id": "journal.mistake",
+    "scope": "private",
+    "name": "A mistake I made",
+    "prompts": [
+      "What did I do or leave undone?",
+      "What impact could I see?",
+      "What did the other person tell me, if anything?",
+      "What is one step I can take to put things right?"
+    ],
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "selection": "manual_only"
+  },
+  {
+    "id": "journal.thanks",
+    "scope": "private",
+    "name": "Something I appreciate",
+    "prompts": [
+      "What did I notice someone do?",
+      "What did that take on their part?",
+      "Why did it matter to me?"
+    ],
+    "refs": [
+      "R2"
+    ],
+    "selection": "manual_only"
+  },
+  {
+    "id": "journal.change",
+    "scope": "private",
+    "name": "Something I want to change",
+    "prompts": [
+      "What do I want to do differently?",
+      "What could remind me in the moment?",
+      "When that happens, what will I do first?"
+    ],
+    "refs": [
+      "R4"
+    ],
+    "selection": "manual_only"
+  }
+]

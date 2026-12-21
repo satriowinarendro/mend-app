@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 218 346 222" width="346" height="222"><defs><linearGradient id="sky0" x1="0" y1="0" x2=".28" y2="1"><stop offset="0%" stop-color="#FEECDB"/><stop offset="56%" stop-color="#FFF4DF"/><stop offset="100%" stop-color="#FCDBAA"/></linearGradient></defs><clipPath id="frame0"><rect x="22" y="218" width="346" height="222" rx="24"/></clipPath><g clip-path="url(#frame0)"><rect x="22" y="218" width="346" height="222" fill="url(#sky0)"/><circle cx="264" cy="384" r="45" fill="#FFEFBE"/><circle cx="264" cy="384" r="32" fill="#FFAC67"/><path d="M201 363h64m-31 7h72" stroke="#FFF9E7" stroke-width="3" stroke-linecap="round"/><path d="M144 430Q194 383 257 379T385 340V441H144" fill="#C9B591"/>
+ <path d="M5 378Q65 381 113 406T228 400Q254 392 276 399T385 370V445H5" fill="#ACA880"/>
+ <path d="M1 409Q64 389 154 425T330 405L380 390V450H1" fill="#658373"/>
+ <path d="M347 447Q284 413 199 437T4 431V451H347" fill="#3D6961"/>
+ <g fill="#3D6961"><path d="M331 446Q324 401 357 379Q351 401 341 411Q358 398 362 406Q351 415 339 421L337 444ZM321 445Q297 436 290 409Q310 410 321 445M328 435Q311 416 318 394Q332 404 328 435"/></g></g></svg>

@@ -1,0 +1,1729 @@
+[
+  {
+    "id": "presence.01",
+    "area": "presence",
+    "label": "Say when I’m drained",
+    "scope": "connection",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When you felt drained, did you tell your partner?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "consistency"
+    ],
+    "todayReminder": "If I’m drained, say so before I switch off."
+  },
+  {
+    "id": "presence.02",
+    "area": "presence",
+    "label": "Put work away when we reconnect",
+    "scope": "connection",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "When you had time together, what happened with work?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "I put it away"
+        },
+        {
+          "key": "choice_2",
+          "label": "I went back and forth"
+        },
+        {
+          "key": "choice_3",
+          "label": "I kept working"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "consistency"
+    ],
+    "todayReminder": "Together now? Put work away."
+  },
+  {
+    "id": "presence.03",
+    "area": "presence",
+    "label": "Ask how their day went, even on a busy day",
+    "scope": "connection",
+    "refs": [
+      "R3",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "Did you ask how their day went?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "I asked"
+        },
+        {
+          "key": "choice_2",
+          "label": "I started to ask but got interrupted"
+        },
+        {
+          "key": "choice_3",
+          "label": "I didn’t ask"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "consistency"
+    ],
+    "todayReminder": "When I can listen, ask how their day went."
+  },
+  {
+    "id": "listen.01",
+    "area": "listen",
+    "label": "Ask before giving advice",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When advice came up, how did it start?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "They asked first"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I checked first"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I gave advice without either of us asking"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "communication",
+      "connection",
+      "strengthen",
+      "trust"
+    ],
+    "todayReminder": "“Would you like advice or a listener?”"
+  },
+  {
+    "id": "listen.02",
+    "area": "listen",
+    "label": "Let them finish before I reply",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "What happened while your partner was speaking?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I let them finish"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I interrupted, then let them finish"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I interrupted and kept talking"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "communication",
+      "connection",
+      "strengthen",
+      "trust"
+    ],
+    "todayReminder": "Let them finish before replying."
+  },
+  {
+    "id": "listen.03",
+    "area": "listen",
+    "label": "Check that I understood",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "How did you check your understanding?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I repeated what I heard"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I asked a question"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I did both"
+        },
+        {
+          "key": "v2_choice_4",
+          "label": "I checked another way"
+        },
+        {
+          "key": "v2_choice_5",
+          "label": "I didn’t check"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "communication",
+      "connection",
+      "strengthen",
+      "trust"
+    ],
+    "todayReminder": "Say what I heard. “Did I get that right?”"
+  },
+  {
+    "id": "reliable.01",
+    "area": "reliable",
+    "label": "Keep the promises I record",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "By the agreed time, what happened with the promise?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I kept it as agreed"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "We changed the agreement beforehand"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "It was still unfinished at the deadline"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "consistency",
+      "teamwork"
+    ],
+    "todayReminder": "What’s due? Keep the agreement."
+  },
+  {
+    "id": "reliable.02",
+    "area": "reliable",
+    "label": "Check my calendar first",
+    "scope": "private",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "For a request you agreed to, when did you first check your calendar?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Before agreeing"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "After agreeing"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I didn’t check"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "consistency",
+      "teamwork"
+    ],
+    "todayReminder": "New request? Check the calendar first."
+  },
+  {
+    "id": "reliable.03",
+    "area": "reliable",
+    "label": "Review open promises before work ends",
+    "scope": "private",
+    "refs": [
+      "R1",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "On this workday, when did you first review your open promises?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Before finishing work"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Only after finishing work"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I haven’t reviewed them"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "consistency",
+      "teamwork"
+    ],
+    "todayReminder": "Before signing off, check open promises."
+  },
+  {
+    "id": "care.01",
+    "area": "care",
+    "label": "Ask about an event they mentioned",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "Did you ask about the event they mentioned?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "teamwork",
+      "strengthen"
+    ],
+    "todayReminder": "When welcome, ask how it went."
+  },
+  {
+    "id": "care.02",
+    "area": "care",
+    "label": "Remember a small preference",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "What first brought their preference to mind?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I remembered on my own"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Someone reminded me"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "A note or alert reminded me"
+        },
+        {
+          "key": "v2_choice_4",
+          "label": "I can’t recall"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "teamwork",
+      "strengthen"
+    ],
+    "todayReminder": "Use one preference they’ve shared."
+  },
+  {
+    "id": "care.03",
+    "area": "care",
+    "label": "Offer help they’ve said they welcome",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When you offered help, had your partner said they wanted that kind of help?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I’m unsure"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "teamwork",
+      "strengthen"
+    ],
+    "todayReminder": "Offer help they’ve welcomed. Accept a no."
+  },
+  {
+    "id": "repair.01",
+    "area": "repair",
+    "label": "Name what I did and its impact",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "What did you acknowledge about a mistake?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "Both my action and its impact"
+        },
+        {
+          "key": "choice_2",
+          "label": "My action only"
+        },
+        {
+          "key": "choice_3",
+          "label": "The impact only"
+        },
+        {
+          "key": "choice_4",
+          "label": "I haven’t acknowledged it yet"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication"
+    ],
+    "todayReminder": "Name what I did and its known impact."
+  },
+  {
+    "id": "repair.02",
+    "area": "repair",
+    "label": "Apologize without asking for reassurance",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When you apologized, did you ask your partner to reassure you?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I’m unsure"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication"
+    ],
+    "todayReminder": "Apologize without asking for reassurance."
+  },
+  {
+    "id": "repair.03",
+    "area": "repair",
+    "label": "Carry out a repair I agreed to",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R6"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "How much of the repair you agreed on have you done?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Finished"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Started but unfinished"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "Haven’t started"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication"
+    ],
+    "todayReminder": "Do the repair we agreed on."
+  },
+  {
+    "id": "space.01",
+    "area": "space",
+    "label": "Honor a request for space",
+    "scope": "private",
+    "refs": [
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "After they asked for space, did you keep trying to contact them?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "No"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I did, then stopped"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I was still trying when I opened this journal"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "strengthen"
+    ],
+    "todayReminder": "They asked for space. Respect it."
+  },
+  {
+    "id": "space.02",
+    "area": "space",
+    "label": "Accept a no without pushing",
+    "scope": "private",
+    "refs": [
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "After they said no, did you keep trying to change their mind?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "No"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I did, then stopped"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I was still pressing when the exchange ended"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "strengthen"
+    ],
+    "todayReminder": "Accept the first no."
+  },
+  {
+    "id": "space.03",
+    "area": "space",
+    "label": "State my own limit when a conversation turns hurtful",
+    "scope": "connection",
+    "refs": [
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When the conversation became hurtful, what did you do?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I named a limit and stayed"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I stepped away without saying why"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I named a limit and stepped away"
+        },
+        {
+          "key": "v2_choice_4",
+          "label": "Something else"
+        },
+        {
+          "key": "v2_choice_5",
+          "label": "I’m unsure"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ],
+      "selection": "manual_only"
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "strengthen"
+    ],
+    "todayReminder": "I can leave without explaining if it’s safe."
+  },
+  {
+    "id": "steady.01",
+    "area": "steady",
+    "label": "Pause before replying",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When tension rose, when did you first pause?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Before replying"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "After I started replying"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I didn’t pause"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "communication",
+      "consistency"
+    ],
+    "todayReminder": "Pause before replying."
+  },
+  {
+    "id": "steady.02",
+    "area": "steady",
+    "label": "Notice when my body tenses",
+    "scope": "private",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When did you first notice your body tense up?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "As tension started"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Later in the moment"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "Afterward"
+        },
+        {
+          "key": "v2_choice_4",
+          "label": "I’m unsure"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "communication",
+      "consistency"
+    ],
+    "todayReminder": "Where do I feel tension?"
+  },
+  {
+    "id": "steady.03",
+    "area": "steady",
+    "label": "Ask for a break when overwhelmed",
+    "scope": "connection",
+    "refs": [
+      "R5",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When you felt overwhelmed, did you ask for a break?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I’m unsure"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "communication",
+      "consistency"
+    ],
+    "todayReminder": "Overwhelmed? Take a break if safe."
+  },
+  {
+    "id": "thanks.01",
+    "area": "thanks",
+    "label": "Thank them for something specific",
+    "scope": "connection",
+    "refs": [
+      "R2"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "Did you thank your partner for something specific today?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I named what I appreciated"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I gave only a general thank-you"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I didn’t say thanks"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "strengthen"
+    ],
+    "todayReminder": "Thank them for one specific thing."
+  },
+  {
+    "id": "thanks.02",
+    "area": "thanks",
+    "label": "Notice an everyday kindness",
+    "scope": "private",
+    "refs": [
+      "R2"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When did you first notice an everyday kindness today?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "In the moment"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Looking back"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I didn’t notice one"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "strengthen"
+    ],
+    "todayReminder": "Notice one small kindness."
+  },
+  {
+    "id": "thanks.03",
+    "area": "thanks",
+    "label": "Share a moment I enjoyed",
+    "scope": "connection",
+    "refs": [
+      "R2"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "Did you tell your partner about a moment you enjoyed?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Not yet"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "strengthen"
+    ],
+    "todayReminder": "Share one moment I enjoyed."
+  },
+  {
+    "id": "clarity.01",
+    "area": "clarity",
+    "label": "Share a change of plans early",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "How soon after learning about the change did you tell your partner?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Right away"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Later"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I haven’t told them"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "teamwork",
+      "consistency"
+    ],
+    "todayReminder": "Plans changed? Give an early update."
+  },
+  {
+    "id": "clarity.02",
+    "area": "clarity",
+    "label": "Say when I’m unsure about timing",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "The first time you mentioned the timing, did you say it was uncertain?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I didn’t give a time"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "teamwork",
+      "consistency"
+    ],
+    "todayReminder": "If I’m estimating, say so."
+  },
+  {
+    "id": "clarity.03",
+    "area": "clarity",
+    "label": "Suggest a new time when plans change",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R3"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When the plan changed, did you suggest a new time?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "teamwork",
+      "consistency"
+    ],
+    "todayReminder": "If welcome, suggest a new time."
+  },
+  {
+    "id": "reflect.01",
+    "area": "reflect",
+    "label": "Recall one choice that helped",
+    "scope": "private",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "Were you able to recall a choice that helped today?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "I recalled one"
+        },
+        {
+          "key": "choice_2",
+          "label": "I’m still thinking"
+        },
+        {
+          "key": "choice_3",
+          "label": "I couldn’t think of one"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "consistency",
+      "strengthen"
+    ],
+    "todayReminder": "Which choice helped today?",
+    "smallerAction": "Recall a single helpful choice in a few words. You can leave it unwritten."
+  },
+  {
+    "id": "reflect.02",
+    "area": "reflect",
+    "label": "Notice what made a plan difficult",
+    "scope": "private",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "How clear are you about what made that plan difficult?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Clear"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Partly clear"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "Unsure"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "consistency",
+      "strengthen"
+    ],
+    "todayReminder": "What got in the way?"
+  },
+  {
+    "id": "reflect.03",
+    "area": "reflect",
+    "label": "Try one small change next time",
+    "scope": "private",
+    "refs": [
+      "R4",
+      "R6"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When the situation came up, did you try the change you had in mind?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "I tried it"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "I had a change in mind but didn’t try it"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I hadn’t chosen a change"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "consistency",
+      "strengthen"
+    ],
+    "todayReminder": "Next time, try one small change."
+  },
+  {
+    "id": "honesty.01",
+    "area": "honesty",
+    "label": "Share difficult news honestly",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "What did you share about the difficult news?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "All the relevant details I knew"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Some of them"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I haven’t shared it"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication"
+    ],
+    "todayReminder": "If safe, share the relevant facts honestly."
+  },
+  {
+    "id": "honesty.02",
+    "area": "honesty",
+    "label": "Correct a misleading impression",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "When did you correct a misleading impression?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "When I noticed it"
+        },
+        {
+          "key": "choice_2",
+          "label": "Later"
+        },
+        {
+          "key": "choice_3",
+          "label": "I haven’t corrected it"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication"
+    ],
+    "todayReminder": "Correct the misunderstanding."
+  },
+  {
+    "id": "honesty.03",
+    "area": "honesty",
+    "label": "Share relevant information without waiting to be asked",
+    "scope": "connection",
+    "refs": [
+      "R1",
+      "R7"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "When did you share information relevant to both of you?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "Before being asked"
+        },
+        {
+          "key": "choice_2",
+          "label": "After being asked"
+        },
+        {
+          "key": "choice_3",
+          "label": "I haven’t shared it"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication"
+    ],
+    "todayReminder": "Share what affects us before they ask."
+  },
+  {
+    "id": "decisions.01",
+    "area": "decisions",
+    "label": "Check in before I say yes",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "preview": {
+      "why": "I want us both to have a say in how we spend our time.",
+      "when": "An invitation affects our time or childcare.",
+      "response": "Say “Let me check” and talk it over before agreeing."
+    },
+    "checkIn": {
+      "version": 2,
+      "question": "For a plan you agreed to that affected you both, when did you first discuss it with your partner?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Before I agreed"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "After I agreed"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "We haven’t discussed it"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "teamwork"
+    ],
+    "todayReminder": "Affects us both? Check with my partner before I say yes."
+  },
+  {
+    "id": "decisions.02",
+    "area": "decisions",
+    "label": "Consider whose responsibilities would change",
+    "scope": "private",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When did you first consider how the decision would affect each person’s responsibilities?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Before deciding"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "After deciding"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "I didn’t consider it"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "teamwork"
+    ],
+    "todayReminder": "Whose workload might change?"
+  },
+  {
+    "id": "decisions.03",
+    "area": "decisions",
+    "label": "Leave room for a different suggestion",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "Was the decision still open when you asked for their view?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "Yes, I was open to changing it"
+        },
+        {
+          "key": "choice_2",
+          "label": "I’d already decided"
+        },
+        {
+          "key": "choice_3",
+          "label": "I didn’t ask"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "trust",
+      "communication",
+      "teamwork"
+    ],
+    "todayReminder": "Ask while I’m open to changing my mind."
+  },
+  {
+    "id": "connection.01",
+    "area": "connection",
+    "label": "Initiate a welcome check-in",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R3"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "Did you ask if it was a good time to talk?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "strengthen"
+    ],
+    "todayReminder": "“Is now a good time to talk?”"
+  },
+  {
+    "id": "connection.02",
+    "area": "connection",
+    "label": "Make time together without distractions",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R3"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "During your time together, how often did you give your partner your full attention?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "All of the time"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Some of the time"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "None of the time"
+        },
+        {
+          "key": "v2_choice_4",
+          "label": "I’m unsure"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "strengthen"
+    ],
+    "todayReminder": "Give them a moment of full attention.",
+    "smallerAction": "If it works for both of you, put the phone away for the first minute together. Keep any longer time you’ve agreed on."
+  },
+  {
+    "id": "connection.03",
+    "area": "connection",
+    "label": "Ask what kind of affection feels welcome",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R3"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "Did you ask what kind of affection, if any, they wanted?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "strengthen"
+    ],
+    "todayReminder": "Ask what’s welcome. Respect the answer."
+  },
+  {
+    "id": "teamwork.01",
+    "area": "teamwork",
+    "label": "Take ownership of an agreed routine",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "How much of your part of the routine did you finish?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "All of it"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "Some of it"
+        },
+        {
+          "key": "v2_choice_3",
+          "label": "None of it"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "consistency",
+      "teamwork"
+    ],
+    "todayReminder": "Plan and finish my agreed part."
+  },
+  {
+    "id": "teamwork.02",
+    "area": "teamwork",
+    "label": "Notice a practical need and offer to help",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 2,
+      "question": "When you noticed a practical need, did you offer to help?",
+      "options": [
+        {
+          "key": "v2_choice_1",
+          "label": "Yes"
+        },
+        {
+          "key": "v2_choice_2",
+          "label": "No"
+        },
+        {
+          "key": "mixed",
+          "label": "It varied today"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "consistency",
+      "teamwork"
+    ],
+    "todayReminder": "Offer specific help. Accept a no."
+  },
+  {
+    "id": "teamwork.03",
+    "area": "teamwork",
+    "label": "Protect time for each of us to rest",
+    "scope": "connection",
+    "refs": [
+      "R2",
+      "R4"
+    ],
+    "checkIn": {
+      "version": 1,
+      "question": "Whose rest time did you make room for today?",
+      "options": [
+        {
+          "key": "choice_1",
+          "label": "Both of us"
+        },
+        {
+          "key": "choice_2",
+          "label": "My partner’s"
+        },
+        {
+          "key": "choice_3",
+          "label": "Mine"
+        },
+        {
+          "key": "choice_4",
+          "label": "Neither of us"
+        },
+        {
+          "key": "no_occasion",
+          "label": "This didn’t come up"
+        }
+      ]
+    },
+    "discoveryGroups": [
+      "connection",
+      "consistency",
+      "teamwork"
+    ],
+    "todayReminder": "Make room for both of us to rest."
+  }
+]
