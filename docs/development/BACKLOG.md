@@ -4,6 +4,8 @@ Planning only. No implementation has started. [Milestones and dependencies](IMPL
 
 D1 and D2 produced the hybrid design and [interactive prototype](../design/Mend-Prototype.html). [Remaining usability questions](VALIDATION.md) travel with the relevant work below.
 
+See [engineering readiness](IMPLEMENTATION_PLAN.md#engineering-readiness-review). E1a begins only after implementation is requested. The [coverage map](TESTING_STRATEGY.md#engineering-coverage-map) assigns technical checks to their first milestone. A dependency on a later feature moves its final integrated check to that milestone.
+
 ## First planned work · E1 / M0
 
 | Order | Scope | Depends on | Evidence |
@@ -14,7 +16,7 @@ D1 and D2 produced the hybrid design and [interactive prototype](../design/Mend-
 | E1d | Check release permissions, offline launch, transfer exclusions, logs and preview masking. | E1a, E1b | M0.4 with merged configuration and observed behavior |
 | E1e | Verify plain JSON transfer and recovery on a clean installation. | E1b | M0.5 with a decision record, including any remaining blocker |
 
-E1a through E1d precede M1. Introduce the shared checks and disposable build in E1a. Exercise [C01–C05](WORKFLOW.md#commissioning-checks) before making the final status required. E8 includes C06 on the locally signed candidate. E1e informs E7. Resolve it before using real data. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
+E1a through E1d precede M1. Introduce the shared checks and disposable build in E1a. Exercise [C01–C05](WORKFLOW.md#commissioning-checks) before making the final status required. E8 includes C06 on the locally signed candidate. E1e informs E7. Use synthetic records through the E8 release audit. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
 
 ## Product work · P0
 
@@ -29,10 +31,10 @@ E1a through E1d precede M1. Introduce the shared checks and disposable build in 
 | E4b · M3 | One-tap capacity, timed events, daily dots, correction and Undo | E6a | F05, Q244–262. Preserve adjacent minutes, repeated levels, optional writing and blank dates. Never rewrite the practice cue. |
 | E5b · M4 | Ordinary notes, search, pins, archive, explicit conversions, Add and journal context actions | E5a, E6a | F06, F08, Q151–156. Search 500 notes, cancel a conversion and preserve the source and list position. |
 | E3b.1 · M4 | [Prove generic delivery and quiet-hour suppression](NOTIFICATION_TESTS.md#first-feasibility-check) without React running. Audit the release manifest again. | E1d, E4a | F11, F12. Positive and suppressed controls, no runtime network requirement. |
-| E3b · M4 | Local plan and transition reminders with permissions, grouping and reconciliation | E5a, E4a, E4b, E3b.1 | F05b, F11. [N01–N14](NOTIFICATION_TESTS.md). Denial leaves manual flows available. Snoozing one grouped item preserves the others. Recheck a stale tap after unlock. |
+| E3b · M4 | Local plan and transition reminders with permissions, grouping and reconciliation | E5a, E4a, E4b, E3b.1 | F05b, F11. [N01–N14](NOTIFICATION_TESTS.md), with import and deletion checks completed in E7. Denial leaves manual flows available. Snoozing one grouped item preserves the others. Recheck a stale tap after unlock. |
 | E6b · M5 | My week, historical answers, corrections, linked outcomes and optional impressions | E5a, E6a, E4b | F10, F10b, Q235. Trace four recorded dates to their sources. Correct one and check that the day count stays at four. |
 | E7 · M6 | Lock lifecycle, plain JSON export with privacy warning, restore, cancellation and Delete all | E1e, E3b, E5b, E6b | F12, F12b. Recover on another device. Cancel or interrupt recovery. Verify stale alerts after reset and independent backup survival. |
-| E8 · M6 | Release audit, accessibility, content and safety review | E7 | All [acceptance cases](../product/ACCEPTANCE_CRITERIA.md) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
+| E8 · M6 | Release audit, accessibility, content and safety review | E7 | All [acceptance cases](../product/ACCEPTANCE_CRITERIA.md), [six signed-candidate journeys](TESTING_STRATEGY.md#six-candidate-journeys) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
 
 ## Pilot · M7
 

@@ -6,7 +6,7 @@ Proposed for Mend v0.1. No automation, repository settings, signing credentials 
 
 ## A change from start to finish
 
-1. Branch from current `main` for one small outcome, for example `e1b/encrypted-restart`. Include the backlog ID, impacted acceptance cases, relevant guidance, test evidence and device gaps in the pull request. Use fictional data throughout.
+1. Branch from current `main` for one small outcome, for example `e1b/encrypted-restart`. Include the backlog ID, impacted acceptance cases, relevant guidance, test evidence and device gaps in the pull request. Use fictional data throughout. See the [coverage map](TESTING_STRATEGY.md#engineering-coverage-map) for the primary test environment.
 2. Run the same checks locally as CI. Review the diff for private data, unexpected permissions, new dependencies and migration effects. Reviewers should be able to reproduce the relevant failure and verify the result.
 3. Squash a passing change into `main`. A solo maintainer can review their own diff. Propose one required status after the workflow has demonstrated both success and intentional failure. Keep implementation branches short. Skip a persistent development branch and release branches for the personal build.
 4. Verify the merged commit. If it fails, stop candidate builds and fix or revert the change. Never roll a database back by force or erase a store to recover a build. If a newer schema has reached a device, prove backward compatibility or ship a forward repair.
@@ -82,7 +82,7 @@ Keep the verification and pilot configurations identical except for documented i
 
 ## Commissioning checks
 
-At M0 demonstrate C01 through C05 on disposable branches before making the status required. Repeat after material workflow changes. Run C06 locally at M6 with the intended signer before distributing a build. A required CI check must never depend on production credentials.
+At M0 demonstrate C01 through C05 on disposable branches before making the status required. Repeat after material workflow changes. Use the [release decision](DEFINITION_OF_DONE.md#decision-rule) before a personal pilot. Run C06 locally at M6 with the intended signer before distributing a build. A required CI check must never depend on production credentials.
 
 | ID | Proposed test | Expected result |
 |---|---|---|

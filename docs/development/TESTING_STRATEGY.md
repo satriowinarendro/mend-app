@@ -1,10 +1,66 @@
 # Test strategy
 
-- Pure TypeScript and jest-expo. Inject clock, time zone, day type and records. Test every capacity against pause, permission and a due item. Assert unchanged deadlines, deterministic output, no implied misses and stable tie-breaking.
-- React Native Testing Library. Exercise practice swaps, skip paths, font scaling, semantic labels, edit cancellation, blocked permissions and repeated taps.
-- Native integration. Test SQLCipher migrations and failed key access, interrupted restore, storage exhaustion, old backup, revoked permission and notification reconciliation after an edit.
-- Maestro and physical Android. Exercise onboarding, the after-work and busy-schedule scenarios, historical corrections and restore with fictitious data, then check TalkBack, lock-screen copy, recents, reboot, timezone travel, battery restrictions and a cold start in airplane mode.
-- Release audit. Inspect merged manifest and packaged assets. Check network behavior and backup exclusions. Confirm no identifiers or private text in logs. Keep a record of device, OS, build, result and gaps.
+**Planning only.** No native tests have run. The browser [walkthrough](VALIDATION.md) is design evidence. Use synthetic fixtures in all verification, including upgrade and recovery. Record one result against multiple IDs when the same exercise genuinely checks each expected result. Keep distinct assertions visible.
+
+## What runs where
+
+| Method | When | What it establishes |
+|---|---|---|
+| Jest with injected clock, zone, permissions and IDs | Every app PR | Recurrence, ordering, grouping, pause precedence, question eligibility, date boundaries and summaries. Compare all four capacity values with identical inputs. |
+| React Native Testing Library with deferred repository responses | Every relevant screen change | Accessible names, user actions, draft races, loading and error states. Use the same fast suite in CI. |
+| Android integration tests using disposable app data | When the affected adapter lands or changes, again at M6 | Real SQLCipher, migration and recovery behavior, key access, receiver decisions and lifecycle. Test-only failure controls stay out of the signed pilot artifact. |
+| End-to-end journeys on an installed app | Start manually. Automate the stable, repeated paths by M6 where useful. | Routing, persistence across screens and upgrades. Use the six journeys below. |
+| Physical phone and human review | Before pilot and after signing, permissions, safety or UI changes | Offline launch, lock and recents, actual notification delivery, TalkBack, large text, perceived pressure and comprehension. |
+| Workflow and artifact inspection | Commission CI, then inspect each candidate | Build inputs, correct identity and signing, absence of prohibited permissions, packaged assets and transfer exclusions. |
+
+[Expo Jest](https://docs.expo.dev/develop/unit-testing/) mocks native SDK behavior. [React Native testing guidance](https://reactnative.dev/docs/testing-overview) explains the limits of component tests. Follow the [repository guidance](REQUIRED_SKILLS.md) for the native client, derived state, navigation and virtualized lists. Use [Maestro](https://docs.maestro.dev/get-started/supported-platform/react-native) locally only for stable journeys. A second UI runner, cloud device farm and percentage coverage gate are unnecessary for the first personal build.
+
+## Engineering coverage map
+
+All 45 technical cases have one primary assignment below. The source documents retain their full assertions. A case spanning multiple layers needs the additional evidence in the last column before it passes. Start when the relevant feature exists. M6 completes the integrated checks.
+
+| Cases | First milestone | Primary method | Additional proof |
+|---|---|---|---|
+| C01, C02, C03, C04, C05 | M0 | Disposable PRs and clean CI builds | Include a failing change and an unprivileged fork. Recommission after workflow changes. |
+| D01, D02, D03 | M0 | Android storage integration | Repeat after cold restart. Keep missing-cipher and interrupted-upgrade exercises in isolated builds. |
+| D04 | M0 | Artifact and physical privacy audit | Repeat after native changes and when export exists. |
+| D05 | M0 | Android transfer fixture | Repeat with all record kinds on a second clean installation at M6. |
+| D09 | M1 | Repository integration | Exercise cancelled and confirmed practice swaps through the UI. |
+| D10, D11 | M2 | Clock-driven rules | Confirm stable slot identity after reopening and changing a series. |
+| D12, D13 | M3 | Transaction and editor integration | Test a second entry route, repeated timestamps and question limits after restart. |
+| S01, S02, S03 | M3 | Component tests with delayed writes | Verify retry receipts in SQLite. Complete ordinary note coverage at M4 and review effects at M5. |
+| D14, S04 | M4 | Search fixture and delayed query tests | Profile 500 notes on a phone. Check returning to the original scroll position. |
+| D15, S05 | M4 | Adapter failure injection | Confirm recovery keeps the plan and one eligible delivery request. |
+| N01, N02, N08, N09 | M4 | Physical Android system controls | Exercise denied permission, muted channel, reboot, force-stop and power restrictions separately. |
+| N03, N04, N05, N07, N10, N14 | M4 | Fake clock and grouped-slot tests | Confirm an actual grouped tap, contact pause, transition, travel and overdue delivery on Android. |
+| N06, N11, N13 | M4 | Native receiver and interruption tests | Closed-app positive and suppressed controls, locked tap and stale publication race. |
+| D16, D17, S08 | M5 | Historical fixtures and query refresh | Recompute after correction. Repeat old-version import at M6. |
+| D06, D07, D08, S06, S07, N12 | M6 | Isolated Android failure and lifecycle tests | Observe cancellation, lock, late callbacks, replacement and restart after deletion. |
+| C06 | M6 | Local release exercise | Verify the exact signer, synthetic predecessor upgrade and fresh installation. |
+
+Source cases · [CI and signing](WORKFLOW.md#commissioning-checks) · [Database](DATABASE_TESTS.md) · [Editor and state](../architecture/STATE_MANAGEMENT.md#acceptance-checks) · [Notifications](NOTIFICATION_TESTS.md).
+
+## Six candidate journeys
+
+Run against the candidate with disposable records. Start each journey in a known state. Each row covers the named [product acceptance cases](../product/ACCEPTANCE_CRITERIA.md), including their detailed Q scenarios as applicable. The product requirements remain authoritative.
+
+| Journey | Cases | Exercise and observable result |
+|---|---|---|
+| J1 · First day | F01, F02 | Start offline, skip optional questions, decline reminders when offered, add three practices, cancel a fourth and then confirm a swap. Reopen. The cue and saved practices survive. Help remains reachable from each tab. |
+| J2 · Busy day | F03, F04, F07 | Schedule four simultaneous items including a recurring promise. Leave a situational cue absent. Change day type, snooze one reminder and mark the promise kept. Two rows plus a count stay consistent with Plans. No invented miss or shifted deadline. |
+| J3 · Tired and needing space | F05, F05b, F11 | Log Enough then Low, including a repeated tap and Undo. Confirm the cue and promise remain. Pause contact with a private transition pending. Tap an old alert after an edit. No contact nudge, private preview, stale action or automatic journal entry. |
+| J4 · Find a remembered detail | F06, F08 | Save a synthetic note with a double tap. Find it among 500 notes, cancel plan creation and reopen. One note, no extra plan or reminder. Check pinning and explicit Today opt-in separately. |
+| J5 · Edit a past week | F09, F10, F10b | Skip reflection after a difficult moment. Review a capacity-only week and confirm no evidence. Add writing and an explicit answer, switch practice and correct the original date. Decline a suggested adjustment. Only the relevant summary changes. |
+| J6 · Move and clear data | F12, F12b | On a disposable profile, cancel export, export synthetic JSON, reject malformed input and cancel a valid preview. Then restore on a clean target, verify schedule review and confirm Delete all. Relaunch and try an old alert. The app is empty and the independent file survives. Remove test exports afterward. |
+
+Automate J1, J2 and J5 first once the screens settle. Use controlled clocks for scheduling logic. Keep real OS delivery in the Android suite. Perform J3, J4 and J6 with a human on the candidate to check safety, accessibility, permission dialogs, system picker behavior and wording. Never run destructive tests on an installation containing personal history.
+
+## Device and evidence rules
+
+- Start with the intended pilot phone plus emulators for the oldest supported Android version, Android 13 permission behavior and Android 15 or later. A separate clean emulator can exercise a second install. For actual device transfer claims, verify on a second physical target. Test restrictive power management on available hardware. Record model and OS coverage separately.
+- Repeat the key flows with TalkBack and the largest supported font setting. Check spoken labels, logical focus and return focus, visible controls, keyboard overlap, Android Back, scroll position, the capacity dot list alternative and accessible confirmation of destructive actions. Follow [Android accessibility testing](https://developer.android.com/guide/topics/ui/accessibility/testing).
+- Record cold start to usable Today, search responsiveness and save latency under the 500-note fixture. Compare like-for-like builds on the same device. A measured delay that makes a task unusable blocks the candidate. The [usability targets](../design/USABILITY_TEST_PLAN.md) are hypotheses, not an automatic release score.
+- Use Pending, Pass, Fail or Blocked. A blocked or flaky safety check cannot pass by rerunning until green. Preserve the first failure, diagnose it, fix it and repeat both the failing scenario and its neighboring cases. Link each result to the tested revision and environment. Follow the [release decision](DEFINITION_OF_DONE.md).
 
 ## Q244 to Q253
 
@@ -16,27 +72,7 @@ No schema change. Restore a previous backup with one moment, identical timestamp
 
 The web prototype review covered a single dot at compact and regular sizes, adding a second and undoing, a four-point past journal, correction from the list, a crowded seven-entry day, a prose-only date, skipped dates and return navigation. Android checks remain outstanding.
 
-The [database test matrix](DATABASE_TESTS.md) expands the native and product checks with expected results for M0 through M6. All database execution is pending.
-
-Include [S01–S08](../architecture/STATE_MANAGEMENT.md#acceptance-checks) for stale reads, overlapping autosaves, navigation and session changes. Record separate evidence for simulated timing and physical device runs.
-
-For [N01–N14](NOTIFICATION_TESTS.md), measure scheduling, actual delivery and tap handling separately. Include a quiet-hours test with React stopped and a force-stop repair test.
-
-Use [C01–C05](WORKFLOW.md#commissioning-checks) to test the CI workflow itself, including failures and skipped jobs. Run C06 separately with a local candidate. Record the exact revision tested, the build type and any omitted device coverage.
-
-## Engineering checkpoints
-
-Use the [current flow diagrams](../diagrams/End-to-end.md) and [acceptance criteria](../product/ACCEPTANCE_CRITERIA.md) as the test oracle. Record synthetic fixture IDs and sanitized observations. Never include keys or personal text in evidence.
-
-| When | Minimum coverage | Failure to investigate |
-|---|---|---|
-| M0 native feasibility | Clean Android build, cipher capability check, encrypted restart, key unavailable, failed migration, airplane mode and release manifest | Plaintext fallback, missing or silently reset store, unexpected permission or network dependency |
-| Each domain change | Fixed local clock, window boundaries, time zone changes, tied due times, both pause scopes, denied permission and all capacity levels | Any inferred miss, shifted deadline, duplicate date or altered practice cue |
-| Each screen change | Component interactions, large text, TalkBack names, keyboard and Android back behavior, empty and retry states | Hidden action, leaked preview, mistargeted navigation or lost draft |
-| Integration | Two routes to one journal date, distinct same-minute logs, 500-note search, concurrent edits, repeated reminder retries, history corrections | Duplicate plan, stale list row, leaked content or inconsistent review total |
-| Release candidate | Signed artifact with embedded bundle on physical Android, clean install and upgrade, process death, restore onto another device, interrupted deletion, reboot and revoked permissions | Any exposure, silent loss, unsafe prompt or unresolved recovery failure |
-
-### M0.3 · Transaction isolation
+## M0.3 · Transaction isolation
 
 Use synthetic parent and child rows in a native Android build. Repeat on a cold reopen.
 
@@ -49,7 +85,7 @@ Use synthetic parent and child rows in a native Android build. Repeat on a cold 
 
 Record device and library versions, constraint result, operation order and final fixture counts. Keep keys and row contents out of evidence.
 
-### Example evidence record
+## Example evidence record
 
 | Field | Planning example |
 |---|---|

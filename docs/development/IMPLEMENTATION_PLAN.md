@@ -12,6 +12,20 @@ Use the [state and data access contract](../architecture/STATE_MANAGEMENT.md) fo
 
 The [development workflow](WORKFLOW.md) defines the proposed branch, dependency and CI process. Run C01–C05 after M0 automation exists. Keep signing for distribution local and verify C06 at M6. No workflow or repository settings have been enabled by this plan.
 
+## Engineering readiness review
+
+**Ready to start E1a when implementation is requested.** The repository contains planning material and a prototype. No native checkpoint has passed. The first deliverable is a clean, repeatable Android build. The first end-to-end proof is one fictional record surviving a restart offline. Neither requires a store account or the permanent application ID.
+
+| Decision | Smallest useful step | Revisit when |
+|---|---|---|
+| One app and one protected database | Prove one connection, one migration and a failure path. Add only the records required by each feature. | Reconsider a database library if query mapping or migrations produce recurring defects. |
+| Local state and refresh after commit | One editor, one typed query and a delayed-save test. Keep unrelated screens out of the editor's state. | Add a shared state library only for an observed workflow that outgrows its screen or route. |
+| Native reminders | At M4 prove a single eligible alert and a suppressed delayed alert in the same closed-app setup. Use one adapter. | Build the broader scheduling mechanism only after that evidence. Reconsider the approach if privacy or suppression fails. |
+| Recovery | At M0.5 round-trip one bounded, synthetic JSON fixture. At M6 implement and test full staged replacement and deletion. | Review encrypted portable backups before wider use. Keep the live store encrypted throughout. |
+| Automation | Reuse the same assertions across [45 engineering scenarios](TESTING_STRATEGY.md#engineering-coverage-map) and [six user journeys](TESTING_STRATEGY.md#six-candidate-journeys). Start with local checks and a single verification workflow. | Automate stable repeated UI paths. Add hosted infrastructure only for an observed gap. |
+
+**Keep these decisions separate.** Build and toolchain feasibility belong to M0. Wording, timing and accessibility are [open validation questions](VALIDATION.md). Confirm the permanent application ID, signing owner and distribution route before a pilot install. The [release decision](DEFINITION_OF_DONE.md#decision-rule) remains on hold until candidate evidence exists.
+
 ## Delivery sequence
 
 The [backlog](BACKLOG.md) defines the units of work and acceptance IDs. A milestone is complete only when its exit evidence exists. The graph shows dependencies. The privacy and recovery path starts during foundation work.
@@ -69,7 +83,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 | M0.4 · Privacy boundary | Inspect the release-like merged manifest, cloud backup and device transfer rules, app switcher, logs and bundled assets. | No release internet permission, remote update dependence, private previews or automatic transfer of records and keys. Keep evidence free of personal content. |
 | M0.5 · Portable recovery | Export synthetic JSON and restore on a second clean install. Test cancellation, malformed and valid edited files, resource limits and cache cleanup. | Record the choice or unresolved risk. The original store remains usable after failures. Require a proven round trip before real-data use. |
 
-**Decision after M0.** M0.1 through M0.4 are the prerequisite for feature work. Record the M0.5 feasibility result before finalizing JSON size limits. If portable recovery remains unresolved, continue only with synthetic data. Repeat the full recovery drill at M6 after the schema is complete.
+**Decision after M0.** M0.1 through M0.4 are the prerequisite for feature work. Record the M0.5 feasibility result before finalizing JSON size limits. Use only synthetic records throughout M0–M6. Repeat the full recovery drill at M6 after the schema is complete. Personal use starts only after the pilot decision.
 
 ## Reminder feasibility at M4
 

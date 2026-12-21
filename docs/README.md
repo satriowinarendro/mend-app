@@ -40,5 +40,6 @@ For background, see [the eight earlier diagrams](diagrams/Mend-Diagrams.pdf) or 
 | How is personal information protected? | [Privacy](privacy/PRIVACY_REQUIREMENTS.md), [safety](privacy/SAFETY_GUIDELINES.md), [security](architecture/SECURITY.md) |
 | What text comes with the app? | [Editorial guidance](content/CONTENT_GUIDELINES.md), [sources](content/RESEARCH_REFERENCES.md), [42 optional check-ins](content/CHECK_INS.md), [five templates](content/JOURNAL_TEMPLATES.json), nine JSON catalogs |
 | How do we build and test? | [Delivery plan](development/IMPLEMENTATION_PLAN.md), [development workflow](development/WORKFLOW.md), [backlog](development/BACKLOG.md), [roadmap](product/ROADMAP.md) |
+| What evidence is needed for a pilot? | [Test coverage](development/TESTING_STRATEGY.md#engineering-coverage-map) and [release decision](development/DEFINITION_OF_DONE.md) |
 
 The current baseline and linked contracts define MVP scope. Sample copy, data fields, rule thresholds, design tokens and engineering boundaries are proposals to test. These are design artifacts. No app, clinical evaluation or device test is included. Review the interactive prototype alongside the acceptance criteria.

@@ -17,6 +17,16 @@ The [demo](../design/Mend-Prototype.html) contains seven independent scenarios w
 
 These were prototype walkthroughs and fixture checks. They establish no participant results, clinical outcomes or Android release readiness.
 
+## Native evidence status
+
+| Scope | What exists | What is pending |
+|---|---|---|
+| [Engineering cases](TESTING_STRATEGY.md#engineering-coverage-map) | 17 database, 8 state, 14 notification and 6 workflow scenarios assigned to test environments | All 45 await implementation and execution. |
+| [Product journeys](TESTING_STRATEGY.md#six-candidate-journeys) | 15 top-level acceptance cases grouped into six journeys | All six need an installed signed candidate. |
+| [Release decision](DEFINITION_OF_DONE.md) | Decision criteria, evidence fields and repair procedure | Hold until the candidate and its supporting evidence exist. |
+
+Link and catalog validation checks documentation consistency only. Record actual device results against their build and fixture when available.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |
