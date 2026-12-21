@@ -22,8 +22,8 @@ Treat any missing required result as a hold. Additional device coverage may rema
 
 ## 1. Identify one candidate
 
-- [ ] Start with an exact reviewed main commit that passed [Mend verification](WORKFLOW.md#ci-contract). Confirm C01–C05 commissioning results still apply. Re-run affected checks after changes to the build, toolchain or workflow.
-- [ ] Confirm application ID, signing owner, supported Android range, pilot device, distribution channel and last known good version. Keep the signing key and recovery copy outside Git and CI. Use an increasing Android `versionCode` and a human-readable `versionName`. Track database, JSON and question versions independently.
+- [ ] Start with an exact reviewed main commit that passed [local verification](WORKFLOW.md#local-verification-contract). Confirm applicable commissioning results still apply. Re-run affected checks after changes to the build, toolchain or workflow.
+- [ ] Confirm application ID, signing owner, supported Android range, pilot device, distribution channel and last known good version. Keep the signing key and recovery copy outside Git. Use an increasing Android `versionCode` and a human-readable `versionName`. Track database, JSON and question versions independently.
 - [ ] Build the pilot APK locally. Verify signer, digest, package ID, debuggability, manifest, components, local assets and backup exclusions using [artifact inspection](WORKFLOW.md#android-variants-and-privacy). Reject unexpected permissions, runtime internet access, remote updates, private fixtures and debug signing. Retain the exact tested file privately. A rebuild creates a new candidate.
 - [ ] Use disposable installations for both clean install and in-place upgrade, with Metro stopped. For the first build, use a lower-version synthetic predecessor signed by the same owner in an isolated test setup. Record this as a rehearsal. Later use the actual previous release populated only with fictional records. Verify upgrade without uninstalling or wiping data. Complete C06.
 

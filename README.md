@@ -2,14 +2,15 @@
 
 A private Android companion for people who want to show up more consistently in their relationships. Choose a behavior to practice, remember specific promises and reflect on what actually happened.
 
-**Milestone · v0.1 product and design handoff**  
-The MVP requirements and design direction are documented. The engineering plan is ready for the first Android build once implementation is requested. This repository contains the specification, bundled content and an interactive web prototype. Native development and device validation are ahead.
+**Milestone - M0 foundation in progress**
+
+The repository includes the product specifications, interactive prototype and a synthetic Android storage fixture. Native build and device verification remain pending. See [M0 evidence](docs/development/M0_FOUNDATION.md).
 
 [Product requirements](docs/product/PRD.md) · [Scope and decisions](docs/product/BASELINE.md) · [User flows](docs/diagrams/End-to-end.md) · [Full documentation](docs/README.md)
 
 ## Engineering planning
 
-Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [development workflow](docs/development/WORKFLOW.md), [architecture decisions](docs/architecture/PROJECT_STRUCTURE.md), [testing and distribution costs](docs/development/DISTRIBUTION.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first proposed checkpoint is an encrypted offline restart on Android with synthetic data. Implementation has not started.
+Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [development workflow](docs/development/WORKFLOW.md), [architecture decisions](docs/architecture/PROJECT_STRUCTURE.md), [testing and distribution costs](docs/development/DISTRIBUTION.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first checkpoint is an encrypted offline restart on Android with synthetic data. See the [foundation evidence](docs/development/M0_FOUNDATION.md) for current checks and gaps.
 
 **Pilot status.** [Engineering readiness](docs/development/IMPLEMENTATION_PLAN.md#engineering-readiness-review) · [Test coverage](docs/development/TESTING_STRATEGY.md#engineering-coverage-map) · [Release decision](docs/development/DEFINITION_OF_DONE.md). No Android candidate has been tested.
 

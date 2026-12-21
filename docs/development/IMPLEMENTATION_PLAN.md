@@ -10,7 +10,7 @@ The [database design](../architecture/DATABASE.md) defines the record boundaries
 
 Use the [state and data access contract](../architecture/STATE_MANAGEMENT.md) for late reads, edit conflicts, lock transitions and autosave. Start with local React state and refresh focused queries after commit. Exercise S01–S08 as the screens land.
 
-The [development workflow](WORKFLOW.md) defines the proposed branch, dependency and CI process. Run C01–C05 after M0 automation exists. Keep signing for distribution local and verify C06 at M6. No workflow or repository settings have been enabled by this plan.
+The [development workflow](WORKFLOW.md) defines the proposed branch, dependency and local verification process. Run applicable C01–C05 exercises at M0. Keep signing for distribution local and verify C06 at M6. No GitHub Actions workflow is configured, to avoid hosted billing.
 
 ## Engineering readiness review
 
@@ -22,7 +22,7 @@ The [development workflow](WORKFLOW.md) defines the proposed branch, dependency 
 | Local state and refresh after commit | One editor, one typed query and a delayed-save test. Keep unrelated screens out of the editor's state. | Add a shared state library only for an observed workflow that outgrows its screen or route. |
 | Native reminders | At M4 prove a single eligible alert and a suppressed delayed alert in the same closed-app setup. Use one adapter. | Build the broader scheduling mechanism only after that evidence. Reconsider the approach if privacy or suppression fails. |
 | Recovery | At M0.5 round-trip one bounded, synthetic JSON fixture. At M6 implement and test full staged replacement and deletion. | Review encrypted portable backups before wider use. Keep the live store encrypted throughout. |
-| Automation | Reuse the same assertions across [45 engineering scenarios](TESTING_STRATEGY.md#engineering-coverage-map) and [six user journeys](TESTING_STRATEGY.md#six-candidate-journeys). Start with local checks and a single verification workflow. | Automate stable repeated UI paths. Add hosted infrastructure only for an observed gap. |
+| Automation | Reuse the same assertions across [45 engineering scenarios](TESTING_STRATEGY.md#engineering-coverage-map) and [six user journeys](TESTING_STRATEGY.md#six-candidate-journeys). Start with local checks and the disposable Android build. | Automate stable repeated UI paths. Add hosted infrastructure only for an observed gap. |
 
 **Keep these decisions separate.** Build and toolchain feasibility belong to M0. Wording, timing and accessibility are [open validation questions](VALIDATION.md). Confirm the permanent application ID, signing owner and distribution route before a pilot install. The [release decision](DEFINITION_OF_DONE.md#decision-rule) remains on hold until candidate evidence exists.
 

@@ -7,11 +7,11 @@
 | Method | When | What it establishes |
 |---|---|---|
 | Jest with injected clock, zone, permissions and IDs | Every app PR | Recurrence, ordering, grouping, pause precedence, question eligibility, date boundaries and summaries. Compare all four capacity values with identical inputs. |
-| React Native Testing Library with deferred repository responses | Every relevant screen change | Accessible names, user actions, draft races, loading and error states. Use the same fast suite in CI. |
+| React Native Testing Library with deferred repository responses | Every relevant screen change | Accessible names, user actions, draft races, loading and error states. Run the same fast suite locally. |
 | Android integration tests using disposable app data | When the affected adapter lands or changes, again at M6 | Real SQLCipher, migration and recovery behavior, key access, receiver decisions and lifecycle. Test-only failure controls stay out of the signed pilot artifact. |
 | End-to-end journeys on an installed app | Start manually. Automate the stable, repeated paths by M6 where useful. | Routing, persistence across screens and upgrades. Use the six journeys below. |
 | Physical phone and human review | Before pilot and after signing, permissions, safety or UI changes | Offline launch, lock and recents, actual notification delivery, TalkBack, large text, perceived pressure and comprehension. |
-| Workflow and artifact inspection | Commission CI, then inspect each candidate | Build inputs, correct identity and signing, absence of prohibited permissions, packaged assets and transfer exclusions. |
+| Local verification and artifact inspection | Commission checks, then inspect each candidate | Build inputs, correct identity and signing, absence of prohibited permissions, packaged assets and transfer exclusions. |
 
 [Expo Jest](https://docs.expo.dev/develop/unit-testing/) mocks native SDK behavior. [React Native testing guidance](https://reactnative.dev/docs/testing-overview) explains the limits of component tests. Follow the [repository guidance](REQUIRED_SKILLS.md) for the native client, derived state, navigation and virtualized lists. Use [Maestro](https://docs.maestro.dev/get-started/supported-platform/react-native) locally only for stable journeys. A second UI runner, cloud device farm and percentage coverage gate are unnecessary for the first personal build.
 
@@ -21,7 +21,7 @@ All 45 technical cases have one primary assignment below. The source documents r
 
 | Cases | First milestone | Primary method | Additional proof |
 |---|---|---|---|
-| C01, C02, C03, C04, C05 | M0 | Disposable PRs and clean CI builds | Include a failing change and an unprivileged fork. Recommission after workflow changes. |
+| C01, C02, C03, C04, C05 | M0 | Disposable local checkouts and clean builds | Include failing fixtures and missing evidence. Recommission after toolchain changes. |
 | D01, D02, D03 | M0 | Android storage integration | Repeat after cold restart. Keep missing-cipher and interrupted-upgrade exercises in isolated builds. |
 | D04 | M0 | Artifact and physical privacy audit | Repeat after native changes and when export exists. |
 | D05 | M0 | Android transfer fixture | Repeat with all record kinds on a second clean installation at M6. |
@@ -38,7 +38,7 @@ All 45 technical cases have one primary assignment below. The source documents r
 | D06, D07, D08, S06, S07, N12 | M6 | Isolated Android failure and lifecycle tests | Observe cancellation, lock, late callbacks, replacement and restart after deletion. |
 | C06 | M6 | Local release exercise | Verify the exact signer, synthetic predecessor upgrade and fresh installation. |
 
-Source cases · [CI and signing](WORKFLOW.md#commissioning-checks) · [Database](DATABASE_TESTS.md) · [Editor and state](../architecture/STATE_MANAGEMENT.md#acceptance-checks) · [Notifications](NOTIFICATION_TESTS.md).
+Source cases · [Verification and signing](WORKFLOW.md#commissioning-checks) · [Database](DATABASE_TESTS.md) · [Editor and state](../architecture/STATE_MANAGEMENT.md#acceptance-checks) · [Notifications](NOTIFICATION_TESTS.md).
 
 ## Six candidate journeys
 

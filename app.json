@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Mend Foundation",
+    "slug": "mend-foundation",
+    "version": "0.1.0",
+    "android": {
+      "package": "dev.mend.foundation",
+      "versionCode": 1,
+      "blockedPermissions": ["android.permission.INTERNET"]
+    },
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
+        }
+      ],
+      "./plugins/withPrivateStorage"
+    ]
+  }
+}
