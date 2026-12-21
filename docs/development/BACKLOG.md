@@ -12,7 +12,7 @@ D1 and D2 produced the hybrid design and [interactive prototype](../design/Mend-
 | E1b | Prove storage initialization, protected key access and process restart on Android. | E1a | M0.2 with one synthetic record and a missing-cipher negative test |
 | E1c | Verify migration rollback, unavailable keys and safe retry. | E1b | M0.3 with original record preserved |
 | E1d | Check release permissions, offline launch, transfer exclusions, logs and preview masking. | E1a, E1b | M0.4 with merged configuration and observed behavior |
-| E1e | Investigate portable, passphrase-protected recovery on a clean installation. | E1b | M0.5 with a decision record, including any remaining blocker |
+| E1e | Verify plain JSON transfer and recovery on a clean installation. | E1b | M0.5 with a decision record, including any remaining blocker |
 
 E1a through E1d precede M1. E1e informs E7. Resolve it before using real data. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
 
@@ -30,7 +30,7 @@ E1a through E1d precede M1. E1e informs E7. Resolve it before using real data. T
 | E5b · M4 | Ordinary notes, search, pins, archive, explicit conversions, Add and journal context actions | E5a, E6a | F06, F08, Q151–156. Search 500 notes, cancel a conversion and preserve the source and list position. |
 | E3b · M4 | Local plan and transition reminders with permissions, grouping and reconciliation | E5a, E4a, E4b | F05b, F11. Denial leaves manual flows available. Snoozing one grouped item preserves the others. Recheck a stale tap after unlock. |
 | E6b · M5 | My week, historical answers, corrections, linked outcomes and optional impressions | E5a, E6a, E4b | F10, F10b, Q235. Trace four recorded dates to their sources. Correct one and check that the day count stays at four. |
-| E7 · M6 | Lock lifecycle, encrypted export, restore, cancellation and Delete all | E1e, E3b, E5b, E6b | F12, F12b. Recover on another device. Cancel or interrupt recovery. Verify stale alerts after reset and independent backup survival. |
+| E7 · M6 | Lock lifecycle, plain JSON export with privacy warning, restore, cancellation and Delete all | E1e, E3b, E5b, E6b | F12, F12b. Recover on another device. Cancel or interrupt recovery. Verify stale alerts after reset and independent backup survival. |
 | E8 · M6 | Release audit, accessibility, content and safety review | E7 | All [acceptance cases](../product/ACCEPTANCE_CRITERIA.md) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
 
 ## Pilot · M7

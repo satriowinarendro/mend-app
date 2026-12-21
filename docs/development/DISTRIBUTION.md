@@ -14,7 +14,7 @@ Planning snapshot, 21 December 2026. Prices in USD, assuming existing developmen
 
 The voluntary four-week product pilot and Google’s closed test have different purposes. If Play is the goal, consider running eligible pilot participants on the closed track from the start. An independently shared APK or an internal track does not satisfy the closed test. Never require testers to share personal entries.
 
-Android verification protections have started in Indonesia and Thailand. Confirm the device and distribution route against current rules. Before inviting testers, decide who holds signing credentials, the permanent application ID and the update path. Test an upgrade retaining synthetic history. Prove encrypted export and recovery before a change that might require uninstalling. Keep keys and credentials outside Git.
+Android verification protections have started in Indonesia and Thailand. Confirm the device and distribution route against current rules. Before inviting testers, decide who holds signing credentials, the permanent application ID and the update path. Test an upgrade retaining synthetic history. Prove recovery from the supported backup format before a change that might require uninstalling. Keep keys and credentials outside Git.
 
 ## Why the Expo bill can stay at zero
 

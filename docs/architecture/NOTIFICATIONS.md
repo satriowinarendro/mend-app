@@ -4,7 +4,7 @@ Ask in context when enabling a reminder. Handle denial, system revocation and di
 
 Use generic copy such as “A reminder you set is ready.” Keep personal data out of title, body, channel names and payload. Carry only an opaque reference and revision. Recheck lock state and target before opening. Snooze changes the alert only. Repeated actions are idempotent.
 
-Reconcile desired jobs with pending OS requests on launch, foreground, edits, permission changes and restore. Cancel stale jobs, replace changed jobs and retry failures without duplicating. Test midnight, reboot, daylight saving transitions, travel, battery restrictions, process death and force-stop on a physical device. Keep due items in Today even if delivery is delayed. Avoid exact alarm permissions.
+Reconcile desired jobs with pending OS requests on launch, foreground, edits, permission changes and restore. After JSON import, cancel old jobs and keep imported reminders off until explicitly reviewed. Cancel stale jobs, replace changed jobs and retry failures without duplicating. Test midnight, reboot, daylight saving transitions, travel, battery restrictions, process death and force-stop on a physical device. Keep due items in Today even if delivery is delayed. Avoid exact alarm permissions.
 
 References · [Android permission](https://developer.android.com/develop/ui/compose/notifications/notification-permission) · [Alarm scheduling](https://developer.android.com/develop/background-work/services/alarms) · [Expo](https://docs.expo.dev/versions/latest/sdk/notifications/)
 

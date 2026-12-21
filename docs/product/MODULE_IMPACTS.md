@@ -20,7 +20,7 @@ Each row starts with a change. Follow it across to see the affected modules and 
 | Journal edited | Date, private text, optional structured response | Update the same dated note. Only explicit structured data may inform the weekly review. | Plans and ordinary notes stay independent. | 4, 6 |
 | Weekly review accepted | Counts, proposed change and confirmation | Update selected habit or schedule, refresh next plan | Dismissal leaves routine unchanged | 6 |
 | Permission revoked | OS state | Remove pending alerts where possible, surface due items in Today | All offline features | 3, 8 |
-| Backup restored | Validated file and confirmation | Replace records, regenerate plans and reminder IDs under current device permissions | Cancel or failure retains previous records | 7 |
+| Backup restored | Validated file and confirmation | Replace records, preserve plan identities and hold imported reminders for explicit review | Cancel or failure retains previous records | 7 |
 | Delete all confirmed | Protected action | Cancel alerts, wipe local state and return to setup | User-held exports remain separate | 7 |
 | Safety opened | Available directly from any tab | Show private help, pause or leave | No incident log, partner contact or forced return | 5 |
 

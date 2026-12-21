@@ -26,7 +26,7 @@
 | F09 · Journal | Share one note per original local date. Write freely at any time. Quick check-in records a structured answer. Help me write offers optional prompts and templates. Earlier dates open for reading with Edit. Arrows skip dates without entries. | [Daily journal](../design/DAILY_JOURNAL.md) and [menus](../design/JOURNAL_MENUS.md) |
 | F10 · My week | Open a rolling seven-day review. Count at most one saved answer per practice per date. Show exact answer labels, source dates, linked plan outcomes and optional personal impressions separately. Switching practices preserves earlier weeks. | [Review](../design/FOCUS_PROGRESS.md) and [history](../design/PRACTICE_HISTORY.md) |
 | F11 · Reminders | Enable local reminders deliberately, with opt-in transitions, quiet hours and separate contact or full pauses. Group by delivery time. Show generic copy and validate the destination after unlock. | [Notification rules](../architecture/NOTIFICATIONS.md) |
-| F12 · Privacy and help | Reach Help without logging an incident. Use the optional app lock, encrypted local storage and manual encrypted backup. Preview and confirm restore. Confirm Delete all separately. User-held copies remain independent. | [Security](../architecture/SECURITY.md) and [privacy](../privacy/PRIVACY_REQUIREMENTS.md) |
+| F12 · Privacy and help | Reach Help without logging an incident. Use the optional app lock, encrypted local storage and an explicitly confirmed, unencrypted JSON backup for personal v0.1. Preview and confirm restore. Confirm Delete all separately. User-held copies remain independent. | [Security](../architecture/SECURITY.md) and [privacy](../privacy/PRIVACY_REQUIREMENTS.md) |
 
 ## Decisions that replace earlier concepts
 

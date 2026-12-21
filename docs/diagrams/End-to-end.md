@@ -43,7 +43,25 @@ flowchart TD
 
 Dashed arrows represent deliberate actions. Only explicit journal answers and linked plan outcomes inform the practice counts. A note can remain independent. No changes are automatic.
 
-Help is available on every tab. Local storage, backup and deletion apply to every saved record. See pages 7 and 8 for those paths.
+Help is available on every tab. Local storage, backup and deletion apply to every saved record. The [current JSON flow](#personal-backup-and-restore) supersedes the earlier passphrase diagram on page 7.
+
+## Personal backup and restore
+
+```mermaid
+flowchart TD
+ A["Unlocked Settings"] --> B{"Save readable JSON?"}
+ B -->|Cancel| C["Keep current records"]
+ B -->|Continue| D["Choose destination and save"]
+ E["Setup or unlocked Settings"] --> F["Choose a backup file"]
+ F --> G{"Valid supported records?"}
+ G -->|No| C
+ G -->|Yes| H["Preview staged counts and warn"]
+ H -->|Cancel| C
+ H -->|Confirm replacement| I["Switch encrypted local store"]
+ I --> J["Review reminders before enabling"]
+```
+
+The file can be read and edited outside Mend. Deleting local records leaves it intact. See [privacy copy](../privacy/PRIVACY_REQUIREMENTS.md) and [recovery](../architecture/STORAGE_RECOVERY.md).
 
 ## A tired evening with a promise already due
 

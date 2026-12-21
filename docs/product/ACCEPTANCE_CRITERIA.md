@@ -17,8 +17,14 @@ Run on an offline release candidate using synthetic records. Each row is a test,
 | F10 | One capacity entry and six blank days | No practice evidence or personalized pattern |
 | F10b | Decline a proposed timing change | Existing settings and alert times remain intact |
 | F11 | Receive stale notification after editing | No stale write or exposed note |
-| F12 | Restore with an incorrect passphrase | Existing data, lock and schedules remain usable |
+| F12 | Cancel export, then try malformed JSON and cancel a valid preview | Existing data, lock and schedules remain usable |
 | F12b | Confirm delete all, relaunch and tap old alert | Clean setup, no readable records or active alerts, independent exports untouched |
+
+### F12 · Personal JSON transfer
+
+- Warn before export. Cancel writes nothing. A completed file is human-readable. It includes archived records and excludes keys, OS identifiers and credentials. Delete all leaves this independent copy intact.
+- Import an edited but well-formed file. Show a trust warning and counts without claiming authenticity. Changing the file after preview cannot change the staged data. Invalid input and cancellation preserve the current store.
+- Confirm replacement using a second device. Keep its lock, preserve stricter pauses and require review before enabling imported reminders. Test provider refusal, interruption, accidental empty replacement and leftover cache files.
 
 ## Approved navigation checks
 
@@ -47,7 +53,7 @@ Run on an offline release candidate using synthetic records. Each row is a test,
 - Open and close a blank page. No empty entry appears. Save ordinary notes on the same date and verify none is overwritten.
 - Start a journal in Today, return via Notes, then follow a reminder. All three resolve one identity. First writes from simultaneous routes must not lose either draft.
 - Start free writing, preview and cancel a prompt, then append one. Verify the original paragraph remains unchanged. Removing the question keeps the answer.
-- Cross midnight while editing. The open draft keeps its date. Opening the next day starts a separate blank page. Verify both entries after encrypted backup and restore.
+- Cross midnight while editing. The open draft keeps its date. Opening the next day starts a separate blank page. Verify both entries after JSON export and restore.
 - Simulate a failed save. No false Saved status, no invisible draft loss. Retry does not create a second note.
 
 ## Journal guidance checks
@@ -103,7 +109,7 @@ Run on an offline release candidate using synthetic records. Each row is a test,
 - Q213. Preview and cancel each template, then insert and answer any subset between existing paragraphs. Confirm no new practice evidence.
 - Q214. Create a plan and cancel. Repeat and save once. Browse practices and return. Verify the same note and no automatic activation, payload copying or reminder.
 - Q215. Save a practice and return several weeks later. Verify a single timeline, no inferred results during gaps and no change to linked plans.
-- Q216. Open an earlier week, including its self-assessment and original answers, after encrypted restore. Confirm absence of automatic scoring and expiration.
+- Q216. Open an earlier week, including its self-assessment and original answers, after JSON restore. Confirm absence of automatic scoring and expiration.
 - Q217. Correct a December answer in March, then remove it. Check the affected December summary, unchanged March observations, the other practice, earlier assessment, original date and prose. Repeat with a rejected write and verify the draft remains.
 
 ## Q219 and Q220

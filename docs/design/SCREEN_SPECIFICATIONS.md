@@ -2,7 +2,7 @@
 
 | Surface | Primary interaction | Alternate or failure state |
 |---|---|---|
-| Welcome and privacy | Start setup or restore | Explain offline limits and passphrase loss |
+| Welcome and privacy | Start setup or restore | Explain app lock limits and readable JSON files |
 | Practice discovery | Optional preferences → situations → suggestion, or browse directly | Skip, go back, no answers, no eligible match |
 | My practices | Open from Today, view or edit the main practice, manage up to two others, browse saved choices | No practice yet, swap at limit, cancelled changes |
 | Routine editor | Select days, time windows, preview habits | Conflicting windows, skip |
@@ -19,7 +19,7 @@
 | Weekly adjustment | Preview impact and accept | Edit or dismiss |
 | Pause reminders and Help | Pause prompts, leave or access guidance | Remain paused without countdown |
 | Settings and lock | Change privacy, routine or notifications | Authentication cancelled, permission revoked |
-| Backup and restore | Choose file, preview and confirm | Invalid version, incorrect password, low space |
+| Backup and restore | [Warn and save JSON](../privacy/PRIVACY_REQUIREMENTS.md), or choose, validate, preview and confirm replacement | Unsupported version, malformed file, low space, review imported reminders |
 | Delete all | Review scope and confirm separately | Cancel, interrupted cleanup, clean restart |
 
 Use a single light theme. Include keyboard visibility, TalkBack labels, long text, blocked access and a retry path for every persisted edit. Do not show a sensitive preview while loading.

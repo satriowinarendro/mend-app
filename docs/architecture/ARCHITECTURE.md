@@ -24,7 +24,7 @@ The [engineering plan](../development/IMPLEMENTATION_PLAN.md) defines milestone 
 | `src/components` and shared theme | Reusable controls, fonts, tokens, artwork and motion preferences | Use the one [design system](../design/DESIGN_SYSTEM.md). Check native equivalents first. Keep decorative capacity icons out of the accessibility tree. |
 | Application commands | Validate input, own the transaction and publish committed changes | Retry with the original command identity. Each intentional repeat tap is a separate event. |
 | Domain and read models | Occurrence generation, eligibility, ordering and seven-day summaries | Inject local clock and zone. Capacity is visible in journal history only and on Today as the latest log. Keep it out of planning and evidence inputs. |
-| Device adapters | Open protected storage, manage keys and permissions, schedule local alerts, handle backup files | Use one verified database connection boundary. No plaintext fallback, device key export or remote services. |
+| Device adapters | Open protected storage, manage keys and permissions, schedule local alerts, handle backup files | Use one verified database connection boundary. No plaintext database fallback, device key export or remote services. |
 
 ### Commands crossing boundaries
 
@@ -34,6 +34,6 @@ The [engineering plan](../development/IMPLEMENTATION_PLAN.md) defines milestone 
 | Write or check in | Bind to the original day, apply a revision check and upsert at most one answer per day and practice | Refresh the source journal and affected review period | Retain drafts on conflict. Never overwrite a newer revision silently. |
 | Log capacity | Append an event using its own ID and original wall time | Refresh Today’s saved time, dated chart and Notes index | Undo removes one event. Keep attached writing as ordinary journal prose. |
 | Apply a pause | Persist scope and invalidate ineligible desired alerts | Suppress relevant suggestions, cancel affected jobs and check again on tap | Stale notifications reveal no personal content. Keep manual access to plans and Help. |
-| Restore | Authenticate and validate in staging, preview counts, confirm and replace safely | Drop transient state, re-read current permissions and reconcile valid jobs | Cancel, invalid input or interruption must leave a recoverable store. Block entry while recovery is pending. |
+| Restore | Check access and validate untrusted JSON in encrypted staging, preview counts, confirm and replace safely | Drop transient state, re-read current permissions and hold imported reminders for review | Cancel, invalid input or interruption must leave a recoverable store. Block entry while recovery is pending. |
 
 Use narrow subscriptions and derive display values from committed records. Use stable item IDs and a virtualized list for long result sets. Test that recycled rows cannot display a previous note’s text or selection. Confirm foreground lock behavior before displaying any saved content. See [state ownership](STATE_MANAGEMENT.md), [data rules](DATABASE.md) and [security](SECURITY.md).

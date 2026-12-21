@@ -18,6 +18,8 @@ The web prototype review covered a single dot at compact and regular sizes, addi
 
 The [database test matrix](DATABASE_TESTS.md) expands the native and product checks with expected results for M0 through M6. All database execution is pending.
 
+Include [S01–S08](../architecture/STATE_MANAGEMENT.md#acceptance-checks) for stale reads, overlapping autosaves, navigation and session changes. Record separate evidence for simulated timing and physical device runs.
+
 ## Engineering checkpoints
 
 Use the [current flow diagrams](../diagrams/End-to-end.md) and [acceptance criteria](../product/ACCEPTANCE_CRITERIA.md) as the test oracle. Record synthetic fixture IDs and sanitized observations. Never include keys or personal text in evidence.

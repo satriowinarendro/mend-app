@@ -8,6 +8,8 @@ Review the [project structure and dependencies](../architecture/PROJECT_STRUCTUR
 
 The [database design](../architecture/DATABASE.md) defines the record boundaries. Use the [upgrade and recovery protocol](../architecture/STORAGE_RECOVERY.md) and [D01–D17 acceptance matrix](DATABASE_TESTS.md) alongside each milestone. The chosen starting point is direct SQLite with numbered migrations. Verify storage on Android before advancing.
 
+Use the [state and data access contract](../architecture/STATE_MANAGEMENT.md) for late reads, edit conflicts, lock transitions and autosave. Start with local React state and refresh focused queries after commit. Exercise S01–S08 as the screens land.
+
 ## Delivery sequence
 
 The [backlog](BACKLOG.md) defines the units of work and acceptance IDs. A milestone is complete only when its exit evidence exists. The graph shows dependencies. The privacy and recovery path starts during foundation work.
@@ -31,7 +33,7 @@ flowchart TD
 | Stage | End-to-end result | Evidence to leave behind |
 |---|---|---|
 | D · Existing reference | Review the [seven demo scenarios](../../README.md) and [known gaps](VALIDATION.md). | Approved constraints are traceable. Browser checks count only as design evidence. |
-| M0 · Foundation | Run a local development build and a self-contained release-like build. Persist and recover a synthetic record. Evaluate a maintained encrypted export option. | [Foundation checks](#m0--first-engineering-checkpoint) and version record. No real data. |
+| M0 · Foundation | Run a local development build and a self-contained release-like build. Persist and recover a synthetic record. Trial a bounded JSON round trip. | [Foundation checks](#m0--first-engineering-checkpoint) and version record. No real data. |
 | M1 · First useful action | Skip onboarding or start a practice. Reopen offline, see the same concise cue, switch practice, inspect Help and set a pause. | Reach a useful action with permission denied. Preserve saved practices and past records. |
 | M2 · Plans | Create a repeating promise and a one-time plan. Group simultaneous occurrences and handle independent outcomes. | A four-item group shows two rows and a count. One promised recurring action produces one occurrence. |
 | M3 · Journal | Write through Today and Notes, add capacity events, optionally answer a practice question, then correct an earlier entry. | One local-day record. Adjacent times remain distinct. Changing capacity never alters prompts, plan order, practice text or pauses. |
@@ -53,7 +55,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 | Persistence | SQLCipher via Expo SQLite. Protect the device key through SecureStore. Start with direct parameterized queries, ordered migrations and [one verified connection](../architecture/DATABASE.md#m0-connection-contract). | Reassess if isolation, migration safety or query latency fails the native checks. Require the same evidence for any future wrapper. |
 | Navigation | Expo Router native stack and three native tabs. Test restoration, back, keyboard, lock and accessibility on Android. | A specific Android blocker requires a documented alternative within Router. |
 | Presentation | Use the single approved light theme, native controls where suitable and virtualized long lists. Keep stored records in repositories. | Choose a list implementation using measured 500-note behavior and accessibility. Limit additional state libraries to proven cross-screen needs. |
-| Backup | Export authenticated, versioned logical records independently of the device key. Verify a separately keyed candidate before replacing the active store. | A maintained library must support the target build, offline authenticated recovery, versioning and acceptable memory use. The library remains undecided. |
+| Backup | For personal v0.1, warn and export versioned plaintext JSON independently of the device key. Verify a separately keyed candidate before replacing the active store. | Reassess before wider distribution. File disclosure, cache handling and device memory determine whether this interim format is suitable. |
 
 ### M0 exit evidence
 
@@ -63,14 +65,14 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 | M0.2 · Encrypted round trip | Verify SQLCipher availability on the open connection before any app schema or data writes. Set the key before reading application data. Write a fictional dated entry, close the process and reopen. | Cipher support is present, the entry survives and a plain SQLite connection cannot read the test schema. A build missing SQLCipher refuses to initialize personal storage. |
 | M0.3 · Failure and migration | Simulate lost key access, cancelled local authentication, an interrupted migration and [overlapping reads and writes](TESTING_STRATEGY.md#m03--transaction-isolation) on disposable fixtures. | No replacement key or blank store is silently created for an existing database. Preserve the previous data, allow retry and show a safe recovery route. |
 | M0.4 · Privacy boundary | Inspect the release-like merged manifest, cloud backup and device transfer rules, app switcher, logs and bundled assets. | No release internet permission, remote update dependence, private previews or automatic transfer of records and keys. Keep evidence free of personal content. |
-| M0.5 · Portable recovery | Compare maintained export options with synthetic data on a second clean install. Try an incorrect passphrase and cancellation. | Record the choice or unresolved risk. The original store remains usable after failures. Require a proven round trip before real-data use. |
+| M0.5 · Portable recovery | Export synthetic JSON and restore on a second clean install. Test cancellation, malformed and valid edited files, resource limits and cache cleanup. | Record the choice or unresolved risk. The original store remains usable after failures. Require a proven round trip before real-data use. |
 
-**Decision after M0.** M0.1 through M0.4 are the prerequisite for feature work. Record the M0.5 feasibility result before committing to a backup format. If portable recovery remains unresolved, continue only with synthetic data. Repeat the full recovery drill at M6 after the schema is complete.
+**Decision after M0.** M0.1 through M0.4 are the prerequisite for feature work. Record the M0.5 feasibility result before finalizing JSON size limits. If portable recovery remains unresolved, continue only with synthetic data. Repeat the full recovery drill at M6 after the schema is complete.
 
 ## Decisions to keep explicit
 
 - **Product owner before distribution.** Confirm the permanent Android application ID, signing ownership and initial distribution channel. Keep local trials independent of store accounts. The public repository name alone does not determine a package identity.
-- **Engineering during M0.** Pin versions after compatibility checks, verify the connection and migration contract and document the export-library choice. Estimate delivery dates after the native feasibility checks.
+- **Engineering during M0.** Pin versions after compatibility checks, verify the connection and migration contract and document the file handling constraints. Estimate delivery dates after the native feasibility checks.
 - **Design validation during M1 to M5.** Use [open questions](VALIDATION.md) for cue timing, writing timestamp behavior, prompt rotation, copy and large text. Keep the safety rules and fixed practice evidence model intact.
 
 ## Sources and decision boundaries
