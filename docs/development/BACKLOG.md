@@ -16,7 +16,7 @@ See [engineering readiness](IMPLEMENTATION_PLAN.md#engineering-readiness-review)
 | E1d | Check release permissions, offline launch, transfer exclusions, logs and preview masking. | E1a, E1b | M0.4 with merged configuration and observed behavior |
 | E1e | Verify plain JSON transfer and recovery on a clean installation. | E1b | M0.5 with a decision record, including any remaining blocker |
 
-E1a through E1d precede M1. Introduce the shared checks and disposable build in E1a. Exercise [C01–C05](WORKFLOW.md#commissioning-checks) before making the final status required. E8 includes C06 on the locally signed candidate. E1e informs E7. Use synthetic records through the E8 release audit. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
+E1a through E1d precede M1. Introduce the shared checks and disposable build in E1a. Exercise [C01–C05](WORKFLOW.md#commissioning-checks) and record local verification evidence. E8 includes C06 on the locally signed candidate. E1e informs E7. Use synthetic records through the E8 release audit. The first milestone excludes production screens, full catalog workflows, scheduled delivery, account setup and publication.
 
 ## Product work · P0
 
