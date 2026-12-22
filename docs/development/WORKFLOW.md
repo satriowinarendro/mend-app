@@ -4,6 +4,8 @@ This workflow applies to Mend v0.1. Introduce checks with the code they verify, 
 
 **Decision.** Use one Expo application, npm and short-lived pull requests. Run verification and disposable Android builds locally. GitHub Actions definitions are disabled to avoid hosted billing. Keep pilot and production signing local under the owner's control. Publishing stays manual. The [distribution plan](DISTRIBUTION.md) covers store accounts separately.
 
+The [Codex Cloud Android workflow](CLOUD_ANDROID_BUILD.md) documents a repeatable, local diagnostic build and an authenticated, owner-only APK download. It does not upload artifacts or substitute for the pre-push verification below.
+
 ## A change from start to finish
 
 1. Branch from current `main` for one small outcome, for example `e1b/encrypted-restart`. Include the backlog ID, impacted acceptance cases, relevant guidance, test evidence and device gaps in the pull request. Use fictional data throughout. See the [coverage map](TESTING_STRATEGY.md#engineering-coverage-map) for the primary test environment.
@@ -24,6 +26,8 @@ A passing check does not distribute a binary. A candidate starts from a reviewed
 | Maintenance | Review dependency updates in focused PRs. Separate SDK migrations from feature changes. Keep a single compatible version of each native dependency and check autolinking. | Explain the need, inspect lockfile and permission changes, run a clean build and repeat affected device checks. Re-run storage upgrade and offline startup after SDK changes. |
 
 The [required engineering guidance](REQUIRED_SKILLS.md) informs package ownership, native generation and development builds. Build tools may need network access to restore dependencies. The installed release app must work offline with no internet permission.
+
+The pinned Expo skill now routes Expo commands through its unpinned `@latest` agent CLI. The Cloud diagnostic script uses the Expo CLI installed by `npm ci` from the checked-in lockfile. This keeps build inputs repeatable. The script does not use EAS, remote builds or uploads.
 
 ## Local verification contract
 

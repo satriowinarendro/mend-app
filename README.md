@@ -4,15 +4,15 @@ A private Android companion for people who want to show up more consistently in 
 
 **Milestone - M0 foundation in progress**
 
-The repository includes the product specifications, interactive prototype and a synthetic Android storage fixture. Native build and device verification remain pending. See [M0 evidence](docs/development/M0_FOUNDATION.md).
+The repository includes the product specifications, interactive prototype and a synthetic Android storage fixture. A repeatable Codex Cloud workflow can build and privately retrieve a release-like diagnostic APK. Android device verification remains pending. See [M0 evidence](docs/development/M0_FOUNDATION.md).
 
 [Product requirements](docs/product/PRD.md) · [Scope and decisions](docs/product/BASELINE.md) · [User flows](docs/diagrams/End-to-end.md) · [Full documentation](docs/README.md)
 
 ## Engineering planning
 
-Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [development workflow](docs/development/WORKFLOW.md), [architecture decisions](docs/architecture/PROJECT_STRUCTURE.md), [testing and distribution costs](docs/development/DISTRIBUTION.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first checkpoint is an encrypted offline restart on Android with synthetic data. See the [foundation evidence](docs/development/M0_FOUNDATION.md) for current checks and gaps.
+Start with the [engineering plan](docs/development/IMPLEMENTATION_PLAN.md), [development workflow](docs/development/WORKFLOW.md), [Codex Cloud Android build](docs/development/CLOUD_ANDROID_BUILD.md), [architecture decisions](docs/architecture/PROJECT_STRUCTURE.md), [testing and distribution costs](docs/development/DISTRIBUTION.md), [milestone backlog](docs/development/BACKLOG.md) and [required skills](docs/development/REQUIRED_SKILLS.md). The first checkpoint is an encrypted offline restart on Android with synthetic data. See the [foundation evidence](docs/development/M0_FOUNDATION.md) for current checks and gaps.
 
-**Pilot status.** [Engineering readiness](docs/development/IMPLEMENTATION_PLAN.md#engineering-readiness-review) · [Test coverage](docs/development/TESTING_STRATEGY.md#engineering-coverage-map) · [Release decision](docs/development/DEFINITION_OF_DONE.md). No Android candidate has been tested.
+**Pilot status.** [Engineering readiness](docs/development/IMPLEMENTATION_PLAN.md#engineering-readiness-review) · [Test coverage](docs/development/TESTING_STRATEGY.md#engineering-coverage-map) · [Release decision](docs/development/DEFINITION_OF_DONE.md). No Android candidate has been tested on a device.
 
 **Personal backup decision.** The app database stays encrypted. A manually exported [JSON backup](docs/diagrams/End-to-end.md#personal-backup-and-restore) is readable by anyone with the file and survives Delete all.
 
