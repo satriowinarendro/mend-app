@@ -21,7 +21,7 @@ Use synthetic fixtures. Include acceptance IDs and relevant tests with changes. 
 
 ## Local verification before every push
 
-The GitHub Actions workflow definition was removed to avoid hosted billing. Run the equivalent checks locally before pushing any change. Run from the repository root with Node 24.24.0, npm 11.21.3, JDK 21, and Android SDK platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1. Put Android command-line tools, apkanalyzer and apksigner on PATH. Use a disposable checkout for native generation.
+The GitHub Actions workflow definition was removed to avoid hosted billing. Run the equivalent checks locally before pushing any change. Run from the repository root with Node 24.24.0, npm 11.21.3, JDK 21, and Android SDK platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1. Put Android command-line tools and the pinned build-tools directory containing aapt2, apkanalyzer and apksigner on PATH. Use a disposable checkout for native generation.
 
 ```bash
 (
@@ -39,6 +39,7 @@ npm test
 sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
 command -v apkanalyzer
 command -v apksigner
+command -v aapt2
 npx expo prebuild --platform android --clean --no-install
 bash scripts/prepare-verification.sh
 (cd android && ./gradlew :app:assembleRelease --no-daemon --console=plain)
@@ -47,6 +48,8 @@ python3 scripts/audit-apk.py android/app/build/outputs/apk/release/app-release.a
 ```
 
 The preparation script uses a disposable signer only in generated Android files. Never use it for a pilot or production build. Keep generated files, private records and keys out of Git. Share only sanitized verification results in public pull requests. For a failed or unavailable check, record the exact command, blocker and unverified scope. Never report a blocked build or APK audit as passed. Fix and rerun before a normal push. If the user explicitly authorizes a push with a blocker, report the exception and preserve the hold on release verification.
+
+The [Codex Cloud Android workflow](docs/development/CLOUD_ANDROID_BUILD.md) provides a separate diagnostic build and owner-only APK retrieval process. It does not replace this pre-push verification contract.
 
 ## Delegation and review
 
