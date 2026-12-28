@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
+  <defs><clipPath id="bowl"><circle cx="22" cy="22" r="19.7"/></clipPath></defs>
+  <circle cx="22" cy="22" r="19.7" fill="#fffdf7" fill-opacity=".82"/>
+  <g clip-path="url(#bowl)">
+    <path fill="#c1b8e5" d="M0 35 q10 4 21 -1 t24 -2 V45 H0Z"/>
+    <path fill="#9b90ca" d="M0 36 q10 -5 22 0 t23 0 V45 H0Z"/>
+    <path fill="#716998" d="M0 39 q11 5 22 0 t23 -1 V45 H0Z"/>
+    <path d="M7 22 A15 15 0 0 0 14 35" stroke="white" stroke-opacity=".43" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+  </g>
+  <circle cx="22" cy="22" r="19.7" stroke="#746e9b" stroke-width="1.35" fill="none"/>
+</svg>

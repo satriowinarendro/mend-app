@@ -2,6 +2,7 @@ import { renderRouter, fireEvent, waitFor } from "expo-router/testing-library";
 import { router } from "expo-router";
 import { act } from "@testing-library/react-native";
 import { Alert } from "react-native";
+import * as Crypto from "expo-crypto";
 import { readM1State, applyM1Command } from "../../storage/m1Repository";
 import {
   createPlan,
@@ -17,13 +18,16 @@ import { formatDay } from "../../screens/plans/planPresentation";
 import { PRACTICES } from "../../features/practices/catalog";
 import type { M1State } from "../../features/practices/types";
 import {
+  applyCapacityCommand,
   applyJournalCommand,
+  captureCapacityLog,
   journalNeighbors,
   listJournalSummaries,
+  readCapacityEvents,
   readJournal,
   reserveJournalOffer,
 } from "../../storage/journalRepository";
-import type { JournalDay } from "../../features/journal/types";
+import type { CapacityEvent, JournalDay } from "../../features/journal/types";
 import { answerSnapshot } from "../../features/journal/guidance";
 
 jest.mock("../../storage/m1Repository", () => ({
@@ -41,7 +45,10 @@ jest.mock("../../storage/planRepository", () => ({
 }));
 
 jest.mock("../../storage/journalRepository", () => ({
+  applyCapacityCommand: jest.fn(),
   applyJournalCommand: jest.fn(),
+  captureCapacityLog: jest.fn(),
+  readCapacityEvents: jest.fn(),
   readJournal: jest.fn(),
   listJournalSummaries: jest.fn(),
   listJournalDays: jest.fn(),
@@ -50,7 +57,7 @@ jest.mock("../../storage/journalRepository", () => ({
 }));
 
 jest.mock("expo-crypto", () => ({
-  randomUUID: () => "00000000-0000-4000-8000-000000000002",
+  randomUUID: jest.fn(() => "00000000-0000-4000-8000-000000000002"),
 }));
 
 jest.mock(
@@ -119,6 +126,14 @@ function state(setupComplete: boolean): M1State {
 // the repository suite. Each test gets its own isolated set of dated entries.
 function installJournalFixtures(initial: JournalDay[] = []) {
   const entries = new Map(initial.map((entry) => [entry.day, entry]));
+  const hasContent = (entry: JournalDay) =>
+    entry.capacityEvents.length > 0 ||
+    entry.blocks.some(
+      (block) =>
+        block.kind === "answer" ||
+        ((block.kind === "text" || block.kind === "prompt") &&
+          !!block.text.trim()),
+    );
   jest
     .mocked(readJournal)
     .mockReset()
@@ -128,7 +143,10 @@ function installJournalFixtures(initial: JournalDay[] = []) {
     .mockReset()
     .mockImplementation(async (options) =>
       [...entries.values()]
-        .filter((entry) => options?.includeArchived || !entry.archived)
+        .filter(
+          (entry) =>
+            hasContent(entry) && (options?.includeArchived || !entry.archived),
+        )
         .map(({ day, archived }) => ({ day, archived }))
         .sort((a, b) => b.day.localeCompare(a.day)),
     );
@@ -137,7 +155,7 @@ function installJournalFixtures(initial: JournalDay[] = []) {
     .mockReset()
     .mockImplementation(async (day) => {
       const days = [...entries.values()]
-        .filter((entry) => !entry.archived)
+        .filter((entry) => !entry.archived && hasContent(entry))
         .map((entry) => entry.day)
         .sort();
       return {
@@ -146,6 +164,95 @@ function installJournalFixtures(initial: JournalDay[] = []) {
       };
     });
   jest.mocked(reserveJournalOffer).mockReset().mockResolvedValue(false);
+  jest
+    .mocked(readCapacityEvents)
+    .mockReset()
+    .mockImplementation(async (day) => entries.get(day)?.capacityEvents ?? []);
+  jest
+    .mocked(captureCapacityLog)
+    .mockReset()
+    .mockImplementation((id, level) => {
+      const now = new Date();
+      const { day, zone, offsetMinutes } = localClock(now);
+      return {
+        id,
+        type: "log",
+        level,
+        day,
+        zone,
+        offsetMinutes,
+        recordedAt: now.getTime(),
+      };
+    });
+  const receipts = new Map<string, string>();
+  jest
+    .mocked(applyCapacityCommand)
+    .mockReset()
+    .mockImplementation(async (command) => {
+      let entry = entries.get(command.day);
+      if (receipts.has(command.id)) {
+        if (receipts.get(command.id) !== JSON.stringify(command))
+          throw new Error("Intent already used");
+        return {
+          day: command.day,
+          capacityEvents: entry?.capacityEvents ?? [],
+        };
+      }
+      if (!entry && command.type === "log") {
+        entry = {
+          id: "synthetic-journal-" + command.day,
+          day: command.day,
+          zone: command.zone,
+          revision: 1,
+          archived: false,
+          lastWritingAt: null,
+          blocks: [],
+          capacityEvents: [],
+        };
+      }
+      if (!entry) throw new Error("Missing journal");
+      let events: CapacityEvent[] = [...entry.capacityEvents];
+      if (command.type === "log") {
+        events.push({
+          id: command.id,
+          level: command.level,
+          recordedAt: command.recordedAt,
+          day: command.day,
+          zone: command.zone,
+          offsetMinutes: command.offsetMinutes,
+          revision: 1,
+        });
+      } else {
+        const event = events.find((item) => item.id === command.eventId);
+        if (!event || event.revision !== command.expectedRevision)
+          throw Object.assign(new Error("Journal changed"), {
+            name: "JournalConflict",
+          });
+        events =
+          command.type === "remove"
+            ? events.filter((item) => item.id !== event.id)
+            : events.map((item) =>
+                item.id === event.id
+                  ? {
+                      ...item,
+                      level: command.level,
+                      revision: item.revision + 1,
+                    }
+                  : item,
+              );
+      }
+      events.sort(
+        (a, b) => a.recordedAt - b.recordedAt || a.id.localeCompare(b.id),
+      );
+      entry = {
+        ...entry,
+        revision: entry.revision + 1,
+        capacityEvents: events,
+      };
+      entries.set(command.day, entry);
+      receipts.set(command.id, JSON.stringify(command));
+      return { day: command.day, capacityEvents: events };
+    });
   jest
     .mocked(applyJournalCommand)
     .mockReset()
@@ -161,6 +268,7 @@ function installJournalFixtures(initial: JournalDay[] = []) {
           revision: (prior?.revision ?? 1) + 1,
           archived: false,
           lastWritingAt: now,
+          capacityEvents: prior?.capacityEvents ?? [],
           blocks: [
             ...(prior?.blocks ?? []),
             {
@@ -209,6 +317,7 @@ function savedJournal(day: string, text: string): JournalDay {
     revision: 2,
     archived: false,
     lastWritingAt: Date.now(),
+    capacityEvents: [],
     blocks: [
       {
         id: "synthetic-block-" + day,
@@ -224,6 +333,10 @@ function savedJournal(day: string, text: string): JournalDay {
 }
 
 beforeEach(() => {
+  jest
+    .mocked(Crypto.randomUUID)
+    .mockReset()
+    .mockReturnValue("00000000-0000-4000-8000-000000000002");
   installJournalFixtures();
   jest.mocked(readM1State).mockReset();
   jest.mocked(applyM1Command).mockReset();
@@ -835,4 +948,210 @@ it("shows a safe fallback for an invalid screen and a direct detail without hist
   await press(detail, "Back");
   await expectPath(detail, "/today");
   await detail.unmount();
+});
+
+function useSequentialIds() {
+  let count = 10;
+  jest
+    .mocked(Crypto.randomUUID)
+    .mockImplementation(
+      () =>
+        ("00000000-0000-4000-8000-" +
+          String(count++).padStart(12, "0")) as ReturnType<
+          typeof Crypto.randomUUID
+        >,
+    );
+}
+
+function capacityOnlyJournal(day: string): JournalDay {
+  const zone = localClock(new Date()).zone;
+  return {
+    id: "journal-" + day,
+    day,
+    zone,
+    revision: 2,
+    archived: false,
+    lastWritingAt: null,
+    blocks: [],
+    capacityEvents: [
+      {
+        id: "event-" + day,
+        level: "low",
+        day,
+        zone,
+        offsetMinutes: new Date(day + "T12:00:00").getTimezoneOffset() * -1,
+        recordedAt: new Date(day + "T12:00:00").getTime(),
+        revision: 1,
+      },
+    ],
+  };
+}
+
+it("logs from Today into the same journal and revisits capacity-only dates from Notes", async () => {
+  const paused = {
+    ...state(true),
+    pauses: {
+      contact: { scope: "contact" as const, startedAt: 1, endsAt: null },
+    },
+  };
+  jest.mocked(readM1State).mockResolvedValue(paused);
+  useSequentialIds();
+  const today = localClock(new Date()).day;
+  const past = addPlanDays(today, -3);
+  const entries = installJournalFixtures([capacityOnlyJournal(past)]);
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Low");
+    await waitFor(() => expect(app.getByText("Saved to journal")).toBeTruthy());
+    expect(entries.get(today)?.capacityEvents).toHaveLength(1);
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(
+        app.getByRole("button", { name: /Low, entry 1 of 1/ }),
+      ).toBeTruthy(),
+    );
+    await press(app, "View list");
+    await waitFor(() =>
+      expect(app.getAllByText("My capacity")).toHaveLength(2),
+    );
+    await press(app, "Close");
+    await press(app, "Back");
+    await expectPath(app, "/today");
+    await act(async () => router.navigate("/notes"));
+    await expectPath(app, "/notes");
+    await press(app, "Journal");
+    const pastLabel = new Date(past + "T12:00:00").toLocaleDateString(
+      undefined,
+      {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      },
+    );
+    await press(app, pastLabel);
+    await expectPath(app, "/journal/" + past);
+    await waitFor(() =>
+      expect(
+        app.getByRole("button", { name: /Low, entry 1 of 1/ }),
+      ).toBeTruthy(),
+    );
+    expect(app.queryByRole("button", { name: "Log now" })).toBeNull();
+    expect(app.queryByLabelText("Journal writing")).toBeNull();
+    await fireEvent.press(
+      app.getByRole("button", { name: /Low, entry 1 of 1/ }),
+    );
+    await press(app, "Edit this moment");
+    await press(app, "Enough");
+    await waitFor(() =>
+      expect(entries.get(past)?.capacityEvents[0].level).toBe("enough"),
+    );
+    await fireEvent.press(
+      app.getByRole("button", { name: /Enough, entry 1 of 1/ }),
+    );
+    await press(app, "Remove this moment");
+    await waitFor(() => expect(entries.get(past)?.capacityEvents).toEqual([]));
+    await press(app, "Done");
+    await press(app, "Back");
+    await expectPath(app, "/notes");
+    await waitFor(() =>
+      expect(app.queryByRole("button", { name: pastLabel })).toBeNull(),
+    );
+    expect(entries.get(today)?.capacityEvents).toHaveLength(1);
+    expect(
+      jest
+        .mocked(applyCapacityCommand)
+        .mock.calls.map(([command]) => command.type),
+    ).toEqual(["log", "correct", "remove"]);
+    expect(applyM1Command).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("retries the same Today capacity intent and Undo removes just that event", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  useSequentialIds();
+  const entries = installJournalFixtures();
+  jest
+    .mocked(applyCapacityCommand)
+    .mockRejectedValueOnce(new Error("Synthetic failure"));
+  const today = localClock(new Date()).day;
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Enough");
+    await waitFor(() =>
+      expect(
+        app.getByText("The change could not be saved. Try again or cancel."),
+      ).toBeTruthy(),
+    );
+    expect(entries.has(today)).toBe(false);
+    await press(app, "Retry");
+    await waitFor(() => expect(app.getByText("Saved to journal")).toBeTruthy());
+    const calls = jest.mocked(applyCapacityCommand).mock.calls;
+    expect(calls[1][0]).toBe(calls[0][0]);
+    const event = entries.get(today)!.capacityEvents[0];
+    await press(app, "Undo last capacity entry");
+    await waitFor(() => expect(entries.get(today)?.capacityEvents).toEqual([]));
+    expect(jest.mocked(applyCapacityCommand).mock.calls[2][0]).toMatchObject({
+      type: "remove",
+      day: today,
+      eventId: event.id,
+      expectedRevision: event.revision,
+    });
+    expect(applyM1Command).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("keeps repeated capacity taps distinct and leaves both explicit pauses untouched", async () => {
+  const paused = {
+    ...state(true),
+    pauses: {
+      contact: { scope: "contact" as const, startedAt: 1, endsAt: null },
+      full: { scope: "full" as const, startedAt: 2, endsAt: null },
+    },
+  };
+  jest.mocked(readM1State).mockResolvedValue(paused);
+  useSequentialIds();
+  const today = localClock(new Date()).day;
+  const entries = installJournalFixtures();
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Low");
+    await waitFor(() =>
+      expect(entries.get(today)?.capacityEvents).toHaveLength(1),
+    );
+    const first = entries.get(today)!.capacityEvents[0];
+    await press(app, "Low");
+    await waitFor(() =>
+      expect(entries.get(today)?.capacityEvents).toHaveLength(2),
+    );
+    const second = entries
+      .get(today)!
+      .capacityEvents.find((event) => event.id !== first.id)!;
+    expect(second.level).toBe("low");
+    await press(app, "Undo last capacity entry");
+    await waitFor(() =>
+      expect(entries.get(today)?.capacityEvents).toEqual([first]),
+    );
+    expect(jest.mocked(applyCapacityCommand).mock.calls[2][0]).toMatchObject({
+      type: "remove",
+      eventId: second.id,
+      expectedRevision: second.revision,
+      day: today,
+    });
+    expect(paused.pauses).toEqual({
+      contact: { scope: "contact", startedAt: 1, endsAt: null },
+      full: { scope: "full", startedAt: 2, endsAt: null },
+    });
+    expect(applyM1Command).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
 });

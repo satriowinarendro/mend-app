@@ -7,6 +7,7 @@ const { execFileSync } = require("node:child_process");
 const esbuild = require("esbuild");
 const { chromium } = require("playwright");
 const { checkJournal } = require("./journal-checks.cjs");
+const { checkCapacity } = require("./capacity-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = path.join(root, "test-output/ui");
@@ -43,6 +44,9 @@ async function buildHarness() {
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve({ filter: /^expo-crypto$/ }, () => ({
+            path: path.join(__dirname, "crypto.js"),
+          }));
           build.onResolve(
             {
               filter:
@@ -484,6 +488,11 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--capacity")) {
+      await checkCapacity(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     await checkTodayPlans(page, origin);
     for (const [screen, width, height, scale, label] of scenarios) {
       const name = `${screen}-${width}x${height}-${scale}`;
@@ -496,6 +505,7 @@ async function main() {
     }
     await checkInteractions(page, origin);
     await checkJournal(page, origin, output);
+    await checkCapacity(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(
       manifest,
@@ -531,6 +541,12 @@ async function main() {
             "evidence-journal-narrow.png",
             "evidence-journal-unified.png",
             "evidence-journal-unified-large-text.png",
+            "evidence-capacity-today.png",
+            "evidence-capacity-single.png",
+            "evidence-capacity-multiple.png",
+            "evidence-capacity-large-text.png",
+            "evidence-capacity-today-large-text.png",
+            "evidence-capacity-undo.png",
           ],
           interactions: [
             "replacement cancel",
@@ -549,6 +565,7 @@ async function main() {
             "Earlier reading, editing, date navigation and resumed writing",
             "Narrow enlarged text, failed save and Retry, and contact pause",
             "Single journal writing surface, ordered inline answers and passages, cursor restoration and expanding multiline text",
+            "Capacity picker, repeated logs and Undo, pause, thought, retry, historical correction, removal and chart list and scrolling",
           ],
         },
         null,

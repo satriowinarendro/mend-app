@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native-web";
 import {
   WelcomeScreen,
   TodayScreen,
+  PauseScreen,
   PracticesScreen,
   CatalogScreen,
   PracticeDetailScreen,
@@ -23,6 +24,7 @@ import { colors, fonts } from "../../src/theme";
 import { JournalScreen } from "../../src/screens/journal/JournalScreen";
 import { JournalNotes } from "../../src/screens/journal/JournalNotes";
 import { createJournalFixture } from "./journal-fixture";
+import { createCapacityServices } from "./capacity-storage";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "welcome";
@@ -129,6 +131,7 @@ const screens = {
   replace: PracticeDetailScreen,
   detail: PracticeDetailScreen,
   discover: DiscoveryScreen,
+  pause: PauseScreen,
 };
 
 // Native tabs are unavailable in the browser. This visual adapter keeps the
@@ -220,6 +223,8 @@ function EvidenceTabs({
   openPlan,
   journal,
   openJournal,
+  capacityServices,
+  foreground,
 }) {
   const [tab, setTab] = useState(screen === "notes" ? "Notes" : "Today");
   const [request, setRequest] = useState(null);
@@ -233,6 +238,9 @@ function EvidenceTabs({
         <View style={{ flex: 1, display: tab === "Today" ? "flex" : "none" }}>
           <TodayScreen
             state={state}
+            capacityServices={capacityServices}
+            capacityMakeId={journal.makeId}
+            enabled={foreground}
             dispatch={dispatch}
             navigate={navigate}
             back={back}
@@ -272,14 +280,18 @@ function EvidenceTabs({
 function Harness() {
   const [state, setState] = useState(initial);
   const [plans, setPlans] = useState(examplePlans);
-  const [journal] = useState(() =>
-    createJournalFixture({
+  const [journal] = useState(() => {
+    const fixture = createJournalFixture({
       day: today,
       now,
       failFirst: query.get("fail") === "1",
+      failCapacity: query.get("failCapacity") === "1",
       seeded: query.get("seeded") === "1",
-    }),
-  );
+      capacitySeed: query.get("capacity") === "seeded",
+    });
+    return fixture;
+  });
+  const [capacityServices] = useState(() => createCapacityServices(journal));
   const openJournal = (day) => navigate("journal", { day });
   const [stack, setStack] = useState([
     {
@@ -377,6 +389,23 @@ function Harness() {
           return { ...previous, setupComplete: true, activeIds: command.ids };
         case "setDiscovery":
           return { ...previous, discovery: command.keys };
+        case "setPause":
+          return {
+            ...previous,
+            pauses: {
+              ...previous.pauses,
+              [command.scope]: {
+                scope: command.scope,
+                startedAt: now.getTime(),
+                endsAt: command.endsAt,
+              },
+            },
+          };
+        case "endPause": {
+          const pauses = { ...previous.pauses };
+          delete pauses[command.scope];
+          return { ...previous, pauses };
+        }
         default:
           throw new Error(
             "Unsupported browser fixture command: " + command.type,
@@ -402,6 +431,8 @@ function Harness() {
                 openPlan={openPlan}
                 journal={journal}
                 openJournal={openJournal}
+                capacityServices={capacityServices}
+                foreground={index === stack.length - 1}
               />
             ) : entry.screen === "add" ? (
               <AddRoute />
@@ -451,6 +482,7 @@ function Harness() {
                 activeIds={state.activeIds}
                 safety={safetyForState(state, now)}
                 applyCommand={journal.apply}
+                capacityServices={capacityServices}
                 makeId={journal.makeId}
                 reserveOffer={journal.reserve}
                 now={() => now.getTime()}
@@ -476,6 +508,8 @@ function Harness() {
                 setupDiscovery={[]}
                 setSetupDiscovery={() => {}}
                 now={now}
+                capacityServices={capacityServices}
+                capacityMakeId={journal.makeId}
                 readPlans={
                   ["busy", "pausedBusy"].includes(entry.screen)
                     ? readPlans

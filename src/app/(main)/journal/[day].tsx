@@ -15,6 +15,7 @@ import type {
   JournalNeighbors,
 } from "../../../features/journal/types";
 import { useM1 } from "../../../runtime/M1Provider";
+import { capacityServices } from "../../../runtime/capacityServices";
 import { safetyFor, useNow } from "../../../screens/M1Shared";
 import {
   JournalScreen,
@@ -173,6 +174,7 @@ export default function JournalRoute() {
             activeIds={state.activeIds}
             safety={safetyFor(state, now)}
             applyCommand={applyJournalCommand}
+            capacityServices={capacityServices}
             makeId={Crypto.randomUUID}
             reserveOffer={reserveJournalOffer}
             onCommitted={refreshNeighbors}

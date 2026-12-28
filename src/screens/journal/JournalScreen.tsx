@@ -30,6 +30,7 @@ import {
   type AnswerBlock,
 } from "../../features/journal/guidance";
 import type {
+  CapacityCommand,
   JournalAnswerSnapshot,
   JournalBlock,
   JournalCommand,
@@ -38,6 +39,14 @@ import type {
   JournalPrompt,
 } from "../../features/journal/types";
 import { JournalGuidancePanel } from "./JournalGuidancePanel";
+import { CapacityChart } from "../capacity/CapacityChart";
+import { formatCapacityTime } from "../capacity/capacityTime";
+import {
+  CapacityEditorBlocked,
+  CapacitySavedRefreshFailed,
+  useCapacityFlow,
+} from "../capacity/useCapacityFlow";
+import type { CapacityServices } from "../capacity/capacityServices";
 
 export interface JournalScreenProps {
   day: string;
@@ -48,6 +57,7 @@ export interface JournalScreenProps {
   activeIds: string[];
   safety: Safety;
   applyCommand: (command: JournalCommand) => Promise<JournalDay | null>;
+  capacityServices: CapacityServices;
   makeId: () => string;
   onDate: (day: string) => void;
   onClose: () => void;
@@ -276,6 +286,63 @@ export const JournalScreen = forwardRef<
   const masked = !active || props.foreground === false;
   const archived = !!current?.archived;
 
+  // Capacity writes and prose saves share the same journal. Flush the editor
+  // before a capacity operation, then sync the complete dated snapshot.
+  async function writeCapacity(command: CapacityCommand) {
+    setBusy(true);
+    try {
+      if (!(await editor.flush())) throw new CapacityEditorBlocked();
+      const result =
+        await latest.current.capacityServices.applyCapacity(command);
+      try {
+        await refreshJournal();
+      } catch {
+        throw new CapacitySavedRefreshFailed(result);
+      }
+      return result;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshJournal() {
+    const updated = await latest.current.capacityServices.readEntry(day);
+    editor.sync(updated);
+    latest.current.onCommitted?.(updated);
+  }
+
+  async function writeThought(command: JournalCommand) {
+    setBusy(true);
+    try {
+      if (!(await editor.flush())) throw new CapacityEditorBlocked();
+      const updated = await latest.current.applyCommand(command);
+      editor.sync(updated);
+      latest.current.onCommitted?.(updated);
+      return updated;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const capacity = useCapacityFlow({
+    day,
+    today,
+    events: current?.capacityEvents ?? [],
+    makeId,
+    services: props.capacityServices,
+    applyCapacity: writeCapacity,
+    applyThought: writeThought,
+    onResult: () => undefined,
+    onConflict: () => {
+      void refreshJournal().catch(() => undefined);
+    },
+    onEditorBlocked: () => setRecovery(true),
+    refresh: refreshJournal,
+    onStartEdit: () => setEditing(true),
+    readOnly: archived,
+  });
+  const flushCapacity = capacity.flush;
+
   useEffect(() => {
     editor.sync(entry);
   }, [editor, entry]);
@@ -305,19 +372,22 @@ export const JournalScreen = forwardRef<
       pendingLeave.current = continuation;
       operation.current = true;
       setBusy(true);
-      void editor.flush().then((ok) => {
-        operation.current = false;
-        setBusy(false);
-        if (!ok) {
-          setRecovery(true);
-          return;
-        }
-        const next = pendingLeave.current;
-        pendingLeave.current = null;
-        next?.();
-      });
+      void flushCapacity()
+        .then((ok) => (ok ? editor.flush() : false))
+        .then((ok) => {
+          operation.current = false;
+          setBusy(false);
+          if (!ok) {
+            if (editor.getSnapshot().failure) setRecovery(true);
+            else pendingLeave.current = null;
+            return;
+          }
+          const next = pendingLeave.current;
+          pendingLeave.current = null;
+          next?.();
+        });
     },
-    [editor],
+    [editor, flushCapacity],
   );
 
   useImperativeHandle(
@@ -653,6 +723,11 @@ export const JournalScreen = forwardRef<
   const firstText = snapshot.blocks.find(
     (block) => block.kind === "text" && !!block.text,
   );
+  const showPaper =
+    (editing && !archived) ||
+    snapshot.blocks.some(
+      (block) => block.kind === "answer" || !!block.text.trim(),
+    );
   const initialTime = useRef(
     entry?.blocks.find((block) => block.kind === "text" && !!block.text)
       ?.createdAt ?? 0,
@@ -740,203 +815,225 @@ export const JournalScreen = forwardRef<
           ) : !editing ? (
             <Action primary label="Edit" onPress={() => setEditing(true)} />
           ) : null}
-          <View
-            testID="journal-writing-surface"
-            style={[styles.paper, editing && !archived && styles.editablePaper]}
-          >
-            {snapshot.blocks.map((block, index) => {
-              if (block.kind === "answer") {
-                const time = formatTime(
-                  block.createdAt || block.answeredAt,
-                  zone,
-                );
-                const label =
-                  block.answer.practiceLabel ?? block.answer.practiceId;
-                return (
-                  <View key={block.id} style={styles.answerCard}>
-                    <Text style={styles.cardHeading}>
-                      {time ? time + " / " : ""}QUICK CHECK-IN
-                    </Text>
-                    <Text selectable style={styles.prose}>
-                      {block.answer.question}
-                    </Text>
-                    <View style={styles.answerRow}>
-                      <Text style={styles.answerText}>
-                        {block.answer.answerLabel}
+          <CapacityChart
+            events={current?.capacityEvents ?? []}
+            formatTime={formatCapacityTime}
+            onEdit={(event) =>
+              capacity.open({
+                kind: editing && !archived ? "edit" : "inspect",
+                event,
+              })
+            }
+            onViewList={() => capacity.open({ kind: "list" })}
+            onLogNow={
+              day === today && !archived
+                ? () => capacity.open({ kind: "log" })
+                : undefined
+            }
+          />
+          {capacity.visibleError}
+          {showPaper ? (
+            <View
+              testID="journal-writing-surface"
+              style={[
+                styles.paper,
+                editing && !archived && styles.editablePaper,
+              ]}
+            >
+              {snapshot.blocks.map((block, index) => {
+                if (block.kind === "answer") {
+                  const time = formatTime(
+                    block.createdAt || block.answeredAt,
+                    zone,
+                  );
+                  const label =
+                    block.answer.practiceLabel ?? block.answer.practiceId;
+                  return (
+                    <View key={block.id} style={styles.answerCard}>
+                      <Text style={styles.cardHeading}>
+                        {time ? time + " / " : ""}QUICK CHECK-IN
                       </Text>
-                      {editing && !archived ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={"Edit answer for " + label}
-                          disabled={busy}
-                          onPress={() =>
-                            openPanel("quick", block.answer.practiceId)
-                          }
-                          style={({ pressed }) => [
-                            styles.inlineAction,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Text style={styles.inlineActionText}>Edit</Text>
-                        </Pressable>
-                      ) : null}
+                      <Text selectable style={styles.prose}>
+                        {block.answer.question}
+                      </Text>
+                      <View style={styles.answerRow}>
+                        <Text style={styles.answerText}>
+                          {block.answer.answerLabel}
+                        </Text>
+                        {editing && !archived ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={"Edit answer for " + label}
+                            disabled={busy}
+                            onPress={() =>
+                              openPanel("quick", block.answer.practiceId)
+                            }
+                            style={({ pressed }) => [
+                              styles.inlineAction,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <Text style={styles.inlineActionText}>Edit</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                );
-              }
-              if (block.kind === "text") passageNumber++;
-              const number = passageNumber;
-              const selected = activeBlock?.id === block.id;
-              const isTail = tail?.id === block.id;
-              const previous = index > 0 ? snapshot.blocks[index - 1] : null;
-              const replyTo = previous?.kind === "prompt" ? previous : null;
-              const timestamp =
-                firstText?.id === block.id
-                  ? formatTime(initialTime.current, zone)
-                  : "";
-              const isWriting = editing && !archived;
-              if (!isWriting && !block.text) return null;
-              if (
-                isWriting &&
-                !selected &&
-                !block.text &&
-                !isTail &&
-                block.kind === "text" &&
-                !(block.revision === 0 && replyTo)
-              )
-                return null;
-              const label =
-                block.kind === "text"
-                  ? "Edit journal passage " + number
-                  : block.kind === "prompt"
-                    ? "Edit writing question"
-                    : "Edit time marker";
-              return (
-                <View
-                  key={block.id}
-                  style={[
-                    styles.passage,
-                    selected && expandTail && styles.expand,
-                  ]}
-                >
-                  {timestamp ? (
-                    <Text style={styles.timeLabel}>{timestamp}</Text>
-                  ) : null}
-                  {block.kind === "prompt" ? (
-                    <Text style={styles.cardHeading}>WRITING QUESTION</Text>
-                  ) : null}
-                  {isWriting && selected ? (
-                    <JournalTextField
-                      key={block.id}
-                      block={block}
-                      busy={busy}
-                      expanded={!!expandTail}
-                      placeholder={
-                        block.kind === "text"
-                          ? replyTo
-                            ? "Write a reply…"
-                            : firstText
-                              ? "Keep writing…"
-                              : "Write freely…"
-                          : undefined
-                      }
-                      inputRef={(input) => {
-                        if (input) inputs.current.set(block.id, input);
-                        else inputs.current.delete(block.id);
-                      }}
-                      onFocus={() => {
-                        focused.current = block.id;
-                      }}
-                      onSelectionChange={(event) =>
-                        selections.current.set(
-                          block.id,
-                          event.nativeEvent.selection,
-                        )
-                      }
-                      onChangeText={(text) => change(block, text)}
-                    />
-                  ) : isWriting ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        !block.text && replyTo
-                          ? "Write a reply"
-                          : !block.text && isTail
-                            ? "Keep writing"
-                            : label
-                      }
-                      accessibilityHint={
-                        block.text || replyTo?.text || undefined
-                      }
-                      disabled={busy}
-                      onPress={() => activate(block.id)}
-                      style={({ pressed }) => [
-                        styles.passageAction,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.prose,
-                          !block.text && styles.placeholder,
+                  );
+                }
+                if (block.kind === "text") passageNumber++;
+                const number = passageNumber;
+                const selected = activeBlock?.id === block.id;
+                const isTail = tail?.id === block.id;
+                const previous = index > 0 ? snapshot.blocks[index - 1] : null;
+                const replyTo = previous?.kind === "prompt" ? previous : null;
+                const timestamp =
+                  firstText?.id === block.id
+                    ? formatTime(initialTime.current, zone)
+                    : "";
+                const isWriting = editing && !archived;
+                if (!isWriting && !block.text) return null;
+                if (
+                  isWriting &&
+                  !selected &&
+                  !block.text &&
+                  !isTail &&
+                  block.kind === "text" &&
+                  !(block.revision === 0 && replyTo)
+                )
+                  return null;
+                const label =
+                  block.kind === "text"
+                    ? "Edit journal passage " + number
+                    : block.kind === "prompt"
+                      ? "Edit writing question"
+                      : "Edit time marker";
+                return (
+                  <View
+                    key={block.id}
+                    style={[
+                      styles.passage,
+                      selected && expandTail && styles.expand,
+                    ]}
+                  >
+                    {timestamp ? (
+                      <Text style={styles.timeLabel}>{timestamp}</Text>
+                    ) : null}
+                    {block.kind === "prompt" ? (
+                      <Text style={styles.cardHeading}>WRITING QUESTION</Text>
+                    ) : null}
+                    {isWriting && selected ? (
+                      <JournalTextField
+                        key={block.id}
+                        block={block}
+                        busy={busy}
+                        expanded={!!expandTail}
+                        placeholder={
+                          block.kind === "text"
+                            ? replyTo
+                              ? "Write a reply…"
+                              : firstText
+                                ? "Keep writing…"
+                                : "Write freely…"
+                            : undefined
+                        }
+                        inputRef={(input) => {
+                          if (input) inputs.current.set(block.id, input);
+                          else inputs.current.delete(block.id);
+                        }}
+                        onFocus={() => {
+                          focused.current = block.id;
+                        }}
+                        onSelectionChange={(event) =>
+                          selections.current.set(
+                            block.id,
+                            event.nativeEvent.selection,
+                          )
+                        }
+                        onChangeText={(text) => change(block, text)}
+                      />
+                    ) : isWriting ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          !block.text && replyTo
+                            ? "Write a reply"
+                            : !block.text && isTail
+                              ? "Keep writing"
+                              : label
+                        }
+                        accessibilityHint={
+                          block.text || replyTo?.text || undefined
+                        }
+                        disabled={busy}
+                        onPress={() => activate(block.id)}
+                        style={({ pressed }) => [
+                          styles.passageAction,
+                          pressed && styles.pressed,
                         ]}
                       >
-                        {block.text ||
-                          (replyTo
-                            ? "Write a reply…"
-                            : block.kind === "prompt"
-                              ? "Writing question"
-                              : block.kind === "marker"
-                                ? "Time marker"
-                                : "Keep writing…")}
+                        <Text
+                          style={[
+                            styles.prose,
+                            !block.text && styles.placeholder,
+                          ]}
+                        >
+                          {block.text ||
+                            (replyTo
+                              ? "Write a reply…"
+                              : block.kind === "prompt"
+                                ? "Writing question"
+                                : block.kind === "marker"
+                                  ? "Time marker"
+                                  : "Keep writing…")}
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      <Text
+                        selectable
+                        style={
+                          block.kind === "marker"
+                            ? styles.timeLabel
+                            : styles.prose
+                        }
+                      >
+                        {block.text}
                       </Text>
-                    </Pressable>
-                  ) : (
-                    <Text
-                      selectable
-                      style={
-                        block.kind === "marker"
-                          ? styles.timeLabel
-                          : styles.prose
-                      }
-                    >
-                      {block.text}
-                    </Text>
-                  )}
-                  {isWriting && selected && block.kind !== "text" ? (
-                    <TextAction
-                      label={
-                        block.kind === "prompt"
-                          ? "Remove question"
-                          : "Remove time marker"
-                      }
-                      disabled={busy}
-                      onPress={() => setConfirm({ type: "remove", block })}
-                    />
-                  ) : null}
-                </View>
-              );
-            })}
-            {editing &&
-            !archived &&
-            tail?.text &&
-            activeBlock?.id !== tail.id ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Keep writing"
-                disabled={busy}
-                onPress={() => activate(tail.id)}
-                style={({ pressed }) => [
-                  styles.passageAction,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.prose, styles.placeholder]}>
-                  Keep writing…
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+                    )}
+                    {isWriting && selected && block.kind !== "text" ? (
+                      <TextAction
+                        label={
+                          block.kind === "prompt"
+                            ? "Remove question"
+                            : "Remove time marker"
+                        }
+                        disabled={busy}
+                        onPress={() => setConfirm({ type: "remove", block })}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
+              {editing &&
+              !archived &&
+              tail?.text &&
+              activeBlock?.id !== tail.id ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Keep writing"
+                  disabled={busy}
+                  onPress={() => activate(tail.id)}
+                  style={({ pressed }) => [
+                    styles.passageAction,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.prose, styles.placeholder]}>
+                    Keep writing…
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           {editing && !archived ? (
             <>
               {visibleOffer ? (
@@ -994,6 +1091,8 @@ export const JournalScreen = forwardRef<
           ) : null}
         </ScrollView>
       </View>
+      {!panel && !recovery ? capacity.notification : null}
+      {capacity.overlay}
       {panel ? (
         <View
           style={[styles.overlay, recovery && styles.hidden]}

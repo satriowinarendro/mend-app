@@ -13,6 +13,46 @@ export interface JournalAnswerSnapshot {
   answerLabel: string;
 }
 
+export type CapacityLevel = "plenty" | "enough" | "low" | "drained";
+
+export interface CapacityEvent {
+  id: string;
+  level: CapacityLevel;
+  recordedAt: number;
+  day: string;
+  zone: string;
+  offsetMinutes: number;
+  revision: number;
+}
+
+export interface CapacityDay {
+  day: string;
+  capacityEvents: CapacityEvent[];
+}
+
+interface CapacityCommandBase {
+  id: string;
+  day: string;
+  zone: string;
+}
+
+export type CapacityCommand = CapacityCommandBase &
+  (
+    | {
+        type: "log";
+        level: CapacityLevel;
+        recordedAt: number;
+        offsetMinutes: number;
+      }
+    | {
+        type: "correct";
+        eventId: string;
+        expectedRevision: number;
+        level: CapacityLevel;
+      }
+    | { type: "remove"; eventId: string; expectedRevision: number }
+  );
+
 interface JournalBlockBase {
   id: string;
   position: number;
@@ -44,6 +84,7 @@ export interface JournalDay {
   archived: boolean;
   lastWritingAt: number | null;
   blocks: JournalBlock[];
+  capacityEvents: CapacityEvent[];
 }
 
 interface JournalCommandBase {

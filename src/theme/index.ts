@@ -15,6 +15,8 @@ export const colors = {
   pending: "#6D521B",
   warning: "#86401F",
   destructive: "#A12F28",
+  snackbar: "#163D37",
+  snackbarAction: "#B0EFDA",
 } as const;
 
 export const spacing = {

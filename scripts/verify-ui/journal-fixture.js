@@ -3,12 +3,15 @@ export function createJournalFixture({
   day,
   now,
   failFirst = false,
+  failCapacity = false,
   seeded = false,
+  capacitySeed = false,
 }) {
   const days = new Map();
   const receipts = new Set();
   let sequence = 0;
   let fail = failFirst;
+  let failLog = failCapacity;
   const makeId = () => "browser-" + ++sequence;
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const block = (id, kind, data) => ({
@@ -34,6 +37,7 @@ export function createJournalFixture({
       revision: 1,
       archived: false,
       lastWritingAt: now.getTime() - 86400000,
+      capacityEvents: [],
       blocks: [
         block(makeId(), "text", { text: "An earlier synthetic entry." }),
       ],
@@ -45,10 +49,58 @@ export function createJournalFixture({
       revision: 1,
       archived: false,
       lastWritingAt: now.getTime() - 5 * 3600000,
+      capacityEvents: [],
       blocks: [
         block(makeId(), "text", { text: "A synthetic opening paragraph." }),
       ],
     });
+  }
+  if (capacitySeed) {
+    const levels = ["plenty", "enough", "low", "drained"];
+    const seed = (date, times) => {
+      const events = times.map(([time, level]) => ({
+        id: makeId(),
+        level,
+        day: date,
+        zone: "UTC",
+        offsetMinutes: 0,
+        recordedAt: new Date(date + "T" + time + ":00Z").getTime(),
+        revision: 1,
+      }));
+      days.set(date, {
+        id: makeId(),
+        day: date,
+        zone: "UTC",
+        revision: 1,
+        archived: false,
+        lastWritingAt: null,
+        blocks: [],
+        capacityEvents: events,
+      });
+    };
+    seed(day, [["08:20", "enough"]]);
+    seed(offset(day, -1), [
+      ["08:20", "enough"],
+      ["12:30", "low"],
+      ["18:05", "low"],
+      ["18:06", "drained"],
+    ]);
+    seed(
+      offset(day, -2),
+      Array.from({ length: 7 }, (_, i) => [
+        String(8 + i).padStart(2, "0") + ":20",
+        levels[i % 4],
+      ]),
+    );
+    seed(
+      offset(day, -3),
+      Array.from({ length: 20 }, (_, i) => [
+        String(6 + Math.floor(i / 2)).padStart(2, "0") +
+          ":" +
+          (i % 2 ? "45" : "15"),
+        levels[i % 4],
+      ]),
+    );
   }
   const read = (date) => clone(days.get(date) ?? null);
   const neighbors = (date) => {
@@ -73,6 +125,7 @@ export function createJournalFixture({
       archived: false,
       lastWritingAt: null,
       blocks: [],
+      capacityEvents: [],
     };
     const indexOf = (id) => note.blocks.findIndex((item) => item.id === id);
     function update(id, text) {
@@ -168,13 +221,89 @@ export function createJournalFixture({
     receipts.add(command.id);
     return read(command.day);
   }
+  async function applyCapacity(command) {
+    if (failLog) {
+      failLog = false;
+      throw new Error("Synthetic capacity save failure");
+    }
+    if (receipts.has(command.id)) {
+      return {
+        day: command.day,
+        capacityEvents: read(command.day)?.capacityEvents ?? [],
+      };
+    }
+    const note = read(command.day) ?? {
+      id: makeId(),
+      day: command.day,
+      zone: command.zone,
+      revision: 1,
+      archived: false,
+      lastWritingAt: null,
+      blocks: [],
+      capacityEvents: [],
+    };
+    if (command.type === "log") {
+      note.capacityEvents.push({
+        id: command.id,
+        level: command.level,
+        recordedAt: command.recordedAt,
+        day: command.day,
+        zone: command.zone,
+        offsetMinutes: command.offsetMinutes,
+        revision: 1,
+      });
+    } else {
+      const index = note.capacityEvents.findIndex(
+        (item) => item.id === command.eventId,
+      );
+      if (
+        index < 0 ||
+        note.capacityEvents[index].revision !== command.expectedRevision
+      ) {
+        const error = new Error("Synthetic journal conflict");
+        error.name = "JournalConflict";
+        throw error;
+      }
+      if (command.type === "remove") note.capacityEvents.splice(index, 1);
+      else if (note.capacityEvents[index].level !== command.level) {
+        note.capacityEvents[index] = {
+          ...note.capacityEvents[index],
+          level: command.level,
+          revision: note.capacityEvents[index].revision + 1,
+        };
+      }
+    }
+    note.capacityEvents.sort(
+      (a, b) => a.recordedAt - b.recordedAt || a.id.localeCompare(b.id),
+    );
+    note.revision++;
+    days.set(command.day, note);
+    receipts.add(command.id);
+    return { day: command.day, capacityEvents: clone(note.capacityEvents) };
+  }
   return {
     makeId,
+    applyCapacity,
     read,
     neighbors,
     apply,
     offset,
-    list: () => [...days.keys()].sort().reverse(),
+    list: () =>
+      [...days.keys()]
+        .filter((key) => {
+          const note = days.get(key);
+          return (
+            note.capacityEvents.length ||
+            note.blocks.some(
+              (item) =>
+                item.kind === "answer" ||
+                ((item.kind === "text" || item.kind === "prompt") &&
+                  item.text.trim()),
+            )
+          );
+        })
+        .sort()
+        .reverse(),
     reserve: (() => {
       const reserved = new Set();
       return async (date) => {

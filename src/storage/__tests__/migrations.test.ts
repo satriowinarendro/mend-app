@@ -11,7 +11,7 @@ it("upgrades v1 without losing the protected fixture", async () => {
     `);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 4,
+      user_version: 5,
     });
     expect(test.native.prepare("SELECT body FROM fixture").get()).toMatchObject(
       {
@@ -50,12 +50,12 @@ it("rolls back schema and version on failure and rejects unknown versions", asyn
         .prepare("SELECT name FROM sqlite_master WHERE name = 'preferences'")
         .get(),
     ).toBeUndefined();
-    test.native.exec("PRAGMA user_version = 5");
+    test.native.exec("PRAGMA user_version = 6");
     await expect(migrateDatabase(test.db, false)).rejects.toThrow(
       "Storage recovery required",
     );
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 5,
+      user_version: 6,
     });
   } finally {
     test.close();
@@ -68,7 +68,7 @@ it("creates fresh stores only when explicitly initializing", async () => {
     await expect(migrateDatabase(test.db, false)).rejects.toThrow();
     await migrateDatabase(test.db, true);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 4,
+      user_version: 5,
     });
     expect(test.native.prepare("SELECT * FROM fixture").all()).toHaveLength(0);
   } finally {
@@ -99,6 +99,7 @@ it("D03 upgrades v2 atomically and preserves M1 records across an interrupted v3
   try {
     await migrateDatabase(test.db, true);
     test.native.exec(`
+      DROP TABLE capacity_events;
       DROP TABLE applied_journal_commands;
       DROP TABLE daily_offers;
       DROP TABLE journal_block_ids;
@@ -134,7 +135,7 @@ it("D03 upgrades v2 atomically and preserves M1 records across an interrupted v3
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 4,
+      user_version: 5,
     });
     expect(
       test.native.prepare("SELECT setup_complete FROM preferences").get(),
@@ -182,6 +183,7 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
   try {
     await migrateDatabase(test.db, true);
     test.native.exec(`
+      DROP TABLE capacity_events;
       DROP TABLE applied_journal_commands;
       DROP TABLE daily_offers;
       DROP TABLE journal_block_ids;
@@ -239,7 +241,7 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 4,
+      user_version: 5,
     });
     expect(snapshot()).toEqual(original);
     expect(
@@ -256,6 +258,7 @@ it("D03 rejects an incomplete v3 store without creating journal tables", async (
   try {
     await migrateDatabase(test.db, true);
     test.native.exec(`
+      DROP TABLE capacity_events;
       DROP TABLE applied_journal_commands; DROP TABLE daily_offers;
       DROP TABLE journal_block_ids; DROP TABLE note_blocks; DROP TABLE notes;
       DROP TABLE plan_occurrence_overrides; PRAGMA user_version = 3;
@@ -269,6 +272,89 @@ it("D03 rejects an incomplete v3 store without creating journal tables", async (
         .prepare("SELECT name FROM sqlite_master WHERE name = 'notes'")
         .get(),
     ).toBeUndefined();
+  } finally {
+    test.close();
+  }
+});
+
+it("D12 upgrades v4 atomically without changing journal, plan or M1 records", async () => {
+  const test = createTestDatabase();
+  try {
+    await migrateDatabase(test.db, true);
+    test.native.exec(`
+      DROP TABLE capacity_events;
+      DROP TRIGGER capacity_parent_kind;
+      INSERT INTO fixture VALUES (1, 'Synthetic fixture');
+      UPDATE preferences SET setup_complete = 1 WHERE id = 1;
+      INSERT INTO practice_selections (id, sort_order, cue) VALUES ('listen.01', 0, 'Private cue');
+      INSERT INTO practice_periods
+        (id, practice_id, slot, start_day, start_ms, start_zone, start_offset)
+        VALUES ('period', 'listen.01', 0, '2026-12-21', 1000, 'UTC', 0);
+      INSERT INTO plans VALUES ('plan', 0, 1000, 1001, 2);
+      INSERT INTO plan_versions
+        (id, plan_id, source_start, active, anchor_day, title, due_minute, weekdays, promise)
+        VALUES ('version', 'plan', '2026-12-21', 1, '2026-12-21', 'Synthetic promise', 600, 1, 1);
+      INSERT INTO plan_occurrences
+        (id, plan_id, version_id, source_day, source_key, due_day, due_minute, outcome, outcome_ms)
+        VALUES ('occurrence', 'plan', 'version', '2026-12-21', '2026-12-21',
+          '2026-12-21', 600, 'changed', 1001);
+      INSERT INTO applied_plan_commands VALUES ('plan-receipt', 'outcome', 'signature', 'occurrence', 1001);
+      INSERT INTO notes (id, kind, day, zone, creation_order, created_ms, updated_ms, revision)
+        VALUES ('journal', 'journal', '2026-12-21', 'UTC', 0, 1000, 1001, 3);
+      INSERT INTO note_blocks
+        (id, note_id, position, kind, body, created_ms, updated_ms, revision)
+        VALUES ('text', 'journal', 0, 'text', 'Synthetic prose', 1000, 1001, 2);
+      INSERT INTO note_blocks
+        (id, note_id, position, kind, practice_id, practice_label, question_version,
+         question, answer_key, answer_label, answered_ms, created_ms, updated_ms, revision)
+        VALUES ('answer', 'journal', 1, 'answer', 'listen.01', 'Listen', 1,
+          'Synthetic question', 'yes', 'Yes', 1001, 1001, 1001, 1);
+      INSERT INTO journal_block_ids VALUES ('text'), ('answer');
+      INSERT INTO applied_journal_commands VALUES ('journal-receipt', '2026-12-21', 'signature', 1001);
+      PRAGMA user_version = 4;
+    `);
+    const snapshot = () =>
+      [
+        "fixture",
+        "preferences",
+        "practice_selections",
+        "practice_periods",
+        "plans",
+        "plan_versions",
+        "plan_occurrences",
+        "applied_plan_commands",
+        "notes",
+        "note_blocks",
+        "journal_block_ids",
+        "applied_journal_commands",
+      ].map((table) => test.native.prepare(`SELECT * FROM ${table}`).all());
+    const original = snapshot();
+    test.failAfter("PRAGMA user_version = 5");
+    await expect(migrateDatabase(test.db, false)).rejects.toThrow(
+      "Injected failure",
+    );
+    expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
+      user_version: 4,
+    });
+    expect(
+      test.native
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE name = 'capacity_events'",
+        )
+        .get(),
+    ).toBeUndefined();
+    expect(snapshot()).toEqual(original);
+    test.failAfter();
+    await migrateDatabase(test.db, false);
+    await migrateDatabase(test.db, false);
+    expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
+      user_version: 5,
+    });
+    expect(snapshot()).toEqual(original);
+    expect(test.native.prepare("SELECT * FROM capacity_events").all()).toEqual(
+      [],
+    );
+    expect(test.native.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     test.close();
   }

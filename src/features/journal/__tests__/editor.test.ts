@@ -29,6 +29,7 @@ function entry(blocks: JournalBlock[], lastWritingAt = start): JournalDay {
     revision: 1,
     archived: false,
     lastWritingAt,
+    capacityEvents: [],
     blocks,
   };
 }

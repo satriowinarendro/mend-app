@@ -26,6 +26,8 @@ import { colors, fonts, spacing } from "../theme";
 import type { TodayPlans } from "../features/plans/types";
 import { projectTodayPlans } from "../features/plans/projection";
 import { TodayPlanHero, TodayPlanSummary } from "./plans/TodayPlans";
+import { TodayCapacity } from "./capacity/TodayCapacity";
+import type { CapacityServices } from "./capacity/capacityServices";
 
 export function WelcomeScreen({
   dispatch,
@@ -93,6 +95,8 @@ export interface TodayScreenProps extends M1ScreenProps {
   openPlan?: (ref: string) => void;
   openPlans?: (day: string, section?: "open") => void;
   openJournal?: (day: string) => void;
+  capacityServices?: CapacityServices;
+  capacityMakeId?: () => string;
 }
 
 const noPlanAction = () => undefined;
@@ -107,6 +111,8 @@ export function TodayScreen({
   openPlan = noPlanAction,
   openPlans = noPlanAction,
   openJournal,
+  capacityServices,
+  capacityMakeId,
 }: TodayScreenProps) {
   const clockNow = useNow();
   const now = fixedNow ?? clockNow;
@@ -168,7 +174,7 @@ export function TodayScreen({
         openPlans={openPlans}
       />
     ) : null;
-  return (
+  const content = (capacity: React.ReactNode) => (
     <ScrollView
       style={todayStyles.page}
       contentContainerStyle={todayStyles.content}
@@ -186,6 +192,7 @@ export function TodayScreen({
           })}
         </Text>
       </View>
+      {capacity}
       <Text style={styles.label}>{windowLabels[window]}</Text>
       {readPlans && enabled && !value && !failed ? (
         <Copy>Loading plans…</Copy>
@@ -308,9 +315,31 @@ export function TodayScreen({
           </Copy>
         ) : null}
         <Action label="Change today’s day" onPress={() => navigate("day")} />
-        <Action label="Pause reminders" onPress={() => navigate("pause")} />
+        {!capacityServices || !capacityMakeId ? (
+          <Action label="Pause reminders" onPress={() => navigate("pause")} />
+        ) : null}
       </Section>
     </ScrollView>
+  );
+  return capacityServices && capacityMakeId ? (
+    <TodayCapacity
+      key={clock.day}
+      day={clock.day}
+      enabled={enabled}
+      refreshKey={refreshKey}
+      services={capacityServices}
+      makeId={capacityMakeId}
+      plansPresent={
+        !!projection &&
+        (projection.dayTotal > 0 ||
+          projection.earlierPromises.length > 0 ||
+          projection.catchUpPending)
+      }
+      pause={() => navigate("pause")}
+      renderContent={content}
+    />
+  ) : (
+    content(null)
   );
 }
 

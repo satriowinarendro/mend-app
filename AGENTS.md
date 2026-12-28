@@ -26,6 +26,8 @@ The GitHub Actions workflow definition was removed to avoid hosted billing. Run 
 
 For changes affecting screens, navigation or actions, text, layout, theme, assets or accessibility, run the browser visual check after the host checks and inspect the rendered screenshots and flows. Follow the [visual review procedure](docs/development/WORKFLOW.md#visual-and-navigation-review). Pure backend changes need no browser check unless they affect a visible flow. Record the revision, viewport and text sizes, checks, results and artifact location. Browser and host route results leave installed Android checks pending.
 
+For every UI change, identify the approved design source and compare the rendered result and interactions against it. If a deviation is necessary, request user approval before implementing it. Do not make silent substitutions.
+
 ```bash
 (
 set -e

@@ -187,6 +187,31 @@ CREATE TABLE applied_journal_commands (
   committed_ms INTEGER NOT NULL
 );`;
 
+// Capacity moments belong to the existing journal, independently of its blocks.
+const V5 = `
+CREATE TABLE capacity_events (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  level TEXT NOT NULL CHECK (level IN ('plenty', 'enough', 'low', 'drained')),
+  recorded_ms INTEGER NOT NULL CHECK (typeof(recorded_ms) = 'integer'),
+  zone TEXT NOT NULL CHECK (length(zone) BETWEEN 1 AND 100),
+  offset_minutes INTEGER NOT NULL CHECK (typeof(offset_minutes) = 'integer' AND offset_minutes BETWEEN -840 AND 840),
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0)
+);
+CREATE INDEX capacity_history ON capacity_events(note_id, recorded_ms, id);
+CREATE TRIGGER capacity_journal_parent BEFORE INSERT ON capacity_events
+  WHEN NOT EXISTS (SELECT 1 FROM notes WHERE id = NEW.note_id AND kind = 'journal')
+  BEGIN SELECT RAISE(ABORT, 'Journal parent required'); END;
+CREATE TRIGGER capacity_journal_parent_update BEFORE UPDATE OF note_id ON capacity_events
+  WHEN NOT EXISTS (SELECT 1 FROM notes WHERE id = NEW.note_id AND kind = 'journal')
+  BEGIN SELECT RAISE(ABORT, 'Journal parent required'); END;
+CREATE TRIGGER capacity_parent_kind BEFORE UPDATE OF kind ON notes
+  WHEN NEW.kind <> 'journal' AND EXISTS (SELECT 1 FROM capacity_events WHERE note_id = OLD.id)
+  BEGIN SELECT RAISE(ABORT, 'Journal parent required'); END;
+`;
+
 export async function migrateDatabase(
   db: SQLiteDatabase,
   initialize: boolean,
@@ -194,8 +219,9 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 4) return;
+  if (version === 5) return;
   if (
+    version !== 4 &&
     version !== 3 &&
     version !== 2 &&
     version !== 1 &&
@@ -210,7 +236,7 @@ export async function migrateDatabase(
     }
     // Verify the existing foundation before advancing its schema version.
     await db.getFirstAsync("SELECT count(*) FROM fixture");
-    if (version === 2 || version === 3) {
+    if (version === 2 || version === 3 || version === 4) {
       const preferences = await db.getFirstAsync<{ setup_complete: number }>(
         "SELECT setup_complete FROM preferences WHERE id = 1",
       );
@@ -222,11 +248,11 @@ export async function migrateDatabase(
       await db.getFirstAsync("SELECT count(*) FROM discovery_preferences");
       await db.getFirstAsync("SELECT count(*) FROM practice_selections");
     }
-    if (version !== 2 && version !== 3) {
+    if (version !== 2 && version !== 3 && version !== 4) {
       await db.execAsync(V2);
       await db.execAsync("PRAGMA user_version = 2");
     }
-    if (version !== 3) {
+    if (version !== 3 && version !== 4) {
       await db.execAsync(V3);
       await db.execAsync("PRAGMA user_version = 3");
     } else {
@@ -236,8 +262,18 @@ export async function migrateDatabase(
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrence_overrides");
       await db.getFirstAsync("SELECT count(*) FROM applied_plan_commands");
     }
-    await db.execAsync(V4);
-    await db.execAsync("PRAGMA user_version = 4");
+    if (version !== 4) {
+      await db.execAsync(V4);
+      await db.execAsync("PRAGMA user_version = 4");
+    } else {
+      await db.getFirstAsync("SELECT count(*) FROM notes");
+      await db.getFirstAsync("SELECT count(*) FROM note_blocks");
+      await db.getFirstAsync("SELECT count(*) FROM journal_block_ids");
+      await db.getFirstAsync("SELECT count(*) FROM daily_offers");
+      await db.getFirstAsync("SELECT count(*) FROM applied_journal_commands");
+    }
+    await db.execAsync(V5);
+    await db.execAsync("PRAGMA user_version = 5");
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

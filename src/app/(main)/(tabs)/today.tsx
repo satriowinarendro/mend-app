@@ -1,9 +1,11 @@
 import React, { useCallback } from "react";
+import * as Crypto from "expo-crypto";
 import { useRouter } from "expo-router";
 import { TabFrame } from "../../../components/TabFrame";
 import { TodayScreen } from "../../../screens/M1Screens";
 import { useM1 } from "../../../runtime/M1Provider";
 import { useM1Navigation } from "../../../runtime/useM1Navigation";
+import { capacityServices } from "../../../runtime/capacityServices";
 import { readTodayPlans } from "../../../storage/planRepository";
 import {
   nextPlansRequest,
@@ -43,6 +45,8 @@ export default function TodayRoute() {
         dispatch={dispatch}
         {...navigation}
         readPlans={readTodayPlans}
+        capacityServices={capacityServices}
+        capacityMakeId={Crypto.randomUUID}
         refreshKey={refreshKey}
         enabled={focused}
         openJournal={openJournal}
