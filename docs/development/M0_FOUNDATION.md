@@ -22,9 +22,34 @@ For a disposable release-like verification APK, generate with `npx expo prebuild
 | Privacy | The APK audit verified the manifest, backup and data-extraction XML rules, disallowed permissions, embedded bundle and disposable signer. App-switcher behavior, logs and actual transfer behavior remain unverified. M0 is still open. |
 | Local commissioning | C01–C05 remain pending. No GitHub Actions workflow, public artifact upload or distribution is configured. |
 
-On a disposable Android device, save the fictional entry, stop the process, disable network access and reopen the bundled build. Read the entry and run the synthetic JSON file check. Verify the database cannot be read by plain SQLite. Exercise missing-key, interrupted initialization and migration failures without deleting the original data. Capture only synthetic evidence. A successful build alone does not complete M0.
-
 The database refuses to replace ambiguous existing storage. Recovery after an interrupted first initialization is deliberately blocked pending a reviewed recovery procedure. The JSON check uses a temporary cache file and the fixed synthetic codec. A second clean installation, user-selected file handling and full staged restore remain pending.
+
+Before creating a new store, the app checks SQLCipher on a separate in-memory connection and closes it. The persistent connection checks again before setting its key. A host mock covers missing-cipher ordering and probe closure. Native verification remains pending.
+
+## E1b device procedure
+
+Use a disposable Android device or emulator with no personal records. Use the audited, bundled verification APK from the [Cloud build workflow](CLOUD_ANDROID_BUILD.md) or the local build above. Confirm its ABI matches the device. Record the commit, APK SHA-256, signer fingerprint, ABI, device model and Android version. Record relevant resource constraints when exercising resource limits. Keep evidence synthetic and outside Git if it contains device identifiers. The disposable signer must never be used for a pilot.
+
+| Action | Expected observation |
+|---|---|
+| Install the verification APK. Stop Metro and any development server. Enable airplane mode and confirm Wi-Fi and mobile data are off. Launch **Mend Foundation** from the launcher. | The foundation screen opens without a server. |
+| Tap **Save fictional entry**, then **Read fictional entry**. | Both actions display `Fictional journal entry`. |
+| Open Android Settings, find **Mend Foundation** under Apps and tap **Force stop**, then confirm. Keep airplane mode enabled. Launch the app from the launcher and tap **Read fictional entry** without saving first. | The app opens offline and displays the same entry. |
+| Tap **Check synthetic JSON file**. | The screen displays `Synthetic JSON file round trip passed`. The check uses a fixed cache file and attempts deletion in a finally block. |
+
+For a dedicated privacy pass, tap **Read fictional entry**, then open Android's recent apps switcher and inspect the preview for the displayed entry. Return to the app, tap **Check synthetic JSON file** and inspect the preview again. Check app logs with authorized debugging tools on the disposable device while repeating the actions. Record preview and log observations separately. A visible entry in the preview or logs fails the corresponding privacy assertion. Inspect the packaged manifest and backup rules using the APK audit above. Actual backup and device-transfer behavior requires separate evidence.
+
+Record actual observations and status for each [database test criterion](DATABASE_TESTS.md#native-foundation-and-recovery). The following coverage applies after the procedure is run.
+
+| Check | Coverage | Remaining evidence |
+|---|---|---|
+| D01 / M0.2 | Partial if offline cold start and the saved entry survive force-stop. | Prove cipher support and plain SQLite rejection with controlled access to the synthetic database. Exercise missing-cipher build, wrong key, lost key and cancelled authentication separately. The bundled screen cannot induce these cases, and it has no authentication gate. |
+| D04 / M0.4 | Partial for observed offline launch, preview and logs plus the packaged audit. | Verify actual transfer behavior and cache cleanup after interruption on a disposable device. |
+| D05 / M0.5 | Partial for the fixed local cache round trip. | Export and restore on a second clean install with a distinct key, compare logical fields, and test cancellation, malformed and valid edited files and resource limits. The bundled screen has no file picker or restore path. |
+
+For controlled D01 negatives, use an isolated diagnostic build or harness with only synthetic data and explicit fixture setup. Verify the original store and key state before and after each failure, and confirm no replacement key or schema was created. A plain SQLite reader must fail to read the encrypted test schema. Do not extract or log keys. A release-like app may disallow `run-as`; use an authorized diagnostic environment with access to the synthetic file. Record D02 and D03 transaction and migration exercises separately, including the original version and contents after rollback. Do not add diagnostic controls to the pilot or reset storage to make a failing case pass.
+
+For each check record the fixture, expected result, observed result, pass/fail/partial/pending status and remaining gaps alongside the build and device details. Host tests cover decision logic and codec validation only. M0 remains open until the required native evidence is collected.
 
 ## Local verification run
 

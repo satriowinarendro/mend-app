@@ -10,16 +10,31 @@ const MARKER = "foundation.database.state";
 let opening: Promise<SQLite.SQLiteDatabase> | undefined;
 let pending: Promise<unknown> = Promise.resolve();
 
+async function requireCipher(db: SQLite.SQLiteDatabase): Promise<void> {
+  const cipher = await db.getFirstAsync<{ cipher_version: string }>(
+    "PRAGMA cipher_version",
+  );
+  if (!cipher?.cipher_version) throw new Error("SQLCipher unavailable");
+}
+
+async function checkCipherBeforeCreation(): Promise<void> {
+  const probe = await SQLite.openDatabaseAsync(":memory:", {
+    useNewConnection: true,
+  });
+  try {
+    await requireCipher(probe);
+  } finally {
+    await probe.closeAsync();
+  }
+}
+
 async function connect(
   key: string,
   initialize: boolean,
 ): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DATABASE);
   try {
-    const cipher = await db.getFirstAsync<{ cipher_version: string }>(
-      "PRAGMA cipher_version",
-    );
-    if (!cipher?.cipher_version) throw new Error("SQLCipher unavailable");
+    await requireCipher(db);
     // Only validated, locally generated hex can enter this PRAGMA.
     await db.execAsync(`PRAGMA key = "x'${key}'";`);
     await db.getFirstAsync("SELECT count(*) FROM sqlite_master");
@@ -60,6 +75,7 @@ async function openProtectedDatabase(): Promise<SQLite.SQLiteDatabase> {
   );
   const action = storageAction(marker, key, baseExists, sidecarExists);
   if (action === "create") {
+    await checkCipherBeforeCreation();
     await SecureStore.setItemAsync(MARKER, "creating");
     const bytes = await Crypto.getRandomBytesAsync(32);
     key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
