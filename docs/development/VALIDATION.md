@@ -223,6 +223,8 @@ The working tree based on `6d722a2` passed the lockfile installation, live Expo 
 
 The private preview build used artifact revision `9b267cac6ae12a07f795988d5c1b46610c41977cb5b76f87130ba795f307c8d9`. It produced `mend-verification-9b267cac6ae1-20261228T181839Z-5.apk` with SHA-256 `3afcb0f8ae97f9809a28cc4339a9b26500410f950444371ca5ecb699b45f667b`. The APK audit passed for `dev.mend.foundation.verification.reminderpicker`, the disposable signer, privacy restrictions, embedded bundle and `arm64-v8a`. The committed-source run passed 206 app tests and 16 browser scenarios with 19 interaction groups. Browser evidence is in `mend-ui-artifacts/ui-9b267cac6ae1.RKUyZHSK`. Installed Android checks for the new picker and delivery remain pending.
 
+The owner reported “Works” after being asked to test reminder rescheduling on the private preview APK. This report covers the requested reschedule check only. Other installed Android checks remain pending.
+
 ## Open validation questions
 
 ## Open validation questions
