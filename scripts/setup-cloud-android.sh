@@ -74,6 +74,11 @@ else
   rm -f "$jdk_archive"
 fi
 
+# Configure Java only after the pinned JDK is available.
+# shellcheck source=scripts/cloud-android-java.sh
+source "$script_dir/cloud-android-java.sh"
+cloud_android_prepare_java
+
 sdkmanager="$ANDROID_HOME/cmdline-tools/20.0/bin/sdkmanager"
 if [[ ! -x "$sdkmanager" ]]; then
   command_archive="$downloads/commandlinetools-linux-14742923_latest.zip"
@@ -92,25 +97,8 @@ if [[ ! -e "$ANDROID_HOME/cmdline-tools/latest" ]]; then
 fi
 [[ "$(readlink "$ANDROID_HOME/cmdline-tools/latest")" == "20.0" ]]
 
-# JAVA_HOME and Java proxy/CA properties are set by cloud-android-env.sh.
-if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
-  echo 'Review Android SDK licenses interactively; accept android-sdk-license only for the pinned packages.' >&2
-  "$sdkmanager" --licenses --sdk_root="$ANDROID_HOME"
-fi
-if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
-  echo 'Required android-sdk-license was not accepted.' >&2
-  exit 2
-fi
-
+# sdkmanager prompts only for licenses required by these packages. Never auto-accept.
 "$sdkmanager" --install --sdk_root="$ANDROID_HOME" \
   'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
-"$sdkmanager" --list_installed --sdk_root="$ANDROID_HOME"
-
-[[ "$(node --version)" == "v24.24.0" ]]
-[[ "$(npm --version)" == "11.21.3" ]]
-[[ "$(javac --version)" == "javac 21.0.13.1" ]]
-test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
-command -v apkanalyzer >/dev/null
-command -v apksigner >/dev/null
-command -v aapt2 >/dev/null
+"$script_dir/check-cloud-android.sh"
 echo "Cloud Android toolchain ready under $MEND_TOOLCHAIN_ROOT; caches under $MEND_CACHE_ROOT."

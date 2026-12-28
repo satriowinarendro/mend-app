@@ -8,9 +8,28 @@ source "$repo_root/scripts/cloud-android-env.sh"
 ref="${1:-HEAD}"
 commit="$(git -C "$repo_root" rev-parse --verify --end-of-options "${ref}^{commit}")"
 short_commit="${commit:0:12}"
-work_root="${MEND_WORK_ROOT:-/dev/shm}"
+gradle_workers="${MEND_GRADLE_WORKERS:-2}"
+gradle_jvm_args="${MEND_GRADLE_JVM_ARGS:--Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2}"
+if [[ ! "$gradle_workers" =~ ^[1-9][0-9]*$ ]]; then
+  echo 'MEND_GRADLE_WORKERS must be a positive integer.' >&2
+  exit 2
+fi
+if [[ "$gradle_jvm_args" == *$'\n'* || "$gradle_jvm_args" == *$'\r'* ]]; then
+  echo 'MEND_GRADLE_JVM_ARGS must not contain newlines.' >&2
+  exit 2
+fi
+# Check the installed toolchain before creating build or artifact directories.
+# shellcheck source=scripts/cloud-android-java.sh
+source "$repo_root/scripts/cloud-android-java.sh"
+cloud_android_prepare_java
+"$repo_root/scripts/check-cloud-android.sh"
+
+work_root="${MEND_WORK_ROOT:-$(dirname "$repo_root")/mend-build-work}"
 artifact_root="${MEND_ARTIFACT_DIR:-/workspace/mend-artifacts}"
 mkdir -p "$work_root" "$artifact_root"
+# Resolve caller-relative paths before changing into the archived checkout.
+work_root="$(cd -- "$work_root" && pwd -P)"
+artifact_root="$(cd -- "$artifact_root" && pwd -P)"
 work_dir="$(mktemp -d "$work_root/mend-${short_commit}.XXXXXXXX")"
 artifact_stage=""
 cleanup() {
@@ -27,13 +46,6 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-
-for tool in node npm javac python3 aapt2 apkanalyzer apksigner; do
-  command -v "$tool" >/dev/null || { echo "Missing tool: $tool; run scripts/setup-cloud-android.sh first." >&2; exit 1; }
-done
-[[ "$(node --version)" == "v24.24.0" ]]
-[[ "$(npm --version)" == "11.21.3" ]]
-[[ "$(javac --version)" == "javac 21.0.13.1" ]]
 
 source_dir="$work_dir/source"
 mkdir "$source_dir"
@@ -61,8 +73,14 @@ npm run typecheck
 npm run lint
 npm run format:check
 npm test
+if [[ -f scripts/check-reminders.sh ]]; then
+  bash scripts/check-reminders.sh
+fi
 npx expo prebuild --platform android --clean --no-install
 bash scripts/prepare-verification.sh
+# Gradle daemons also read the generated project properties. Nothing is written
+# to the user's global Gradle configuration.
+python3 "$repo_root/scripts/cloud-android-java.py" gradle-properties "$source_dir/android/gradle.properties"
 
 architectures="${MEND_ANDROID_ARCHITECTURES:-arm64-v8a}"
 if [[ ! "$architectures" =~ ^(armeabi-v7a|arm64-v8a|x86|x86_64)(,(armeabi-v7a|arm64-v8a|x86|x86_64))*$ ]]; then
@@ -84,7 +102,19 @@ insertion = f"    defaultConfig {{\n        ndk {{ abiFilters {filters} }}\n"
 build_file.write_text(text.replace(needle, insertion, 1))
 PY
 
-gradle_args=(:app:assembleRelease --no-daemon --console=plain --max-workers=2 "-PreactNativeArchitectures=$architectures")
+# Limit JVM and native parallelism for the Cloud build. These settings apply
+# only to this process and its children, and can be adjusted by the caller.
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-XX:ActiveProcessorCount=2"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+export MAKEFLAGS="${MAKEFLAGS:--j2}"
+gradle_args=(
+  :app:assembleRelease --no-daemon --console=plain
+  "--max-workers=$gradle_workers"
+  "-Dorg.gradle.jvmargs=$gradle_jvm_args"
+  "-Pkotlin.daemon.jvmargs=-Xmx512m -XX:ActiveProcessorCount=2"
+  "-Dorg.gradle.parallel=false"
+  "-PreactNativeArchitectures=$architectures"
+)
 gradle_log="$work_dir/gradle-build.log"
 set +e
 (cd android && ./gradlew "${gradle_args[@]}") >"$gradle_log" 2>&1
@@ -97,7 +127,7 @@ fi
 
 apk="$source_dir/android/app/build/outputs/apk/release/app-release.apk"
 test -f "$apk"
-python3 "$repo_root/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore"
+python3 "$source_dir/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore"
 python3 - "$apk" "$architectures" <<'PY'
 import sys
 import zipfile

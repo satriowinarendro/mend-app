@@ -152,6 +152,33 @@ The Android JavaScript export used `npx --no-install expo export --platform andr
 
 The [Expo guidance](REQUIRED_SKILLS.md) and [Vercel navigation rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/navigation-native-navigators.md) informed the shared tabs and native stack routes. The [Vercel list rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/list-performance-virtualize.md) informed list virtualization. The [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md) informed labels, touch targets and enlarged-text review.
 
+## E3b.1 · Android reminder feasibility and APK · 28 December 2026
+
+The single-slot Android feasibility adapter prepares an inexact alarm and checks the delivery snapshot, clock, quiet hours and permission at receipt. The snapshot contains no plan or journal text. The adapter is not connected to the user interface. It does not establish general scheduling, reboot recovery, snoozing or notification delivery. See the [device trial procedure](REMINDER_PROBE.md).
+
+The audited source was `bd0d2e8cce099f0346de4fb3991c197855882d74b401c663127806ee5defd287`. The earlier E3b.1 revision was no longer available in the checkout. The narrow feasibility functionality was reconstructed in this revision. The APK covers this revision only. Subsequent workflow changes were verified separately and did not produce a second APK.
+
+The pinned [Expo module configuration guidance](https://github.com/expo/skills/blob/759923e0f388dbdab41d014a47fbf87a74bf6621/plugins/expo/skills/expo-module/references/module-config.md) informed local Android autolinking. The [Vercel native dependency rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/monorepo-native-deps-in-app.md) informed keeping native module code in the app's local modules directory.
+
+| Check | Result |
+|---|---|
+| Host | Clean `npm ci`, typecheck, lint, formatting and Jest passed. Jest reported 23 suites and 170 tests. `bash scripts/check-reminders.sh` passed 19 Java gate checks and 3 manifest test cases. |
+| Expo compatibility | An earlier online check passed on the same revision. The final online `npx expo install --check` failed with `socket hang up`. The diagnostic build retained the unchanged lockfile. The final online check remains unverified. |
+| Android tools | Node 24.24.0, npm 11.21.3, JDK 21.0.13.1, platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1 were used. The SDK installer accepted only `android-sdk-license` for the pinned packages. |
+| Release-like build | `scripts/build-cloud-apk.sh` completed clean prebuild and disposable signing preparation. The canonical `./gradlew :app:assembleRelease --no-daemon --console=plain --max-workers=2 -PreactNativeArchitectures=arm64-v8a` completed in 17m 13s with 828 tasks executed. |
+| APK audit | `scripts/audit-apk.py` passed the application ID, privacy and backup rules, private reminder receiver, embedded bundle and disposable signer checks. The native ABI was `arm64-v8a`. An independent recheck verified the APK signature, embedded bundle, ABI and reminder manifest. No instrumentation was present in the normal APK. |
+| Device | A separate test-only probe was compiled and signature-verified with its own disposable signer. The matching app and probe pair still needs to be built for the device trial. Neither APK was installed. Actual alarm delivery, quiet-hour suppression, process death, power behavior, SQLCipher and offline restart remain unverified. Follow the device procedure before claiming delivery. |
+
+The audited artifact was `mend-bd0d2e8cce09-20261228T025530Z-10.apk` with SHA-256 `cb1a1ebbcac10f5d2f9928ab57883d9aff91c3e2237d513429d4153f35b3181d`. The artifact and signer are excluded from Git. The build log recorded the disposable signer match before cleanup. The signer is unsuitable for pilot or production distribution.
+
+The successful Cloud run used a disk-backed `MEND_WORK_ROOT`, `MEND_KEEP_FAILED_BUILD=1` and CPU affinity to two available CPUs. Its scoped Gradle profile used `org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2`, `kotlin.daemon.jvmargs=-Xmx512m -XX:ActiveProcessorCount=2` and `org.gradle.parallel=false`. Child Java processes used `-XX:ActiveProcessorCount=2` with the managed proxy and private CA trust store. Native compilation used `CMAKE_BUILD_PARALLEL_LEVEL=2` and `MAKEFLAGS=-j2`. These settings were used together and their individual necessity was not established.
+
+Earlier attempts encountered a Maven connection failure, an unexpectedly disappeared Gradle daemon and an explicit R8 `OutOfMemoryError: Metaspace` with the 384 MiB metaspace profile. The successful retry resolves the build failure for this artifact. It leaves the installed-device checks and the final live Expo check open.
+
+### Workflow verification
+
+The workflow update passed shell syntax checks, a live `scripts/setup-cloud-android.sh` run with the pinned tools installed, and a separate live `scripts/check-cloud-android.sh` preflight. The checks passed 19 Java assertions and 10 Python tests. A stubbed build wrapper also checked relative paths, resource arguments, failed-build retention, the archived audit and ABI validation. The stubbed run did not compile an APK. The audited APK remains the one built from `bd0d2e8`. No second APK was built for the workflow update.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |
