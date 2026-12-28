@@ -2,27 +2,39 @@
   "name": "mend",
   "version": "0.1.0",
   "private": true,
-  "main": "node_modules/expo/AppEntry.js",
+  "main": "expo-router/entry",
   "scripts": {
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
     "lint": "eslint .",
-    "format:check": "prettier --check App.tsx app.config.js app.json eslint.config.js jest.config.js plugins src tsconfig.json"
+    "format:check": "prettier --check app.config.js app.json eslint.config.js jest.config.js plugins src tsconfig.json"
   },
   "dependencies": {
+    "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo-google-fonts/lora": "^0.4.2",
     "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-image": "~58.0.19",
+    "expo-linking": "~58.0.18",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
     "expo-sqlite": "~58.0.20",
+    "expo-symbols": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.2",
-    "react-native-safe-area-context": "~5.11.1"
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
@@ -30,6 +42,7 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.18",
     "prettier": "^3.10.3",
+    "test-renderer": "^1.3.4",
     "typescript": "~6.0.3"
   },
   "packageManager": "npm@11.21.3",

@@ -27,6 +27,19 @@ These were prototype walkthroughs and fixture checks. They establish no particip
 
 Link and catalog validation checks documentation consistency only. Record actual device results against their build and fixture when available.
 
+## M1 implementation progress · 23 December 2026
+
+The owner deferred Android evidence to begin M1 with synthetic data. [M0 remains open](M0_FOUNDATION.md#23-december-2026-decision). The following host checks cover parts of the acceptance scenarios. Device acceptance remains pending.
+
+| Scope | Host evidence | Pending |
+|---|---|---|
+| E2a · App shell | F01 repository and screen smoke checks cover skipping setup without selecting a practice. Runtime-gate tests cover withholding the snapshot before opening storage, failed opens and retry, publishing after persistence, overlapping writes and foreground refresh failure and ordering. | Installed navigation, permission-free use, accessibility, lock and lifecycle checks. Host gate tests do not establish native protection. |
+| E2b · Practice discovery | F02/D09 SQLite checks cover confirmed replacement, stale selection rejection and preserved periods. Catalog tests cover explicit suggestions, deduplication and safety filtering. Screen smoke checks cover read-only initial discovery, starting a free slot and cancelling then confirming a fourth choice. | Installed discovery, editing, restart and history behavior. |
+| E4a · Day choices and pauses | F04 tests cover date-scoped overrides and general windows. F05b tests cover independent pauses and cue suppression. Screen smoke checks cover ending one pause independently and hiding the cue when the cached day is stale. | Installed day changes, pause and Help behavior. Future plan and reminder interactions remain unverified. |
+| M1 handoff boundaries | Six screen smoke tests cover skip, initial discovery, free-slot start, fourth-choice cancellation and confirmation, independent pause endings and stale-day cue hiding. | Plan and Note capture routes and backup restore remain entry points only. Editing, saving and restore flows belong to later milestones. |
+
+These tests use host SQLite and mocks. SQLCipher, Android storage, privacy and release checks remain pending. No device acceptance or pilot readiness is established.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |

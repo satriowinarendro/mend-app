@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import { storageAction } from "./storageState";
+import { migrateDatabase } from "./migrations";
 
 const DATABASE = "foundation.db";
 const KEY = "foundation.database.key";
@@ -44,19 +45,7 @@ async function connect(
     );
     if (foreignKeys?.foreign_keys !== 1)
       throw new Error("Foreign keys unavailable");
-    const version = await db.getFirstAsync<{ user_version: number }>(
-      "PRAGMA user_version",
-    );
-    if (initialize && version?.user_version === 0) {
-      await db.withTransactionAsync(async () => {
-        await db.execAsync(
-          "CREATE TABLE fixture (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)",
-        );
-        await db.execAsync("PRAGMA user_version = 1");
-      });
-    } else if (version?.user_version !== 1) {
-      throw new Error("Storage recovery required");
-    }
+    await migrateDatabase(db, initialize);
     await db.getFirstAsync("SELECT count(*) FROM fixture");
     return db;
   } catch (error) {
@@ -111,7 +100,7 @@ function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   return opening;
 }
 
-function enqueue<T>(
+export function withProtectedDatabase<T>(
   operation: (db: SQLite.SQLiteDatabase) => Promise<T>,
 ): Promise<T> {
   const result = pending.then(async () => operation(await getDatabase()));
@@ -120,7 +109,7 @@ function enqueue<T>(
 }
 
 export function saveFixture(): Promise<void> {
-  return enqueue(async (db) => {
+  return withProtectedDatabase(async (db) => {
     await db.runAsync(
       "INSERT OR REPLACE INTO fixture (id, body) VALUES (?, ?)",
       1,
@@ -130,7 +119,7 @@ export function saveFixture(): Promise<void> {
 }
 
 export function readFixture(): Promise<string | null> {
-  return enqueue(async (db) => {
+  return withProtectedDatabase(async (db) => {
     const row = await db.getFirstAsync<{ body: string }>(
       "SELECT body FROM fixture WHERE id = ?",
       1,

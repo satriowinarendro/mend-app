@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Button, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { readFixture, saveFixture } from "./src/storage/database";
-import { checkFixtureFile } from "./src/storage/fixtureFile";
+import { readFixture, saveFixture } from "../storage/database";
+import { checkFixtureFile } from "../storage/fixtureFile";
 
-export default function App() {
+export default function FoundationCheck() {
   const [status, setStatus] = useState("Synthetic foundation check");
   const [busy, setBusy] = useState(false);
 

@@ -2,6 +2,10 @@
 
 This checkpoint contains a synthetic-only Android fixture, storage boundary, and local verification procedure. It does not implement product screens or authorize real journal data.
 
+## 23 December 2026 decision
+
+The owner chose to start M1 while deferring Android device evidence. M0 remains open. Device execution, encryption and recovery behavior, offline startup, privacy behavior, commissioning and release verification remain pending. The decision permits M1 development with synthetic data and does not authorize a pilot or real-data use. Clean build and pre-push checks retain their separate evidence requirements.
+
 ## Local checks
 
 Use Node 24.24.0 and npm 11.21.3. Install JDK 21 and the Android SDK inputs listed in the local verification procedure. Run `npm ci`, `npx expo install --check`, `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test`.

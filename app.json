@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Mend Foundation",
-    "slug": "mend-foundation",
+    "name": "Mend",
+    "slug": "mend",
     "version": "0.1.0",
     "android": {
       "package": "dev.mend.foundation",
@@ -9,6 +9,17 @@
       "blockedPermissions": ["android.permission.INTERNET"]
     },
     "plugins": [
+      "expo-router",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/dm-sans/600SemiBold/DMSans_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/lora/500Medium/Lora_500Medium.ttf"
+          ]
+        }
+      ],
       [
         "expo-sqlite",
         {
@@ -22,6 +33,8 @@
         }
       ],
       "./plugins/withPrivateStorage"
-    ]
+    ],
+    "scheme": "mend",
+    "userInterfaceStyle": "light"
   }
 }
