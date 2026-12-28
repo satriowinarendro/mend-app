@@ -10,6 +10,7 @@ import { AppState } from "react-native";
 import { localClock } from "../features/today/rules";
 import { applyM1Command, readM1State } from "../storage/m1Repository";
 import { createM1Store } from "./m1Store";
+import { reconcileReminders } from "./reminders/reminderCoordinator";
 
 type Store = ReturnType<typeof createM1Store>;
 const StoreContext = createContext<Store | null>(null);
@@ -34,6 +35,11 @@ export function M1Provider({
     void store.initialize();
   }, [store]);
 
+  const storageReady = snapshot.status === "ready";
+  useEffect(() => {
+    if (storageReady) void reconcileReminders();
+  }, [storageReady]);
+
   useEffect(() => {
     const dayAndOffset = () => {
       const now = new Date();
@@ -51,6 +57,7 @@ export function M1Provider({
       if (state === "active") {
         calendar = dayAndOffset();
         void store.refresh();
+        void reconcileReminders();
       }
     });
     const timer = setInterval(checkCalendar, 15000);

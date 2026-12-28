@@ -5,7 +5,10 @@ export interface PlanDraft {
   /** Local weekdays, Sunday = 0. Empty means a one-time plan. */
   weekdays: number[];
   promise: boolean;
+  /** Legacy absolute local time, in minutes after midnight. */
   reminderTime: number | null;
+  /** Elapsed minutes before the due instant. Zero means at the due time. */
+  reminderOffsetMinutes?: number;
 }
 
 export type PlanOutcome = "kept" | "changed" | "missed" | "cancelled";

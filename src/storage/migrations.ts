@@ -241,6 +241,41 @@ CREATE TABLE applied_note_commands (
 CREATE INDEX notes_pinned ON notes(archived_ms, pinned_ms DESC, id DESC);
 `;
 
+// A saved time is a preference until the person explicitly requests delivery.
+// Do not backfill this table from existing plan versions or overrides.
+const V7 = `
+CREATE TABLE plan_reminder_intents (
+  ref TEXT PRIMARY KEY REFERENCES plan_occurrences(id) ON DELETE CASCADE,
+  trigger_ms INTEGER NOT NULL CHECK (typeof(trigger_ms) = 'integer' AND trigger_ms >= 0),
+  expires_ms INTEGER NOT NULL CHECK (typeof(expires_ms) = 'integer' AND expires_ms > trigger_ms),
+  zone TEXT NOT NULL CHECK (length(zone) BETWEEN 1 AND 100)
+);
+CREATE INDEX plan_reminder_time ON plan_reminder_intents(trigger_ms);
+`;
+
+// Keep legacy absolute times and activation receipts unchanged. NULL means
+// there is no relative preference, including for every pre-V8 record.
+const V8 = `
+ALTER TABLE plan_versions ADD COLUMN reminder_offset_minutes INTEGER
+  CHECK (reminder_offset_minutes IS NULL OR
+    (typeof(reminder_offset_minutes) = 'integer' AND reminder_offset_minutes BETWEEN 0 AND 524160
+      AND anchor_day IS NOT NULL AND due_minute IS NOT NULL AND reminder_minute IS NULL));
+ALTER TABLE plan_occurrence_overrides ADD COLUMN reminder_offset_minutes INTEGER
+  CHECK (reminder_offset_minutes IS NULL OR
+    (typeof(reminder_offset_minutes) = 'integer' AND reminder_offset_minutes BETWEEN 0 AND 524160
+      AND day IS NOT NULL AND due_minute IS NOT NULL AND reminder_minute IS NULL));
+`;
+
+async function addReminderIntents(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V7);
+  await db.execAsync("PRAGMA user_version = 7");
+}
+
+async function addReminderOffsets(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V8);
+  await db.execAsync("PRAGMA user_version = 8");
+}
+
 async function backfillNoteSearch(db: SQLiteDatabase): Promise<void> {
   let last = "";
   for (;;) {
@@ -289,7 +324,24 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 6) return;
+  if (version === 8) return;
+  if (version === 6 || version === 7) {
+    await db.withTransactionAsync(async () => {
+      await db.getFirstAsync("SELECT count(*) FROM plan_occurrences");
+      await db.getFirstAsync("SELECT count(*) FROM plan_versions");
+      await db.getFirstAsync("SELECT count(*) FROM plan_occurrence_overrides");
+      if (version === 6) await addReminderIntents(db);
+      else await db.getFirstAsync("SELECT count(*) FROM plan_reminder_intents");
+      await addReminderOffsets(db);
+      const integrity = await db.getFirstAsync<{ integrity_check: string }>(
+        "PRAGMA integrity_check",
+      );
+      const foreignKeys = await db.getAllAsync("PRAGMA foreign_key_check");
+      if (integrity?.integrity_check !== "ok" || foreignKeys.length)
+        throw new Error("Storage integrity check failed");
+    });
+    return;
+  }
   if (
     version !== 5 &&
     version !== 4 &&
@@ -352,6 +404,8 @@ export async function migrateDatabase(
     await db.execAsync(V6);
     await backfillNoteSearch(db);
     await db.execAsync("PRAGMA user_version = 6");
+    await addReminderIntents(db);
+    await addReminderOffsets(db);
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

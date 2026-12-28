@@ -26,6 +26,8 @@ Run on an offline release candidate using synthetic records. Each row is a test,
 - Import an edited but well-formed file. Show a trust warning and counts without claiming authenticity. Changing the file after preview cannot change the staged data. Invalid input and cancellation preserve the current store.
 - Confirm replacement using a second device. Keep its lock, preserve stricter pauses and require review before enabling imported reminders. Test provider refusal, interruption, accidental empty replacement and leftover cache files.
 
+For an explicitly timed one-time plan reminder, verify contextual exact access and separate notification permission. Denial, revocation, pause, cancellation and expiry leave the plan and due time intact. No silent inexact fallback or permission request at launch. See [device checks](../development/NOTIFICATION_TESTS.md#first-feasibility-check).
+
 ## Approved navigation checks
 
 - Q146. Three tabs only. Weekly review is accessible from Today. Reach Help from any tab.

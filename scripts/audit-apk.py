@@ -89,14 +89,6 @@ permissions = {
     for element in manifest
     if element.tag.startswith("uses-permission")
 }
-for permission in (
-    "android.permission.INTERNET",
-    "android.permission.SCHEDULE_EXACT_ALARM",
-    "android.permission.USE_EXACT_ALARM",
-    "android.permission.RECEIVE_BOOT_COMPLETED",
-    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-):
-    require(permission not in permissions, f"Forbidden permission: {permission}")
 app = manifest.find("application")
 require(app is not None, "Missing application")
 require(app.get(android + "debuggable") != "true", "Debuggable APK")

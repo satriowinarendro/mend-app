@@ -19,13 +19,16 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** Disposable, app-private delivery state. Never contains plan or journal data. */
+/** App-private per-slot delivery state. Never contains plan or journal data. */
 final class ReminderSnapshotStore {
-  private static final String ALIAS = "mend.reminders.snapshot.v1";
+  private static final String ALIAS_PREFIX = "mend.reminders.slot.v2.";
+  private static final String FILE_PREFIX = "mend-reminder-slot-";
+  private static final String FILE_SUFFIX = ".v2";
   private static final byte[] AAD = new byte[] { 'M', 'R', 'S', 1 };
   private static final int MAX_BYTES = 4096;
   private static final int IV_BYTES = 12;
   private final AtomicFile file;
+  private final String alias;
 
   static final class Snapshot {
     final String token;
@@ -35,9 +38,10 @@ final class ReminderSnapshotStore {
     final String zoneId;
     final long wallMillis;
     final long elapsedMillis;
+    final long[] consumedTriggers;
 
     Snapshot(String token, String state, long triggerMillis, long expiresMillis,
-        String zoneId, long wallMillis, long elapsedMillis) {
+        String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers) {
       this.token = token;
       this.state = state;
       this.triggerMillis = triggerMillis;
@@ -45,15 +49,54 @@ final class ReminderSnapshotStore {
       this.zoneId = zoneId;
       this.wallMillis = wallMillis;
       this.elapsedMillis = elapsedMillis;
+      this.consumedTriggers = consumedTriggers.clone();
     }
 
     Snapshot withState(String newState) {
-      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis);
+      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
+          consumedTriggers);
+    }
+
+    boolean consumed(long trigger) {
+      return ReminderHistory.contains(consumedTriggers, trigger);
+    }
+
+    Snapshot consume(String newState) {
+      long[] next = ReminderHistory.consume(consumedTriggers, triggerMillis);
+      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis, next);
     }
   }
 
-  ReminderSnapshotStore(Context context) {
-    file = new AtomicFile(new File(context.getNoBackupFilesDir(), "mend-reminder-snapshot.v1"));
+  ReminderSnapshotStore(Context context, String slot) {
+    if (!ReminderSlot.validId(slot)) throw new IllegalArgumentException("Invalid reminder slot");
+    alias = ALIAS_PREFIX + slot;
+    file = new AtomicFile(new File(context.getNoBackupFilesDir(), FILE_PREFIX + slot + FILE_SUFFIX));
+  }
+
+  /** Include orphaned keys and backup files so a full cancellation can recover after interruption. */
+  static java.util.Set<String> slots(Context context) throws GeneralSecurityException, IOException {
+    java.util.Set<String> result = new java.util.HashSet<>();
+    KeyStore store = keyStore();
+    java.util.Enumeration<String> aliases = store.aliases();
+    while (aliases.hasMoreElements()) {
+      String value = aliases.nextElement();
+      if (value.startsWith(ALIAS_PREFIX)) {
+        String id = value.substring(ALIAS_PREFIX.length());
+        if (ReminderSlot.validId(id)) result.add(id);
+      }
+    }
+    File directory = context.getNoBackupFilesDir();
+    String[] files = directory.list();
+    if (files == null) throw new IOException("Reminder directory unavailable");
+    for (String name : files) {
+      if (!name.startsWith(FILE_PREFIX)) continue;
+      String rest = name.substring(FILE_PREFIX.length());
+      if (rest.endsWith(".bak") || rest.endsWith(".new")) rest = rest.substring(0, rest.length() - 4);
+      if (!rest.endsWith(FILE_SUFFIX)) continue;
+      String id = rest.substring(0, rest.length() - FILE_SUFFIX.length());
+      if (ReminderSlot.validId(id)) result.add(id);
+    }
+    return result;
   }
 
   private static KeyStore keyStore() throws GeneralSecurityException, IOException {
@@ -62,12 +105,12 @@ final class ReminderSnapshotStore {
     return store;
   }
 
-  private static SecretKey key(boolean create) throws GeneralSecurityException, IOException {
+  private SecretKey key(boolean create) throws GeneralSecurityException, IOException {
     KeyStore store = keyStore();
-    SecretKey existing = (SecretKey) store.getKey(ALIAS, null);
+    SecretKey existing = (SecretKey) store.getKey(alias, null);
     if (existing != null || !create) return existing;
     KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-    generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+    generator.init(new KeyGenParameterSpec.Builder(alias,
         KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -79,7 +122,7 @@ final class ReminderSnapshotStore {
   private static byte[] encode(Snapshot snapshot) throws IOException {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (DataOutputStream out = new DataOutputStream(bytes)) {
-      out.writeInt(1);
+      out.writeInt(2);
       out.writeUTF(snapshot.token);
       out.writeUTF(snapshot.state);
       out.writeLong(snapshot.triggerMillis);
@@ -87,6 +130,8 @@ final class ReminderSnapshotStore {
       out.writeUTF(snapshot.zoneId);
       out.writeLong(snapshot.wallMillis);
       out.writeLong(snapshot.elapsedMillis);
+      out.writeInt(snapshot.consumedTriggers.length);
+      for (long trigger : snapshot.consumedTriggers) out.writeLong(trigger);
     }
     return bytes.toByteArray();
   }
@@ -111,12 +156,28 @@ final class ReminderSnapshotStore {
     cipher.updateAAD(AAD);
     byte[] plaintext = cipher.doFinal(encrypted, IV_BYTES, encrypted.length - IV_BYTES);
     try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(plaintext))) {
-      if (in.readInt() != 1) throw new IOException("Unknown snapshot version");
-      Snapshot snapshot = new Snapshot(in.readUTF(), in.readUTF(), in.readLong(), in.readLong(),
-          in.readUTF(), in.readLong(), in.readLong());
+      if (in.readInt() != 2) throw new IOException("Unknown snapshot version");
+      String token = in.readUTF(), state = in.readUTF();
+      long trigger = in.readLong(), expires = in.readLong();
+      String zone = in.readUTF();
+      long wall = in.readLong(), elapsed = in.readLong();
+      int count = in.readInt();
+      if (count < 0 || count > ReminderHistory.MAX_CONSUMED) throw new IOException("Invalid reminder history");
+      long[] consumed = new long[count];
+      for (int i = 0; i < count; i++) {
+        consumed[i] = in.readLong();
+        if (consumed[i] < 0) throw new IOException("Invalid consumed trigger");
+      }
+      Snapshot snapshot = new Snapshot(token, state, trigger, expires, zone, wall, elapsed, consumed);
       if (in.read() != -1) throw new IOException("Trailing snapshot data");
       return snapshot;
     }
+  }
+
+  Snapshot readIfPresent() throws GeneralSecurityException, IOException {
+    File base = file.getBaseFile();
+    if (!base.exists() && !new File(base.getPath() + ".bak").exists()) return null;
+    return read();
   }
 
   void write(Snapshot snapshot) throws GeneralSecurityException, IOException {
@@ -145,8 +206,9 @@ final class ReminderSnapshotStore {
   void clear() throws GeneralSecurityException, IOException {
     // Delete the key first so a leftover file cannot authorize delivery.
     KeyStore store = keyStore();
-    if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS);
-    if (store.containsAlias(ALIAS)) throw new IOException("Snapshot key not removed");
+    if (store.containsAlias(alias)) store.deleteEntry(alias);
+    if (store.containsAlias(alias)) throw new IOException("Snapshot key not removed");
     file.delete();
+    if (file.getBaseFile().exists()) throw new IOException("Snapshot file not removed");
   }
 }

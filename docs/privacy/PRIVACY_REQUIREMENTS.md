@@ -17,3 +17,9 @@ Offer **Import JSON backup** on setup and in Settings. Show the staged counts an
 ## Deletion
 
 Delete all requires a separate confirmation. Invalidate pending intents, clear scheduled and delivered notifications, close storage, remove database files, journals, temporary files, keys and UI state. Recover interrupted deletion before showing personal data. Reopen at setup. Independent backup copies remain under the user's control.
+
+## Local reminder privacy
+
+Show generic notification text even when the device is unlocked. Do not include plan, journal or contact content in notification payloads, alarm extras, logs or app-private delivery snapshots. Keep delivery state minimal and exclude it and its key from backup and transfer. A notification must not unlock Mend or supply a private record to the background receiver.
+
+Request Android exact alarm special access only for an explicitly enabled timed plan reminder. Notification permission is separate. Neither is requested at launch. Respect channel settings and Do Not Disturb without bypassing them. Explicit Mend pauses and requests for space still apply independently of Android interruption settings. See [the delivery contract](../architecture/NOTIFICATIONS.md).

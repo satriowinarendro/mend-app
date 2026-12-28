@@ -41,3 +41,10 @@ export const Alert = {
     );
   },
 };
+
+// The browser harness remains active throughout a simulated screen visit.
+export const AppState = {
+  addEventListener() {
+    return { remove() {} };
+  },
+};

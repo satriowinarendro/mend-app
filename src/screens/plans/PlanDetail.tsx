@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, AppState } from "react-native";
 import {
   ActionButton,
   Body,
@@ -15,7 +16,15 @@ import type {
 import { PlanNoteLinks } from "../notes/PlanNoteLinks";
 import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
 import { formatDay, formatTime, repeatLabel } from "./planPresentation";
+import { reminderPreview } from "./ReminderPicker";
 import { outcomeLabel } from "./PlansScreen";
+import {
+  performReminderAction,
+  refreshReminderDelivery,
+  reminderPresentation,
+  settleReminderSave,
+  type ReminderPresentation,
+} from "../../runtime/reminders/reminderUi";
 
 export interface PlanDetailProps {
   refId: string;
@@ -29,6 +38,7 @@ export interface PlanDetailProps {
     draft: PlanDraft,
     scope: EditScope,
     revision: number,
+    activateReminder: boolean,
   ) => Promise<unknown>;
   record: (
     ref: string,
@@ -40,6 +50,38 @@ export interface PlanDetailProps {
 }
 
 type EditMode = { kind: "edit" | "move"; scope: EditScope };
+
+function reminderStatusLabel(
+  item: PlanItem,
+  presentation: ReminderPresentation | null,
+): string {
+  const when =
+    item.reminderOffsetMinutes !== undefined
+      ? reminderPreview(
+          { kind: "relative", minutes: item.reminderOffsetMinutes },
+          item.day,
+          item.time,
+          item.fixedInstant,
+        )
+      : item.reminderTime !== null
+        ? formatTime(item.reminderTime)
+        : null;
+  const label = when ?? "time needs review";
+  switch (presentation?.state) {
+    case "scheduled":
+      return `Reminder set for ${label}.`;
+    case "paused":
+      return `Reminder at ${label} is paused.`;
+    case "zone_changed":
+      return "The time zone changed. Edit the reminder to review it.";
+    case "needs_attention":
+      return `Reminder at ${label} needs attention.`;
+    case "expired":
+      return `Reminder ${label} has passed or was already used.`;
+    default:
+      return `Reminder preference: ${label}. Notifications are not scheduled.`;
+  }
+}
 
 export function PlanDetail({
   refId,
@@ -65,10 +107,73 @@ export function PlanDetail({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const inFlight = useRef(false);
+  const [reminder, setReminder] = useState<{
+    ref: string;
+    revision: number;
+    value: ReminderPresentation;
+  } | null>(null);
+  const [reminderAttempt, setReminderAttempt] = useState(0);
   const loading =
     !readState || readState.refId !== refId || readState.attempt !== attempt;
   const readError = !loading && !!readState?.error;
   const item = !loading && !readError ? (readState?.item ?? null) : null;
+  const reminderRef = item?.ref;
+  const reminderRevision = item?.revision;
+  const presentation =
+    reminder &&
+    reminder.ref === reminderRef &&
+    reminder.revision === reminderRevision
+      ? reminder.value
+      : null;
+
+  useEffect(() => {
+    if (!reminderRef || reminderRevision === undefined) return;
+    let active = true;
+    const refresh = () => {
+      void reminderPresentation(reminderRef).then(
+        (value) => {
+          if (active)
+            setReminder({
+              ref: reminderRef,
+              revision: reminderRevision,
+              value,
+            });
+        },
+        () => {
+          if (active)
+            setReminder({
+              ref: reminderRef,
+              revision: reminderRevision,
+              value: { state: "needs_attention", action: null },
+            });
+        },
+      );
+    };
+    refresh();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active")
+        void refreshReminderDelivery().then(refresh, refresh);
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [reminderRef, reminderRevision, reminderAttempt]);
+
+  async function reviewReminder() {
+    if (!presentation?.action || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      const done = await performReminderAction(presentation.action);
+      if (!done) setError("Reminder permission still needs attention.");
+      else setError("");
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+      setReminderAttempt((n) => n + 1);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -94,15 +199,34 @@ export function PlanDetail({
   );
 
   const saveEdit = useCallback(
-    async (draft: PlanDraft) => {
+    async (draft: PlanDraft, activateReminder: boolean) => {
       if (!item || !mode) throw new Error("Plan unavailable");
-      await edit(item.ref, draft, mode.scope, item.revision);
+      await edit(item.ref, draft, mode.scope, item.revision, activateReminder);
+      const state = await settleReminderSave(item.ref, activateReminder);
       if (mode.kind === "move") {
         close();
+        if (
+          state === "needs_attention" ||
+          state === "zone_changed" ||
+          state === "expired" ||
+          state === "paused"
+        ) {
+          Alert.alert(
+            "Plan saved. Reminder needs attention.",
+            "Open the plan to review its reminder.",
+          );
+        }
         return;
       }
       setMode(null);
-      setNotice("Plan saved.");
+      setNotice(
+        state === "needs_attention" ||
+          state === "zone_changed" ||
+          state === "expired" ||
+          state === "paused"
+          ? "Plan saved. Reminder needs attention."
+          : "Plan saved.",
+      );
       setAttempt((n) => n + 1);
     },
     [item, mode, edit, close],
@@ -183,11 +307,22 @@ export function PlanDetail({
               {repeatLabel(item.weekdays)}
               {item.promise ? " · Promised" : ""}
             </Body>
-            {item.reminderTime !== null ? (
-              <Body>
-                Reminder time preference: {formatTime(item.reminderTime)}.
-                Notifications are not scheduled yet.
-              </Body>
+            {item.reminderTime !== null ||
+            item.reminderOffsetMinutes !== undefined ? (
+              <>
+                <Body>{reminderStatusLabel(item, presentation)}</Body>
+                {presentation?.action ? (
+                  <TextAction
+                    label={
+                      presentation.action === "retry"
+                        ? "Retry reminder"
+                        : "Review permission"
+                    }
+                    disabled={busy}
+                    onPress={() => void reviewReminder()}
+                  />
+                ) : null}
+              </>
             ) : null}
             {item.outcome ? (
               <Body>Outcome: {outcomeLabel(item.outcome)}</Body>

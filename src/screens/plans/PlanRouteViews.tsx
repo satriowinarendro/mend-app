@@ -16,6 +16,7 @@ import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
 import { PlanDetail } from "./PlanDetail";
 import { isPlanSourceNote } from "../../storage/noteRepository";
 import { ActionButton, Body, Heading, Screen } from "../../components/ui";
+import { settleReminderSave } from "../../runtime/reminders/reminderUi";
 
 const clearGuard: EditorGuard = { dirty: false, busy: false };
 
@@ -99,11 +100,26 @@ export function PlanCaptureView({
     promise: false,
     reminderTime: null,
   };
-  async function save(draft: PlanDraft) {
-    await command(["create", draft, sourceNoteId], (id) =>
-      createPlan(draft, id, sourceNoteId),
+  async function save(draft: PlanDraft, activateReminder: boolean) {
+    const item = await command(
+      ["create", draft, sourceNoteId, activateReminder],
+      (id) => createPlan(draft, id, sourceNoteId, activateReminder),
     );
+    const state = await settleReminderSave(item.ref, activateReminder);
     close();
+    if (
+      state === "needs_attention" ||
+      state === "zone_changed" ||
+      state === "expired" ||
+      state === "paused"
+    ) {
+      Alert.alert(
+        "Plan saved. Reminder needs attention.",
+        state === "paused"
+          ? "Reminders are paused. You can review the plan later."
+          : "Open the plan to review its reminder.",
+      );
+    }
   }
   return (
     <>
@@ -200,9 +216,15 @@ export function PlanDetailView({ refId }: { refId?: string }) {
   const command = usePlanCommands();
   const today = localClock(new Date()).day;
   const edit = useCallback(
-    (ref: string, draft: PlanDraft, scope: EditScope, revision: number) =>
-      command(["edit", ref, draft, scope, revision], (id) =>
-        editPlan(ref, draft, scope, revision, id),
+    (
+      ref: string,
+      draft: PlanDraft,
+      scope: EditScope,
+      revision: number,
+      activateReminder: boolean,
+    ) =>
+      command(["edit", ref, draft, scope, revision, activateReminder], (id) =>
+        editPlan(ref, draft, scope, revision, id, activateReminder),
       ),
     [command],
   );

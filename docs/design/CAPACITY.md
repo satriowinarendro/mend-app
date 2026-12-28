@@ -35,7 +35,7 @@ On a small screen keep the journal writing area easy to reach. Use compact time 
 
 ## Reminder behavior
 
-After the person enables a transition, request local notification permission if needed. Declining does not block logging. A generic alert opens a private picker after unlock. Opening, ignoring, skipping or dismissing an alert creates no record. The user can disable, edit or delete one schedule without affecting saved entries. Quiet hours and Pause all apply. Pause contact still permits a private transition. Do not infer that an alert or an entry indicates readiness for contact.
+After the person enables a transition, request local notification permission if needed. Declining does not block logging. A generic alert opens a private picker after unlock. Opening, ignoring, skipping or dismissing an alert creates no record. The user can disable, edit or delete one schedule without affecting saved entries. Pause all applies. Android DND controls interruption. Mend has no quiet hours in v0.1. Pause contact still permits a private transition. Do not infer that an alert or an entry indicates readiness for contact.
 
 ## Content review
 

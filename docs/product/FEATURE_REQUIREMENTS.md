@@ -12,7 +12,7 @@
 | F08 | Capture | Open + from each main tab. Offer only Plan something and Save a note. Optional attributes belong in the chosen editor. One quick marker may be enough. Return to the originating tab. |
 | F09 | Daily journal | Anytime reflection in one dated note shared by Today and Notes. Free-form by default. Optional individual prompts, two-to-four-question templates, one-tap answers and removable timestamps. At most one unsolicited practice question across all practices per day, with unlimited user-requested prompts. Return without losing text. Keep plan status separate. |
 | F10 | Today · Review my week | On demand, rolling seven-day view. Show dated journal answers and linked plan outcomes separately with source access. Optional self-assessment with or without logs. No automatic comparisons between weeks. Up to two observations and one optional adjustment. Changes need a deliberate save. |
-| F11 | Prompts | Local only. Enable by category, edit windows, observe quiet hours, snooze and cancel. Protect content even on an unlocked notification shade. |
+| F11 | Prompts | Local only. Enable deliberately, edit times, snooze and cancel. Explicitly timed plan reminders use exact alarm access without silent fallback. Respect Android DND and explicit pauses. No Mend quiet hours in v0.1. Protect content even on an unlocked notification shade. |
 | F12 | Controls | Local lock, discreet previews, manual backup, restore with preview, simple delete all, visible Help and Pause reminders. No granular bulk deletion wizard. |
 
 ## Q204 to Q210

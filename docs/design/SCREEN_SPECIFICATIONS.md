@@ -6,11 +6,11 @@
 | Practice discovery | Optional preferences → situations → suggestion, or browse directly | Skip, go back, no answers, no eligible match |
 | My practices | Open from Today, view or edit the main practice, manage up to two others, browse saved choices | No practice yet, swap at limit, cancelled changes |
 | Routine editor | Select days, time windows, preview habits | Conflicting windows, skip |
-| Reminder permission | Explain and opt in | Denied, disabled channel, skip |
+| Reminder permission | Explain and opt in from an explicit reminder action. Android owns exact-access settings and notification permission. | Denied, revoked, disabled channel, skip, return from Settings and retry |
 | Today | View intention and due item, act or swap | Empty, all done, absent, paused, storage error |
 | My capacity · Today and journal | One tap saves a timed moment. Optional thought or Undo. | No entry, multiple entries, edit one or remove one |
 | Plans | See dated groups, promises and repeats | No active habits |
-| Plan editor | Set action, optional time, promise, reminder and recurrence. Show the cue for a habit. Keep smaller practice examples in details. | Disabled day, excessive plan warning |
+| Plan editor | Set action, optional time, promise, reminder and recurrence. Show the cue for a habit. Keep smaller practice examples in details. | Disabled day, excessive plan warning, reminder inactive without required access |
 | Notes | Search, add detail or create from note | No matches, cancelled conversion |
 | Plan detail | Change due time or outcome | Overdue, snoozed, already resolved |
 | Add sheet | Plan something or Save a note | Unsaved text, retry safely |
@@ -30,4 +30,4 @@ Use a single light theme. Include keyboard visibility, TalkBack labels, long tex
 - Journal context actions. Create a plan or Find a practice. No automatic effects.
 - History. List by practice, including saved practices and other answers. Open a week and an original day. Editing keeps the original date visible. Include a zero-record state and a save retry with draft preservation.
 
-Settings → Transition reminders opens an optional list of schedules. See [capacity](CAPACITY.md).
+Settings → Transition reminders opens an optional list of schedules. See [capacity](CAPACITY.md). For explicitly timed plan reminders, use the existing contextual reminder controls and return from Android-owned settings. Do not request access at launch. Keep previously saved preferences dormant until deliberately activated. New custom screens or layout changes require owner approval.

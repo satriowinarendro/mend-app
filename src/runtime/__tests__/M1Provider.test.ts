@@ -9,6 +9,9 @@ jest.mock("../../storage/m1Repository", () => ({
   readM1State: jest.fn(),
   applyM1Command: jest.fn(),
 }));
+jest.mock("../reminders/reminderCoordinator", () => ({
+  reconcileReminders: jest.fn(async () => undefined),
+}));
 
 const initial: M1State = {
   calendarDay: "2026-12-23",

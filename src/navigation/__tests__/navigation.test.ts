@@ -46,6 +46,18 @@ jest.mock("../../storage/m1Repository", () => ({
   applyM1Command: jest.fn(),
 }));
 
+jest.mock("../../runtime/reminders/reminderCoordinator", () => ({
+  reconcileReminders: jest.fn(async () => undefined),
+}));
+jest.mock("../../runtime/reminders/reminderUi", () => ({
+  settleReminderSave: jest.fn(async () => null),
+  reminderPresentation: jest.fn(async () => ({
+    state: "dormant",
+    action: null,
+  })),
+  performReminderAction: jest.fn(async () => false),
+}));
+
 jest.mock("../../storage/planRepository", () => ({
   readPlanDay: jest.fn(),
   readTodayPlans: jest.fn(),
@@ -1374,6 +1386,7 @@ it("cancels a source plan draft without changing the note, then saves with only 
       expect.objectContaining({ title: "Call the library" }),
       expect.any(String),
       note.id,
+      false,
     ]);
     expect(JSON.stringify(jest.mocked(createPlan).mock.calls[0])).not.toContain(
       note.body,

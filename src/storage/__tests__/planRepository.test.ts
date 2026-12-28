@@ -407,3 +407,46 @@ it("D10 / F07 carries only unresolved promises into Today review across midnight
   );
   expect((await readPlanDay("2026-12-22")).items).toEqual(today.items);
 });
+
+it("F11: V7 legacy command retries and exact intent survive the V8 upgrade", async () => {
+  const original = await createPlan(base, "legacy-create", undefined, true);
+  const edited = await editPlan(
+    original.ref,
+    { ...base, title: "Renamed" },
+    "this",
+    original.revision,
+    "legacy-edit",
+  );
+  const intent = fixture.native
+    .prepare("SELECT * FROM plan_reminder_intents")
+    .all();
+  const receipts = fixture.native
+    .prepare("SELECT * FROM applied_plan_commands ORDER BY id")
+    .all();
+  fixture.native.exec(`
+    ALTER TABLE plan_versions DROP COLUMN reminder_offset_minutes;
+    ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_offset_minutes;
+    PRAGMA user_version = 7;
+  `);
+  await migrateDatabase(fixture.db, false);
+  expect(await createPlan(base, "legacy-create", undefined, true)).toEqual(
+    edited,
+  );
+  expect(
+    await editPlan(
+      original.ref,
+      { ...base, title: "Renamed" },
+      "this",
+      original.revision,
+      "legacy-edit",
+    ),
+  ).toEqual(edited);
+  expect(
+    fixture.native.prepare("SELECT * FROM plan_reminder_intents").all(),
+  ).toEqual(intent);
+  expect(
+    fixture.native
+      .prepare("SELECT * FROM applied_plan_commands ORDER BY id")
+      .all(),
+  ).toEqual(receipts);
+});
