@@ -1,13 +1,14 @@
 # Working on Mend
 
-## Always use both engineering skill sets
+## Required engineering and design guidance
 
-For every task in this repository, including planning, implementation, testing, debugging and review, consult both sources before making decisions. Apply the guidance relevant to the task.
+For every task in this repository, including planning, implementation, testing, debugging and review, consult both engineering sources before making decisions. Apply the guidance relevant to the task.
 
 1. Start with [Expo Skills](https://docs.expo.dev/skills/) and load [expo-overview](https://github.com/expo/skills/blob/main/plugins/expo/skills/expo-overview/SKILL.md). Follow its routing to the relevant official Expo skills and read their referenced guidance for the work.
 2. Always load [`vercel-react-native-skills`](https://github.com/vercel-labs/agent-skills/blob/main/skills/react-native-skills/SKILL.md). Read the applicable rule files before selecting a pattern or reviewing a change.
+3. For UI planning, design, implementation and review, also use [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/SKILL.md). Read its [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md), [quick reference](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/quick-reference.md) and [React Native guidance](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/src/ui-ux-pro-max/data/stacks/react-native.csv). Use focused accessibility and interaction guidance for component reviews. Treat suggestions as input to the approved Mend design, safety and privacy constraints.
 
-Use the installed skills when available. If one is missing, read its actual upstream files directly. [Required skills](docs/development/REQUIRED_SKILLS.md) records the source revisions, specific paths and fallback. If you cannot retrieve a required source, state the gap and which decision is affected. Never claim guidance was applied without reading it.
+Use the installed skills when available. If one is missing, read its actual upstream files directly. [Required skills](docs/development/REQUIRED_SKILLS.md) records the Expo and Vercel source revisions, specific paths and fallback. For UI/UX Pro Max, the pinned upstream links above provide the fallback without installing a project dependency. If you cannot retrieve a required source, state the gap and which decision is affected. Never claim guidance was applied without reading it.
 
 Check guidance against the target Expo SDK, Android support and Mend’s approved product, safety and privacy constraints. Record any relevant conflict or exception with the decision. A recommendation for a remote service does not authorize accounts, uploads or runtime network access.
 
