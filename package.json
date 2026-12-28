@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
     "lint": "eslint .",
-    "format:check": "prettier --check app.config.js app.json eslint.config.js jest.config.js plugins src tsconfig.json"
+    "format:check": "prettier --check app.config.js app.json eslint.config.js jest.config.js plugins scripts/verify-ui src tsconfig.json",
+    "verify:ui": "node scripts/verify-ui/run.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
@@ -37,11 +38,14 @@
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.18",
+    "playwright": "1.62.1",
     "prettier": "^3.10.3",
+    "react-native-web": "0.21.4",
     "test-renderer": "^1.3.4",
     "typescript": "~6.0.3"
   },

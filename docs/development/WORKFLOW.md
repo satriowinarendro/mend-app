@@ -31,9 +31,19 @@ The pinned Expo skill now routes Expo commands through its unpinned `@latest` ag
 
 ## Local verification contract
 
-Run the commands in [AGENTS.md](../../AGENTS.md#local-verification-before-every-push) from a disposable checkout before every push. Install from the lockfile, check Expo compatibility, run TypeScript, lint, formatting and tests, generate Android cleanly, build the release-like APK with the disposable signer and audit the packaged output. Record commands, results and the commit checked. A blocked check remains unverified. Build tools may require network access to resolve dependencies.
+Run the commands in [AGENTS.md](../../AGENTS.md#local-verification-before-every-push) from a disposable checkout before every push. Install from the lockfile, check Expo compatibility, run TypeScript, lint, formatting and tests, perform the applicable [visual and navigation review](#visual-and-navigation-review), generate Android cleanly, build the release-like APK with the disposable signer and audit the packaged output. Record commands, results and the commit checked. A blocked check remains unverified. Build tools may require network access to resolve dependencies.
 
 Review documentation links and acceptance IDs when changing specifications. Catalog inputs, bundled art, native code, migrations, plugins, lockfiles and tests require full verification. Preserve historical answer meanings and version changes to question semantics. Add tests with each feature. Keep [D01–D17](DATABASE_TESTS.md), [S01–S08](../architecture/STATE_MANAGEMENT.md#acceptance-checks) and [N01–N14](NOTIFICATION_TESTS.md) mapped to their actual test environments. Host tests cannot certify Android encryption, reboot or notification delivery.
+
+## Visual and navigation review
+
+After the host checks, run `npm run verify:ui` for changes affecting screens, navigation or actions, user-facing text, layout, theme, assets or accessibility. Pure backend changes need no browser run unless they affect a visible flow. Use synthetic fixtures. Install Chromium with `npx playwright install chromium` when needed, or set `MEND_CHROMIUM_EXECUTABLE` to an available Chromium executable. Screenshots are written to the ignored local `test-output/ui/` directory. Keep screenshots outside Git and share only sanitized evidence.
+
+The browser renders source components with host adapters and fixtures. Inspect the generated screenshots at the reported viewport and text sizes. Compare changed screens with the relevant [approved design](../design/INDEX.md) and neighboring flows. Exercise entry, actions and Back through each affected route. Check the expected destination, return focus and scroll position, visible labels and 48 dp touch targets where observable. Review pause and privacy behavior when relevant. Fix failures and repeat the affected flow and its neighbors.
+
+Run the host Expo Router tests with `npm test` for route guards and navigation state. Record the revision, command, viewport and text sizes, routes and checks inspected, result, and screenshot location. Record failures or blocked checks with their cause and remaining scope. A screenshot alone cannot establish accessibility or navigation behavior.
+
+Browser component renders and host router tests leave installed Android checks pending. Verify system Back, native tabs, keyboard behavior, system font scaling, TalkBack, safe areas, SQLite and app-switcher privacy on Android as applicable. Record the device, OS and build separately. The existing Android pre-push and release checks still apply. An explicit owner deferral must be recorded with the outstanding evidence and release hold.
 
 ## Android variants and privacy
 

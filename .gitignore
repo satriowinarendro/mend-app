@@ -8,3 +8,5 @@ ios/
 *.aab
 .env*
 coverage/
+
+test-output/ui/

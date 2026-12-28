@@ -37,10 +37,10 @@ function RootStack() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Protected guard={!state.setupComplete}>
+      <Stack.Protected guard={!state.setupComplete} redirectTo="(main)">
         <Stack.Screen name="(setup)" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={state.setupComplete}>
+      <Stack.Protected guard={state.setupComplete} redirectTo="(setup)">
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>

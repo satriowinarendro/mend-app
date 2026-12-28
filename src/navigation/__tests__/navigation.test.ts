@@ -1,0 +1,175 @@
+import { renderRouter, fireEvent, waitFor } from "expo-router/testing-library";
+import { readM1State, applyM1Command } from "../../storage/m1Repository";
+import { localClock } from "../../features/today/rules";
+import { PRACTICES } from "../../features/practices/catalog";
+import type { M1State } from "../../features/practices/types";
+
+jest.mock("../../storage/m1Repository", () => ({
+  readM1State: jest.fn(),
+  applyM1Command: jest.fn(),
+}));
+
+jest.mock(
+  "react-native-safe-area-context",
+  () =>
+    jest.requireActual<{ default: unknown }>(
+      "react-native-safe-area-context/jest/mock",
+    ).default,
+);
+
+// Replace the native tab bar with Expo Router's JS tabs in the host renderer.
+// Route names and labels still come from the actual NativeTabs layout.
+jest.mock("expo-router/native-tabs", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  const { Tabs } =
+    jest.requireActual<typeof import("expo-router")>("expo-router");
+  const Label = () => null;
+  const Icon = () => null;
+  const Trigger = Object.assign(() => null, { Label, Icon });
+  function NativeTabs({ children }: { children: React.ReactNode }) {
+    const screens = React.Children.map(children, (child) => {
+      if (
+        !React.isValidElement<{ name: string; children: React.ReactNode }>(
+          child,
+        )
+      )
+        return null;
+      const label = React.Children.toArray(child.props.children).find(
+        (item) => React.isValidElement(item) && item.type === Label,
+      ) as React.ReactElement<{ children: string }> | undefined;
+      return React.createElement(Tabs.Screen, {
+        name: child.props.name,
+        options: {
+          title: label?.props.children,
+          tabBarLabel: label?.props.children,
+        },
+      });
+    });
+    return React.createElement(
+      Tabs,
+      {
+        // NativeTabs defaults to initialRoute, while JS Tabs defaults to firstRoute.
+        backBehavior: "initialRoute",
+        screenOptions: { headerShown: false },
+      },
+      screens,
+    );
+  }
+  return { NativeTabs: Object.assign(NativeTabs, { Trigger }) };
+});
+
+function state(setupComplete: boolean): M1State {
+  return {
+    calendarDay: localClock(new Date()).day,
+    setupComplete,
+    discovery: [],
+    activeIds: [],
+    savedIds: [],
+    contexts: {},
+    pauses: {},
+    dayChoice: null,
+  };
+}
+
+beforeEach(() => {
+  jest.mocked(readM1State).mockReset();
+  jest.mocked(applyM1Command).mockReset();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+async function press(
+  app: Awaited<ReturnType<typeof renderRouter>>,
+  name: string,
+) {
+  await fireEvent.press(app.getByRole("button", { name }));
+}
+
+async function expectPath(
+  app: Awaited<ReturnType<typeof renderRouter>>,
+  path: string,
+) {
+  await waitFor(() => expect(app.getPathname()).toBe(path));
+}
+
+it("opens Welcome on a clean install and skips to Today", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  jest.mocked(applyM1Command).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app");
+  await expectPath(app, "/welcome");
+  await press(app, "Skip to Today");
+  await expectPath(app, "/today");
+  expect(applyM1Command).toHaveBeenCalledWith({ type: "completeSetup" });
+  await app.unmount();
+});
+
+it("guards direct main links before setup", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  const app = await renderRouter("./src/app", { initialUrl: "/help" });
+  await expectPath(app, "/welcome");
+  expect(app.queryByText("Take a pause")).toBeNull();
+  await app.unmount();
+});
+
+it("guards direct setup links after setup", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app", { initialUrl: "/welcome" });
+  await expectPath(app, "/today");
+  expect(app.queryByText("Welcome to Mend")).toBeNull();
+  await app.unmount();
+});
+
+it.each(["/today", "/plans", "/notes"])(
+  "returns from Add and Help to %s",
+  async (origin) => {
+    jest.mocked(readM1State).mockResolvedValue(state(true));
+    const app = await renderRouter("./src/app", { initialUrl: origin });
+    await expectPath(app, origin);
+    await press(app, "Add");
+    await expectPath(app, "/add");
+    await press(app, "Cancel");
+    await expectPath(app, origin);
+    await press(app, "Help");
+    await expectPath(app, "/help");
+    await press(app, "Back");
+    await expectPath(app, origin);
+    await app.unmount();
+  },
+);
+
+it("opens a catalog detail and returns to the catalog during setup", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  const app = await renderRouter("./src/app");
+  await expectPath(app, "/welcome");
+  await press(app, "Browse all practices");
+  await expectPath(app, "/setup/catalog");
+  const practice = PRACTICES[0];
+  await press(app, practice.label);
+  await expectPath(app, "/setup/detail");
+  expect(app.getSearchParams()).toMatchObject({ id: practice.id });
+  await press(app, "Back");
+  await expectPath(app, "/setup/catalog");
+  await app.unmount();
+});
+
+it("shows a safe fallback for an invalid screen and a direct detail without history", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app", {
+    initialUrl: "/unknown-screen",
+  });
+  await expectPath(app, "/unknown-screen");
+  expect(app.getByText("Page unavailable")).toBeTruthy();
+  await press(app, "Back");
+  await expectPath(app, "/today");
+  await app.unmount();
+  const detail = await renderRouter("./src/app", {
+    initialUrl: "/detail?id=missing",
+  });
+  await expectPath(detail, "/detail");
+  expect(detail.getByText("Practice unavailable")).toBeTruthy();
+  await press(detail, "Back");
+  await expectPath(detail, "/today");
+  await detail.unmount();
+});

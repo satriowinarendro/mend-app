@@ -2,6 +2,8 @@ import React from "react";
 import { NativeTabs } from "expo-router/native-tabs";
 import { colors } from "../../../theme";
 
+export const unstable_settings = { anchor: "today" };
+
 export default function TabsLayout() {
   return (
     <NativeTabs

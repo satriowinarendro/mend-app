@@ -1,0 +1,302 @@
+/* global __dirname */
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const http = require("node:http");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const esbuild = require("esbuild");
+const { chromium } = require("playwright");
+
+const root = path.resolve(__dirname, "../..");
+const output = path.join(root, "test-output/ui");
+const adapters = {
+  "react-native": "react-native.js",
+  "expo-image": "image.jsx",
+  "expo-router": "router.js",
+  "react-native-safe-area-context": "safe-area.js",
+};
+const fonts = {
+  "DMSans_400Regular.ttf": "dm-sans/400Regular/DMSans_400Regular.ttf",
+  "DMSans_600SemiBold.ttf": "dm-sans/600SemiBold/DMSans_600SemiBold.ttf",
+  "Lora_500Medium.ttf": "lora/500Medium/Lora_500Medium.ttf",
+};
+
+const html = `<!doctype html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:DMSans_400Regular;src:url('/fonts/DMSans_400Regular.ttf')}
+@font-face{font-family:DMSans_600SemiBold;src:url('/fonts/DMSans_600SemiBold.ttf')}
+@font-face{font-family:Lora_500Medium;src:url('/fonts/Lora_500Medium.ttf')}
+html,body,#root{margin:0;width:100%;height:100%;overflow:hidden;background:#FCFBF7}
+</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+
+async function buildHarness() {
+  const result = await esbuild.build({
+    entryPoints: [path.join(__dirname, "harness.jsx")],
+    bundle: true,
+    write: false,
+    platform: "browser",
+    loader: { ".svg": "dataurl" },
+    define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" },
+    plugins: [
+      {
+        name: "browser-only-adapters",
+        setup(build) {
+          build.onResolve(
+            {
+              filter:
+                /^(react-native|expo-image|expo-router|react-native-safe-area-context)$/,
+            },
+            (args) => ({ path: path.join(__dirname, adapters[args.path]) }),
+          );
+        },
+      },
+    ],
+  });
+  return result.outputFiles[0].contents;
+}
+
+async function startServer(bundle) {
+  const fontData = new Map(
+    await Promise.all(
+      Object.entries(fonts).map(async ([name, file]) => [
+        "/fonts/" + name,
+        await fs.readFile(
+          path.join(root, "node_modules/@expo-google-fonts", file),
+        ),
+      ]),
+    ),
+  );
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    if (url.pathname === "/") {
+      response
+        .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+        .end(html);
+    } else if (url.pathname === "/bundle.js") {
+      response
+        .writeHead(200, { "Content-Type": "application/javascript" })
+        .end(bundle);
+    } else if (fontData.has(url.pathname)) {
+      response
+        .writeHead(200, { "Content-Type": "font/ttf" })
+        .end(fontData.get(url.pathname));
+    } else if (url.pathname === "/favicon.ico") {
+      response.writeHead(204).end();
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  return { server, origin: `http://127.0.0.1:${server.address().port}` };
+}
+
+const scenarios = [
+  ["welcome", 320, 640, 1, "Skip to Today"],
+  ["welcome", 390, 844, 1.4, "Skip to Today"],
+  ["today", 390, 844, 1, "My practices"],
+  ["today", 320, 640, 1.4, "My practices"],
+  ["paused", 320, 640, 1.4, "Manage my practices"],
+  ["catalog", 320, 640, 1.4, "Search practices"],
+  ["replace", 390, 844, 1, "Review change"],
+  ["replace", 320, 640, 1.4, "Review change"],
+  ["discover", 390, 844, 1, "Continue without changing preferences"],
+];
+
+function primaryControl(page, label) {
+  return label === "Search practices"
+    ? page.getByRole("textbox", { name: label })
+    : page.getByRole("button", { name: label, exact: true });
+}
+
+async function waitForRender(page, control) {
+  await control.waitFor({ state: "visible" });
+  await page.evaluate(async () => {
+    await Promise.all([
+      document.fonts.load("16px DMSans_400Regular"),
+      document.fonts.load("16px DMSans_600SemiBold"),
+      document.fonts.load("16px Lora_500Medium"),
+    ]);
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+}
+
+async function checkLayout(page, name, label) {
+  const overflow = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const outside = [...document.querySelectorAll("*")].filter((element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && (rect.left < -1 || rect.right > width + 1);
+    });
+    return {
+      document: document.documentElement.scrollWidth > width,
+      elements: outside
+        .slice(0, 4)
+        .map((element) => element.tagName + "." + element.className),
+    };
+  });
+  assert.equal(
+    overflow.document,
+    false,
+    name + ": document overflows horizontally",
+  );
+  assert.deepEqual(
+    overflow.elements,
+    [],
+    name + ": elements overflow horizontally",
+  );
+  const control = primaryControl(page, label);
+  await control.scrollIntoViewIfNeeded();
+  const box = await control.boundingBox();
+  assert.ok(
+    box && box.y >= -1 && box.y + box.height <= page.viewportSize().height + 1,
+    name + ": primary control cannot be reached by scrolling",
+  );
+  assert.ok(
+    box.width >= 48 && box.height >= 48,
+    name + ": primary control is smaller than 48 CSS pixels",
+  );
+}
+
+async function checkInteractions(page, origin) {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(origin + "/?screen=replace&scale=1.4");
+  await page.getByRole("button", { name: "Review change" }).click();
+  const cancel = page.getByRole("button", { name: "Cancel change" });
+  await waitForRender(page, cancel);
+  await cancel.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: path.join(output, "replace-confirm-320x640-1.4.png"),
+  });
+  await cancel.click();
+  await page.getByRole("button", { name: "Review change" }).waitFor();
+
+  await page.goto(origin + "/?screen=catalog&scale=1.4");
+  await page
+    .getByRole("textbox", { name: "Search practices" })
+    .fill("calendar");
+  await page
+    .getByRole("button", { name: "Check my calendar first", exact: true })
+    .click();
+  await page.getByText("Practice details", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  const search = page.getByRole("textbox", { name: "Search practices" });
+  await search.waitFor();
+  assert.equal(
+    await search.inputValue(),
+    "calendar",
+    "Back must preserve the search",
+  );
+
+  await page.goto(origin + "/?screen=paused&scale=1.4");
+  await page.getByText(/Suggestions are paused/).waitFor();
+  assert.equal(
+    await page.getByText("New request? Check the calendar first.").count(),
+    0,
+  );
+}
+
+async function main() {
+  await fs.mkdir(output, { recursive: true });
+  const manifest = path.join(output, "run.json");
+  await fs.rm(manifest, { force: true });
+  const bundle = await buildHarness();
+  const { server, origin } = await startServer(bundle);
+  let browser;
+  try {
+    try {
+      browser = await chromium.launch({
+        executablePath: process.env.MEND_CHROMIUM_EXECUTABLE || undefined,
+        headless: true,
+      });
+    } catch (error) {
+      console.error(
+        "Install the browser with npx playwright install chromium, or set MEND_CHROMIUM_EXECUTABLE.",
+      );
+      throw error;
+    }
+    const context = await browser.newContext();
+    const errors = [];
+    await context.route("**/*", async (route) => {
+      if (new URL(route.request().url()).origin === origin)
+        await route.continue();
+      else {
+        errors.push("Unexpected request: " + route.request().url());
+        await route.abort();
+      }
+    });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    for (const [screen, width, height, scale, label] of scenarios) {
+      const name = `${screen}-${width}x${height}-${scale}`;
+      await page.setViewportSize({ width, height });
+      await page.goto(`${origin}/?screen=${screen}&scale=${scale}`);
+      await waitForRender(page, primaryControl(page, label));
+      await page.screenshot({ path: path.join(output, name + ".png") });
+      await checkLayout(page, name, label);
+      console.log("PASS", name);
+    }
+    await checkInteractions(page, origin);
+    assert.deepEqual(errors, [], "Browser errors or external requests");
+    await fs.writeFile(
+      manifest,
+      JSON.stringify(
+        {
+          date: new Date().toISOString(),
+          revision: execFileSync("git", ["rev-parse", "HEAD"], {
+            cwd: root,
+            encoding: "utf8",
+          }).trim(),
+          workingTreeChanged: Boolean(
+            execFileSync("git", ["status", "--porcelain"], {
+              cwd: root,
+              encoding: "utf8",
+            }).trim(),
+          ),
+          browser: browser.version(),
+          scenarios: scenarios.map(
+            ([screen, width, height, scale]) =>
+              `${screen}-${width}x${height}-${scale}.png`,
+          ),
+          interactionScreenshot: "replace-confirm-320x640-1.4.png",
+          interactions: [
+            "replacement cancel",
+            "search, detail and Back with search preserved",
+            "pause visibility",
+          ],
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    console.log(
+      "PASS replacement cancel, search → detail → back, pause visibility",
+    );
+    console.log("Screenshots:", path.relative(root, output));
+    console.log(
+      "Browser-only validation. Native tabs, safe areas, storage and Android behavior remain unverified.",
+    );
+  } finally {
+    try {
+      if (browser) await browser.close();
+    } finally {
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
