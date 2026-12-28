@@ -1,0 +1,42 @@
+"""Check the reminder declarations in a merged Android manifest."""
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+RECEIVER = "dev.mend.reminders.ReminderReceiver"
+POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
+
+def audit_reminder_manifest(manifest):
+    permissions = [
+        node for node in manifest.findall("uses-permission")
+        if node.get(ANDROID + "name") == POST_NOTIFICATIONS
+    ]
+    if len(permissions) != 1 or permissions[0].get(ANDROID + "maxSdkVersion") is not None:
+        raise ValueError("Expected one unrestricted POST_NOTIFICATIONS permission")
+
+    app = manifest.find("application")
+    if app is None:
+        raise ValueError("Missing application")
+    if manifest.find("instrumentation") is not None:
+        raise ValueError("Regular APK must not contain instrumentation")
+    if app.get(ANDROID + "directBootAware") not in (None, "false"):
+        raise ValueError("Application must not be direct-boot aware")
+    package = manifest.get("package", "")
+
+    def qualified_name(name):
+        return package + name if name.startswith(".") else name
+
+    receivers = [
+        node for node in app.findall("receiver")
+        if qualified_name(node.get(ANDROID + "name", "")) == RECEIVER
+    ]
+    if len(receivers) != 1:
+        raise ValueError("Expected exactly one reminder receiver")
+    receiver = receivers[0]
+    if receiver.get(ANDROID + "exported") != "false":
+        raise ValueError("Reminder receiver must be private")
+    if receiver.get(ANDROID + "directBootAware") not in (None, "false"):
+        raise ValueError("Reminder receiver must not be direct-boot aware")
+    if receiver.get(ANDROID + "process") is not None:
+        raise ValueError("Reminder receiver must use the application process")
+    if receiver.find("intent-filter") is not None:
+        raise ValueError("Reminder receiver must not accept implicit broadcasts")

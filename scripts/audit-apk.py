@@ -6,6 +6,9 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+sys.dont_write_bytecode = True
+from reminder_manifest import audit_reminder_manifest
+
 apk, keystore = sys.argv[1:]
 
 
@@ -83,6 +86,10 @@ app = manifest.find("application")
 require(app is not None, "Missing application")
 require(app.get(android + "debuggable") != "true", "Debuggable APK")
 require(app.get(android + "allowBackup") == "false", "Automatic backup enabled")
+try:
+    audit_reminder_manifest(manifest)
+except ValueError as error:
+    raise SystemExit(str(error)) from error
 
 resource_dump = run("aapt2", "dump", "resources", "--no-values", apk)
 app_resource_names: dict[int, set[str]] = {}

@@ -1,7 +1,9 @@
 node_modules/
 .expo/
-android/
+/android/
 ios/
+modules/mend-reminders/android/build/
+modules/mend-reminders/android/.gradle/
 *.keystore
 *.jks
 *.apk
