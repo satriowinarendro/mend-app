@@ -19,6 +19,12 @@ import type {
   TodayPlans,
 } from "../features/plans/types";
 import { withProtectedDatabase } from "./database";
+import { planReminderIntent } from "../features/reminders/planReminder";
+import {
+  reminderRefsForPlan,
+  reminderSafeMutation,
+  writeReminderIntent,
+} from "../runtime/reminders/reminderCoordinator";
 import { linkNotePlanInTransaction, requireLinkableNote } from "./noteLinks";
 
 interface VersionRow {
@@ -317,6 +323,16 @@ async function transaction<T>(
   return result;
 }
 
+function reminderTransaction(db: SQLiteDatabase, targets: readonly string[]) {
+  return (operation: () => Promise<PlanItem>) =>
+    reminderSafeMutation(
+      db,
+      () => transaction(db, operation),
+      targets,
+      (item) => [item.ref],
+    );
+}
+
 async function checkRevision(
   db: SQLiteDatabase,
   ref: string,
@@ -341,14 +357,20 @@ export function createPlan(
   draft: PlanDraft,
   intentId: string,
   sourceNoteId?: string,
+  activateReminder = false,
 ): Promise<PlanItem> {
   return withProtectedDatabase(async (db) => {
     const clean = cleanPlanDraft(draft);
     // Preserve the original fingerprint for all pre-existing, unlinked retries.
     const signature = await fingerprint(
-      sourceNoteId === undefined ? clean : [clean, { sourceNoteId }],
+      activateReminder
+        ? [clean, { sourceNoteId, activateReminder: true }]
+        : sourceNoteId === undefined
+          ? clean
+          : [clean, { sourceNoteId }],
     );
-    return transaction(db, async () => {
+    const save = reminderTransaction(db, []);
+    return save(async () => {
       const prior = await priorCommand(db, intentId, "create", signature);
       if (prior) return requireItem(db, prior);
       if (sourceNoteId !== undefined)
@@ -384,7 +406,14 @@ export function createPlan(
       if (sourceNoteId !== undefined)
         await linkNotePlanInTransaction(db, sourceNoteId, planId, now);
       await receipt(db, intentId, "create", signature, ref);
-      return requireItem(db, ref);
+      const item = await requireItem(db, ref);
+      if (
+        activateReminder &&
+        !item.weekdays.length &&
+        item.reminderTime !== null
+      )
+        await writeReminderIntent(db, planReminderIntent(item), ref);
+      return item;
     });
   });
 }
@@ -395,16 +424,34 @@ export function editPlan(
   scope: "this" | "future",
   expectedRevision: number,
   intentId: string,
+  activateReminder = false,
 ): Promise<PlanItem> {
   return withProtectedDatabase(async (db) => {
     const clean = cleanPlanDraft(draft, true);
     if (scope !== "this" && scope !== "future")
       throw new Error("Invalid edit scope");
-    const signature = await fingerprint([ref, clean, scope, expectedRevision]);
-    return transaction(db, async () => {
+    const signature = await fingerprint(
+      activateReminder
+        ? [ref, clean, scope, expectedRevision, { activateReminder: true }]
+        : [ref, clean, scope, expectedRevision],
+    );
+    const targets =
+      scope === "future" || clean.weekdays.length
+        ? await reminderRefsForPlan(db, ref)
+        : [ref];
+    const save = reminderTransaction(db, targets);
+    return save(async () => {
       const prior = await priorCommand(db, intentId, "edit", signature);
       if (prior) return requireItem(db, prior);
       const item = await checkRevision(db, ref, expectedRevision);
+      const previousIntent = await db.getFirstAsync<{
+        trigger_ms: number;
+        expires_ms: number;
+        zone: string;
+      }>(
+        "SELECT trigger_ms, expires_ms, zone FROM plan_reminder_intents WHERE ref = ?",
+        ref,
+      );
       const fixedDeadline =
         item.fixedInstant !== undefined &&
         item.fixedZone &&
@@ -501,8 +548,41 @@ export function editPlan(
         );
       }
       await bump(db, item.planId);
+      const updated = await requireItem(db, ref);
+      // Future edits can retire or replace other occurrences in the same series.
+      if (future) {
+        await db.runAsync(
+          "DELETE FROM plan_reminder_intents WHERE ref IN (SELECT id FROM plan_occurrences WHERE plan_id = ?)",
+          item.planId,
+        );
+      }
+      if (
+        updated.weekdays.length ||
+        !updated.day ||
+        updated.reminderTime === null
+      ) {
+        await writeReminderIntent(db, null, ref);
+      } else if (previousIntent || activateReminder) {
+        const unchanged =
+          previousIntent &&
+          !activateReminder &&
+          updated.day === item.day &&
+          updated.reminderTime === item.reminderTime;
+        await writeReminderIntent(
+          db,
+          unchanged
+            ? {
+                ref,
+                trigger: previousIntent.trigger_ms,
+                expires: previousIntent.expires_ms,
+                zone: previousIntent.zone,
+              }
+            : planReminderIntent(updated),
+          ref,
+        );
+      }
       await receipt(db, intentId, "edit", signature, ref);
-      return requireItem(db, ref);
+      return updated;
     });
   });
 }
@@ -517,7 +597,8 @@ export function recordPlanOutcome(
     if (!["kept", "changed", "missed", "cancelled"].includes(outcome))
       throw new Error("Invalid plan outcome");
     const signature = await fingerprint([ref, outcome, expectedRevision]);
-    return transaction(db, async () => {
+    const save = reminderTransaction(db, [ref]);
+    return save(async () => {
       const prior = await priorCommand(db, intentId, "outcome", signature);
       if (prior) return requireItem(db, prior);
       const item = await checkRevision(db, ref, expectedRevision);
@@ -528,6 +609,7 @@ export function recordPlanOutcome(
         ref,
       );
       await bump(db, item.planId);
+      await writeReminderIntent(db, null, ref);
       await receipt(db, intentId, "outcome", signature, ref);
       return requireItem(db, ref);
     });

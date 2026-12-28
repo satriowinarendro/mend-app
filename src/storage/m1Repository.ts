@@ -12,6 +12,7 @@ import {
 import { getPractice } from "../features/practices/catalog";
 import { localClock, pauseStatus } from "../features/today/rules";
 import { withProtectedDatabase } from "./database";
+import { reminderSafeMutation } from "../runtime/reminders/reminderCoordinator";
 
 export type {
   DiscoveryKey,
@@ -342,10 +343,22 @@ export function applyM1Command(command: M1Command): Promise<M1State> {
   return withProtectedDatabase(async (db) => {
     const now = new Date();
     let state: M1State | undefined;
-    await db.withTransactionAsync(async () => {
-      await executeCommand(db, command, now);
-      state = await readState(db, now);
-    });
+    const apply = async () => {
+      await db.withTransactionAsync(async () => {
+        await executeCommand(db, command, now);
+        state = await readState(db, now);
+      });
+      return true;
+    };
+    if (
+      command.type === "setPause" ||
+      command.type === "endPause" ||
+      command.type === "setDayChoice"
+    ) {
+      await reminderSafeMutation(db, apply, "all");
+    } else {
+      await apply();
+    }
     if (!state) throw new Error("Storage state unavailable");
     return state;
   });

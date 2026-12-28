@@ -20,7 +20,7 @@ The [development workflow](WORKFLOW.md) defines the proposed branch, dependency 
 |---|---|---|
 | One app and one protected database | Prove one connection, one migration and a failure path. Add only the records required by each feature. | Reconsider a database library if query mapping or migrations produce recurring defects. |
 | Local state and refresh after commit | One editor, one typed query and a delayed-save test. Keep unrelated screens out of the editor's state. | Add a shared state library only for an observed workflow that outgrows its screen or route. |
-| Native reminders | At M4 prove a single eligible alert and a suppressed delayed alert in the same closed-app setup. Use one adapter. | Build the broader scheduling mechanism only after that evidence. Reconsider the approach if privacy or suppression fails. |
+| Native reminders | At M4 prove an explicitly timed one-time plan reminder and suppressed ineligible requests in the installed app. Use one adapter. | Build the broader scheduling mechanism only after that evidence. Reconsider the approach if privacy or suppression fails. |
 | Recovery | At M0.5 round-trip one bounded, synthetic JSON fixture. At M6 implement and test full staged replacement and deletion. | Review encrypted portable backups before wider use. Keep the live store encrypted throughout. |
 | Automation | Reuse the same assertions across [45 engineering scenarios](TESTING_STRATEGY.md#engineering-coverage-map) and [six user journeys](TESTING_STRATEGY.md#six-candidate-journeys). Start with local checks and the disposable Android build. | Automate stable repeated UI paths. Add hosted infrastructure only for an observed gap. |
 
@@ -53,7 +53,7 @@ flowchart TD
 | M1 · First useful action | Skip onboarding or start a practice. Reopen offline, see the same concise cue, switch practice, inspect Help and set a pause. | Reach a useful action with permission denied. Preserve saved practices and past records. |
 | M2 · Plans | Create a repeating promise and a one-time plan. Group simultaneous occurrences and handle independent outcomes. | A four-item group shows two rows and a count. One promised recurring action produces one occurrence. |
 | M3 · Journal | Write through Today and Notes, add capacity events, optionally answer a practice question, then correct an earlier entry. | One local-day record. Adjacent times remain distinct. Changing capacity never alters prompts, plan order, practice text or pauses. |
-| M4 · Notes and reminders | First prove [closed-app delivery checks](NOTIFICATION_TESTS.md#first-feasibility-check). Find an older note, link or create a plan and handle optional transition and plan reminders. | Preserve list position and private content. Group by alert time. Snoozing one item preserves due times and other alerts. |
+| M4 · Notes and reminders | First prove [closed-app delivery checks](NOTIFICATION_TESTS.md#first-feasibility-check) for a one-time timed plan reminder. Find an older note, link or create a plan. Broader transition and plan reminders follow. | Preserve list position and private content. Group by alert time. Snoozing one item preserves due times and other alerts. |
 | M5 · My week | Follow a seven-day summary to its source and back. Change practice and revisit prior weeks. | Corrected answer replaces its prior value. Independent plan outcomes and self-assessments remain separate. |
 | M6 · Recovery and release | Restore onto a clean device with a new key. Exercise lock, interruption, Delete all, privacy and accessibility. | Signed artifact passes [release checklist](DEFINITION_OF_DONE.md). No unresolved exposure, unsafe contact behavior or silent loss. |
 | M7 · Pilot | Run the voluntary four-week evaluation described in the [PRD](../product/PRD.md). | Review usability, recall and pressure without collecting personal journal data or adding telemetry. |
@@ -87,7 +87,7 @@ M2 and M3 can progress independently once the shared clock, record identity and 
 
 ## Reminder feasibility at M4
 
-Use the [Android decision record](../architecture/NOTIFICATIONS.md) and [N01–N14](NOTIFICATION_TESTS.md). Use inexact wake-ups and an app-private delivery snapshot. Prove suppression during quiet hours with React stopped, re-arm after force-stop on return and repeat the M0.4 privacy audit with all native dependencies included. The 30-date recurrence window and 60-minute late limit are trial values. Measure on Android before committing to the adapter.
+Use the [Android decision record](../architecture/NOTIFICATIONS.md) and [N01–N14](NOTIFICATION_TESTS.md). Use exact access for explicitly timed plan reminders and an app-private delivery snapshot. Verify the real in-Mend one-time flow with React stopped, including denied and revoked access, pauses, expiry and cancellation. Reconcile future eligible requests on return after force-stop and repeat the M0.4 privacy audit with native dependencies included. Android DND governs interruption. The 30-date recurrence window and 60-minute late limit remain trial values for broader scheduling.
 
 ## Decisions to keep explicit
 

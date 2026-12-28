@@ -8,6 +8,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
   @Override
   public void onReceive(Context context, Intent intent) {
     if (intent == null || !ReminderDelivery.ACTION.equals(intent.getAction())) return;
-    ReminderDelivery.receive(context.getApplicationContext(), intent.getStringExtra(ReminderDelivery.TOKEN));
+    String slot = ReminderSlot.fromUri(intent.getDataString());
+    if (slot == null) return;
+    ReminderDelivery.receive(context.getApplicationContext(), slot, intent.getStringExtra(ReminderDelivery.TOKEN));
   }
 }

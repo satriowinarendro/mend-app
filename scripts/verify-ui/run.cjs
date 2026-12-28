@@ -76,6 +76,12 @@ async function buildHarness() {
           build.onResolve({ filter: /\/storage\/planRepository$/ }, () => ({
             path: path.join(__dirname, "plan-note-fixture.js"),
           }));
+          build.onResolve(
+            { filter: /\/runtime\/reminders\/reminderUi$/ },
+            () => ({
+              path: path.join(__dirname, "reminder-ui.js"),
+            }),
+          );
           build.onResolve({ filter: /^expo-symbols$/ }, () => ({
             path: path.join(__dirname, "symbols.jsx"),
           }));

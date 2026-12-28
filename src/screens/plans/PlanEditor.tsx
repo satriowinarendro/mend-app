@@ -58,7 +58,7 @@ export interface PlanEditorProps {
   sourceLinked?: boolean;
   readDay?: (day: string) => Promise<PlanDay>;
   excludeRef?: string;
-  save: (draft: PlanDraft) => Promise<void>;
+  save: (draft: PlanDraft, activateReminder: boolean) => Promise<void>;
   cancel: () => void;
   onGuardChange?: (guard: EditorGuard) => void;
 }
@@ -201,6 +201,7 @@ export function PlanEditor({
     day: string;
   } | null>(null);
   const inFlight = useRef(false);
+  const reminderEdited = useRef(false);
   const titleRef = useRef<TextInputInstance>(null);
   const dayRef = useRef<TextInputInstance>(null);
   const timeRef = useRef<TextInputInstance>(null);
@@ -375,7 +376,12 @@ export function PlanEditor({
           return;
         }
       }
-      await save(draft);
+      await save(
+        draft,
+        reminderEdited.current &&
+          draft.reminderTime !== null &&
+          !draft.weekdays.length,
+      );
       setConflict(null);
     } catch {
       setError(
@@ -532,7 +538,10 @@ export function PlanEditor({
           <Field
             label="Reminder time (optional)"
             value={form.reminder}
-            onChange={(reminder) => patch({ reminder })}
+            onChange={(reminder) => {
+              reminderEdited.current = true;
+              patch({ reminder });
+            }}
             placeholder="HH:MM"
             maxLength={5}
             disabled={busy}
@@ -540,8 +549,9 @@ export function PlanEditor({
             error={errorField === "reminder" ? error : undefined}
           />
           <Body>
-            Saved as a preference. Notifications are not scheduled yet. Use
-            24-hour time.
+            {form.repeat
+              ? "Repeating reminder times are saved as preferences. Use 24-hour time."
+              : "Use 24-hour time. A reminder requires Android permission."}
           </Body>
         </>
       ) : move && form.dated && form.reminder ? (

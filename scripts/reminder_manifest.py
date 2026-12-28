@@ -3,15 +3,27 @@
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 RECEIVER = "dev.mend.reminders.ReminderReceiver"
 POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+SCHEDULE_EXACT_ALARM = "android.permission.SCHEDULE_EXACT_ALARM"
+FORBIDDEN_PERMISSIONS = {
+    "android.permission.INTERNET",
+    "android.permission.USE_EXACT_ALARM",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "android.permission.USE_FULL_SCREEN_INTENT",
+    "android.permission.ACCESS_NOTIFICATION_POLICY",
+}
 
 
 def audit_reminder_manifest(manifest):
-    permissions = [
-        node for node in manifest.findall("uses-permission")
-        if node.get(ANDROID + "name") == POST_NOTIFICATIONS
-    ]
-    if len(permissions) != 1 or permissions[0].get(ANDROID + "maxSdkVersion") is not None:
-        raise ValueError("Expected one unrestricted POST_NOTIFICATIONS permission")
+    for node in manifest:
+        if node.tag.startswith("uses-permission") and node.get(ANDROID + "name") in FORBIDDEN_PERMISSIONS:
+            raise ValueError(f"Forbidden permission: {node.get(ANDROID + 'name')}")
+    for permission in (POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM):
+        declarations = [node for node in manifest
+                        if node.tag.startswith("uses-permission") and node.get(ANDROID + "name") == permission]
+        if (len(declarations) != 1 or declarations[0].tag != "uses-permission" or
+                declarations[0].get(ANDROID + "maxSdkVersion") is not None):
+            raise ValueError(f"Expected one unrestricted {permission.rsplit('.', 1)[-1]} permission")
 
     app = manifest.find("application")
     if app is None:
