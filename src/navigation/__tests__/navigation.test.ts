@@ -24,6 +24,7 @@ import {
   reserveJournalOffer,
 } from "../../storage/journalRepository";
 import type { JournalDay } from "../../features/journal/types";
+import { answerSnapshot } from "../../features/journal/guidance";
 
 jest.mock("../../storage/m1Repository", () => ({
   readM1State: jest.fn(),
@@ -466,6 +467,128 @@ it("reads a saved past day, edits its original date and returns to Notes", async
       type: "updateText",
       day: past,
     });
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("edits an earlier passage beside an inline check-in without changing other writing", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const practice = PRACTICES.find((item) => item.id === "decisions.01")!;
+  const answer = answerSnapshot(
+    practice,
+    practice.checkIn.options[0].key,
+    today,
+    today,
+  )!;
+  const entry = savedJournal(today, "An earlier fictional passage.");
+  const time = Date.now();
+  entry.blocks.push(
+    {
+      id: "synthetic-answer",
+      kind: "answer",
+      answer,
+      answeredAt: time,
+      position: 1,
+      revision: 1,
+      createdAt: time,
+      updatedAt: time,
+    },
+    {
+      id: "synthetic-later-text",
+      kind: "text",
+      text: "A later fictional passage.",
+      position: 2,
+      revision: 1,
+      createdAt: time,
+      updatedAt: time,
+    },
+  );
+  const entries = installJournalFixtures([entry]);
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() => expect(app.getByText(answer.question)).toBeTruthy());
+    expect(app.getByText(answer.answerLabel)).toBeTruthy();
+    expect(app.getAllByLabelText("Journal writing")).toHaveLength(1);
+    expect(app.getByLabelText("Journal writing").props.value).toBe(
+      "A later fictional passage.",
+    );
+    await press(app, "Edit journal passage 1");
+    expect(app.getAllByLabelText("Journal writing")).toHaveLength(1);
+    expect(app.getByLabelText("Journal writing").props.value).toBe(
+      "An earlier fictional passage.",
+    );
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "An edited fictional passage.",
+    );
+    await press(app, "Edit answer for " + practice.label);
+    await waitFor(() =>
+      expect(app.getByText("Practice check-in")).toBeTruthy(),
+    );
+    expect(app.getByText(answer.question)).toBeTruthy();
+    await press(app, "Close");
+    await press(app, "Done");
+    await expectPath(app, "/today");
+    expect(entries.get(today)?.blocks).toMatchObject([
+      { kind: "text", text: "An edited fictional passage." },
+      { kind: "answer", answer },
+      { kind: "text", text: "A later fictional passage." },
+    ]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("continues writing after an inline check-in on the same journal date", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const practice = PRACTICES.find((item) => item.id === "decisions.01")!;
+  const answer = answerSnapshot(
+    practice,
+    practice.checkIn.options[0].key,
+    today,
+    today,
+  )!;
+  const entry = savedJournal(today, "A fictional opening.");
+  const time = Date.now();
+  entry.blocks.push({
+    id: "synthetic-answer",
+    kind: "answer",
+    answer,
+    answeredAt: time,
+    position: 1,
+    revision: 1,
+    createdAt: time,
+    updatedAt: time,
+  });
+  const entries = installJournalFixtures([entry]);
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() => expect(app.getByText(answer.question)).toBeTruthy());
+    expect(app.getAllByLabelText("Journal writing")).toHaveLength(1);
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "A fictional continuation.",
+    );
+    await press(app, "Done");
+    await expectPath(app, "/today");
+    expect(jest.mocked(applyJournalCommand).mock.calls[0][0]).toMatchObject({
+      type: "appendText",
+      day: today,
+      afterBlockId: "synthetic-answer",
+      text: "A fictional continuation.",
+    });
+    expect(entries.get(today)?.blocks).toMatchObject([
+      { kind: "text", text: "A fictional opening." },
+      { kind: "answer", answer },
+      { kind: "text", text: "A fictional continuation." },
+    ]);
   } finally {
     await app.unmount();
   }

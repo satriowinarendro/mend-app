@@ -529,6 +529,8 @@ async function main() {
             "evidence-journal-populated.png",
             "evidence-journal-earlier.png",
             "evidence-journal-narrow.png",
+            "evidence-journal-unified.png",
+            "evidence-journal-unified-large-text.png",
           ],
           interactions: [
             "replacement cancel",
@@ -546,6 +548,7 @@ async function main() {
             "Template subset, check-in save, correction, cancellation and removal",
             "Earlier reading, editing, date navigation and resumed writing",
             "Narrow enlarged text, failed save and Retry, and contact pause",
+            "Single journal writing surface, ordered inline answers and passages, cursor restoration and expanding multiline text",
           ],
         },
         null,

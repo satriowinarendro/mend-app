@@ -10,6 +10,7 @@ import React, {
 import {
   AppState,
   Keyboard,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -86,6 +87,113 @@ function textOf(block: JournalBlock | undefined) {
   return block && block.kind !== "answer" ? block.text : "";
 }
 
+function lastText(blocks: JournalBlock[]) {
+  return [...blocks].reverse().find((block) => block.kind === "text");
+}
+
+function formatTime(timestamp: number, zone: string) {
+  if (!timestamp) return "";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: zone,
+    }).format(timestamp);
+  } catch {
+    return "";
+  }
+}
+
+// The active field grows with its content so the surrounding journal scrolls
+// as one surface. Its key changes only when the person selects another block.
+function JournalTextField({
+  block,
+  placeholder,
+  busy,
+  expanded,
+  inputRef,
+  onFocus,
+  onSelectionChange,
+  onChangeText,
+}: {
+  block: Exclude<JournalBlock, { kind: "answer" }>;
+  placeholder?: string;
+  busy: boolean;
+  expanded: boolean;
+  inputRef: (input: TextInputInstance | null) => void;
+  onFocus: () => void;
+  onSelectionChange: (event: TextInputSelectionChangeEvent) => void;
+  onChangeText: (text: string) => void;
+}) {
+  return (
+    <View style={[styles.fieldFrame, expanded && styles.expand]}>
+      {/* The hidden text follows the same typography and width as the input.
+          It can shrink after deletion on both native and web. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.measurement}
+      >
+        <Text
+          numberOfLines={block.kind === "marker" ? 1 : undefined}
+          style={styles.prose}
+        >
+          {block.text + "\u200b"}
+        </Text>
+      </View>
+      <TextInput
+        ref={inputRef}
+        accessibilityLabel={
+          block.kind === "text"
+            ? "Journal writing"
+            : block.kind === "prompt"
+              ? "Edit writing question"
+              : "Edit time marker"
+        }
+        multiline={block.kind !== "marker"}
+        scrollEnabled={false}
+        underlineColorAndroid="transparent"
+        selectionColor={colors.action}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        value={block.text}
+        editable={!busy}
+        onFocus={onFocus}
+        onSelectionChange={onSelectionChange}
+        onChangeText={onChangeText}
+        style={styles.inlineInput}
+      />
+    </View>
+  );
+}
+
+function GuidanceButton({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.guidanceButton,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={styles.inlineActionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export const JournalScreen = forwardRef<
   JournalScreenHandle,
   JournalScreenProps
@@ -124,6 +232,13 @@ export const JournalScreen = forwardRef<
     editor.getSnapshot,
     editor.getSnapshot,
   );
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(
+    () => lastText(snapshot.blocks)?.id ?? null,
+  );
+  const activeBlock =
+    snapshot.blocks.find(
+      (block) => block.id === selectedBlock && block.kind !== "answer",
+    ) ?? lastText(snapshot.blocks);
   const [editing, setEditing] = useState(
     () => day === today && !entry?.archived,
   );
@@ -264,6 +379,17 @@ export const JournalScreen = forwardRef<
     if (block.kind === "text" && text.trim()) attemptOffer();
     if (nextId !== block.id) {
       focusNext.current = nextId;
+      setSelectedBlock(nextId);
+    }
+  }
+
+  function activate(id: string) {
+    focusNext.current = id;
+    setSelectedBlock(id);
+    // Activating the already selected field does not cause a render.
+    if (activeBlock?.id === id) {
+      focusNext.current = null;
+      inputs.current.get(id)?.focus();
     }
   }
 
@@ -272,7 +398,7 @@ export const JournalScreen = forwardRef<
     if (!id || panel || masked) return;
     focusNext.current = null;
     requestAnimationFrame(() => inputs.current.get(id)?.focus());
-  }, [snapshot, panel, masked]);
+  }, [snapshot, selectedBlock, panel, masked]);
 
   function openPanel(mode: Exclude<Panel, null>, practiceId?: string) {
     if (busy) return;
@@ -346,7 +472,10 @@ export const JournalScreen = forwardRef<
     if (lastPrompt) {
       const index = blocks.findIndex((block) => block.id === lastPrompt.id);
       const reply = blocks[index + 1];
-      if (reply?.kind === "text") focusNext.current = reply.id;
+      if (reply?.kind === "text") {
+        focusNext.current = reply.id;
+        setSelectedBlock(reply.id);
+      }
     }
     setPanel(null);
     setInitialPracticeId(undefined);
@@ -513,6 +642,22 @@ export const JournalScreen = forwardRef<
     getJournalOffer(day, activeIds, safety)?.id === offer.prompt.id
       ? offer.prompt
       : null;
+  const tail = lastText(snapshot.blocks);
+  const expandTail =
+    editing &&
+    !archived &&
+    tail?.id === activeBlock?.id &&
+    snapshot.blocks.every((block) => block.kind === "text") &&
+    snapshot.blocks.filter((block) => block.kind === "text" && !!block.text)
+      .length <= 1;
+  const firstText = snapshot.blocks.find(
+    (block) => block.kind === "text" && !!block.text,
+  );
+  const initialTime = useRef(
+    entry?.blocks.find((block) => block.kind === "text" && !!block.text)
+      ?.createdAt ?? 0,
+  );
+  let passageNumber = 0;
 
   if (masked)
     return <View style={styles.mask} accessibilityLabel="Journal hidden" />;
@@ -595,96 +740,203 @@ export const JournalScreen = forwardRef<
           ) : !editing ? (
             <Action primary label="Edit" onPress={() => setEditing(true)} />
           ) : null}
-          {snapshot.blocks.map((block) => {
-            if (block.kind === "answer")
+          <View
+            testID="journal-writing-surface"
+            style={[styles.paper, editing && !archived && styles.editablePaper]}
+          >
+            {snapshot.blocks.map((block, index) => {
+              if (block.kind === "answer") {
+                const time = formatTime(
+                  block.createdAt || block.answeredAt,
+                  zone,
+                );
+                const label =
+                  block.answer.practiceLabel ?? block.answer.practiceId;
+                return (
+                  <View key={block.id} style={styles.answerCard}>
+                    <Text style={styles.cardHeading}>
+                      {time ? time + " / " : ""}QUICK CHECK-IN
+                    </Text>
+                    <Text selectable style={styles.prose}>
+                      {block.answer.question}
+                    </Text>
+                    <View style={styles.answerRow}>
+                      <Text style={styles.answerText}>
+                        {block.answer.answerLabel}
+                      </Text>
+                      {editing && !archived ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={"Edit answer for " + label}
+                          disabled={busy}
+                          onPress={() =>
+                            openPanel("quick", block.answer.practiceId)
+                          }
+                          style={({ pressed }) => [
+                            styles.inlineAction,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text style={styles.inlineActionText}>Edit</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              }
+              if (block.kind === "text") passageNumber++;
+              const number = passageNumber;
+              const selected = activeBlock?.id === block.id;
+              const isTail = tail?.id === block.id;
+              const previous = index > 0 ? snapshot.blocks[index - 1] : null;
+              const replyTo = previous?.kind === "prompt" ? previous : null;
+              const timestamp =
+                firstText?.id === block.id
+                  ? formatTime(initialTime.current, zone)
+                  : "";
+              const isWriting = editing && !archived;
+              if (!isWriting && !block.text) return null;
+              if (
+                isWriting &&
+                !selected &&
+                !block.text &&
+                !isTail &&
+                block.kind === "text" &&
+                !(block.revision === 0 && replyTo)
+              )
+                return null;
+              const label =
+                block.kind === "text"
+                  ? "Edit journal passage " + number
+                  : block.kind === "prompt"
+                    ? "Edit writing question"
+                    : "Edit time marker";
               return (
-                <View key={block.id} style={styles.card}>
-                  <Text style={styles.label}>
-                    {block.answer.practiceLabel ?? block.answer.practiceId}
-                  </Text>
-                  <Copy>{block.answer.question}</Copy>
-                  <Copy>{block.answer.answerLabel}</Copy>
-                  {editing && !archived ? (
-                    <Action
-                      label="Edit answer"
-                      onPress={() =>
-                        openPanel("quick", block.answer.practiceId)
+                <View
+                  key={block.id}
+                  style={[
+                    styles.passage,
+                    selected && expandTail && styles.expand,
+                  ]}
+                >
+                  {timestamp ? (
+                    <Text style={styles.timeLabel}>{timestamp}</Text>
+                  ) : null}
+                  {block.kind === "prompt" ? (
+                    <Text style={styles.cardHeading}>WRITING QUESTION</Text>
+                  ) : null}
+                  {isWriting && selected ? (
+                    <JournalTextField
+                      key={block.id}
+                      block={block}
+                      busy={busy}
+                      expanded={!!expandTail}
+                      placeholder={
+                        block.kind === "text"
+                          ? replyTo
+                            ? "Write a reply…"
+                            : firstText
+                              ? "Keep writing…"
+                              : "Write freely…"
+                          : undefined
                       }
+                      inputRef={(input) => {
+                        if (input) inputs.current.set(block.id, input);
+                        else inputs.current.delete(block.id);
+                      }}
+                      onFocus={() => {
+                        focused.current = block.id;
+                      }}
+                      onSelectionChange={(event) =>
+                        selections.current.set(
+                          block.id,
+                          event.nativeEvent.selection,
+                        )
+                      }
+                      onChangeText={(text) => change(block, text)}
+                    />
+                  ) : isWriting ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        !block.text && replyTo
+                          ? "Write a reply"
+                          : !block.text && isTail
+                            ? "Keep writing"
+                            : label
+                      }
+                      accessibilityHint={
+                        block.text || replyTo?.text || undefined
+                      }
+                      disabled={busy}
+                      onPress={() => activate(block.id)}
+                      style={({ pressed }) => [
+                        styles.passageAction,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.prose,
+                          !block.text && styles.placeholder,
+                        ]}
+                      >
+                        {block.text ||
+                          (replyTo
+                            ? "Write a reply…"
+                            : block.kind === "prompt"
+                              ? "Writing question"
+                              : block.kind === "marker"
+                                ? "Time marker"
+                                : "Keep writing…")}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text
+                      selectable
+                      style={
+                        block.kind === "marker"
+                          ? styles.timeLabel
+                          : styles.prose
+                      }
+                    >
+                      {block.text}
+                    </Text>
+                  )}
+                  {isWriting && selected && block.kind !== "text" ? (
+                    <TextAction
+                      label={
+                        block.kind === "prompt"
+                          ? "Remove question"
+                          : "Remove time marker"
+                      }
+                      disabled={busy}
+                      onPress={() => setConfirm({ type: "remove", block })}
                     />
                   ) : null}
                 </View>
               );
-            if (!editing || archived)
-              return block.text ? (
-                <View
-                  key={block.id}
-                  style={block.kind === "prompt" ? styles.card : undefined}
-                >
-                  <Copy>{block.text}</Copy>
-                </View>
-              ) : null;
-            return (
-              <View key={block.id} style={styles.field}>
-                {block.kind !== "text" ? (
-                  <Text style={styles.label}>
-                    {block.kind === "prompt"
-                      ? "Writing question"
-                      : "Time marker"}
-                  </Text>
-                ) : null}
-                <TextInput
-                  ref={(input) => {
-                    if (input) inputs.current.set(block.id, input);
-                    else inputs.current.delete(block.id);
-                  }}
-                  accessibilityLabel={
-                    block.kind === "text"
-                      ? "Journal writing"
-                      : block.kind === "prompt"
-                        ? "Edit writing question"
-                        : "Edit time marker"
-                  }
-                  multiline={block.kind !== "marker"}
-                  placeholder={
-                    block.kind === "text" ? "Write freely…" : undefined
-                  }
-                  placeholderTextColor={colors.muted}
-                  value={block.text}
-                  editable={!busy}
-                  onFocus={() => {
-                    focused.current = block.id;
-                  }}
-                  onBlur={() => {
-                    if (focused.current === block.id) focused.current = null;
-                  }}
-                  onSelectionChange={(event: TextInputSelectionChangeEvent) => {
-                    selections.current.set(
-                      block.id,
-                      event.nativeEvent.selection,
-                    );
-                  }}
-                  onChangeText={(text) => change(block, text)}
-                  style={[
-                    styles.input,
-                    block.kind !== "marker" && styles.multiline,
-                    block.kind === "text" &&
-                      block.revision === 0 &&
-                      styles.blankInput,
-                  ]}
-                />
-                {block.kind !== "text" ? (
-                  <Action
-                    label={
-                      block.kind === "prompt"
-                        ? "Remove question"
-                        : "Remove time marker"
-                    }
-                    onPress={() => setConfirm({ type: "remove", block })}
-                  />
-                ) : null}
-              </View>
-            );
-          })}
+            })}
+            {editing &&
+            !archived &&
+            tail?.text &&
+            activeBlock?.id !== tail.id ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Keep writing"
+                disabled={busy}
+                onPress={() => activate(tail.id)}
+                style={({ pressed }) => [
+                  styles.passageAction,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.prose, styles.placeholder]}>
+                  Keep writing…
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           {editing && !archived ? (
             <>
               {visibleOffer ? (
@@ -703,12 +955,12 @@ export const JournalScreen = forwardRef<
                 </View>
               ) : null}
               <View style={styles.row}>
-                <Action
+                <GuidanceButton
                   label="Quick check-in"
                   disabled={busy}
                   onPress={() => openPanel("quick")}
                 />
-                <Action
+                <GuidanceButton
                   label="Help me write"
                   disabled={busy}
                   onPress={() => openPanel("write")}
@@ -875,7 +1127,103 @@ const styles = StyleSheet.create({
   date: { fontFamily: fonts.strong, fontSize: 16, color: colors.muted },
   label: { fontFamily: fonts.strong, fontSize: 16, color: colors.text },
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  field: { gap: spacing.sm },
+  paper: {
+    padding: spacing.base,
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    borderCurve: "continuous",
+    backgroundColor: colors.surface,
+  },
+  editablePaper: { minHeight: 280 },
+  passage: { gap: spacing.xs },
+  expand: { flexGrow: 1 },
+  passageAction: {
+    minHeight: 48,
+    justifyContent: "center",
+  },
+  prose: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 17,
+    lineHeight: 26,
+    includeFontPadding: false,
+  },
+  placeholder: { color: colors.muted },
+  timeLabel: {
+    color: colors.muted,
+    fontFamily: fonts.strong,
+    fontSize: 14,
+  },
+  fieldFrame: { minHeight: 32, position: "relative" },
+  measurement: { opacity: 0 },
+  inlineInput: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 17,
+    lineHeight: 26,
+    includeFontPadding: false,
+    padding: 0,
+    margin: 0,
+    borderWidth: 0,
+    textAlignVertical: "top",
+  },
+  answerCard: {
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderRadius: radius.card,
+    borderCurve: "continuous",
+    backgroundColor: colors.mint,
+  },
+  cardHeading: {
+    color: colors.action,
+    fontFamily: fonts.strong,
+    fontSize: 14,
+    letterSpacing: 0.3,
+  },
+  answerRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  answerText: {
+    color: colors.text,
+    fontFamily: fonts.strong,
+    fontSize: 17,
+    flexShrink: 1,
+  },
+  inlineAction: {
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  inlineActionText: {
+    color: colors.action,
+    fontFamily: fonts.strong,
+    fontSize: 16,
+  },
+  guidanceButton: {
+    flexGrow: 1,
+    flexBasis: 140,
+    minHeight: 48,
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.sm,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: radius.control,
+    borderCurve: "continuous",
+    backgroundColor: colors.mint,
+  },
+  pressed: { opacity: 0.75 },
   options: {
     gap: spacing.sm,
     borderTopWidth: 1,
@@ -889,19 +1237,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mint,
     gap: spacing.md,
   },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-    borderCurve: "continuous",
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.md,
-    color: colors.text,
-    backgroundColor: colors.surface,
-    fontFamily: fonts.body,
-    fontSize: 16,
-  },
-  multiline: { minHeight: 104, textAlignVertical: "top" },
-  blankInput: { minHeight: 168 },
 });

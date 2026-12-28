@@ -95,6 +95,23 @@ The browser run writes screenshots and a revision manifest to the ignored `test-
 
 The Android JavaScript export used `npx --no-install expo export --platform android --output-dir /tmp/mend-e6a-android-export`. The approximately 3.2 MB Hermes bundle had SHA-256 `c65f931483e85499aff8930c3d0ec58fc7ddac56fe70908c7f3fa7770b449130`.
 
+## E6a follow-up · Unified journal writing surface · 27 December 2026
+
+The journal now presents prose, writing questions, time markers and saved check-ins in one bordered writing surface. Selecting a passage activates its text input in place. The blank surface accepts a tap near the bottom. The existing date and saving behavior remains in scope. Restarts recover committed autosaves. Uncommitted edits are retained for retry while the protected session is open.
+
+The follow-up started from `092c1f4f5eca78d4acdf378a79f2b2989cf425fdd4f6f462668f1c9713583c59`. The source fingerprint was `bbedcfbbdfac6c09d268f891f5d39662f1ce34e0cc2173abbaeee18778a4aa26`, using the E3a command above.
+
+| Scope | Observed evidence | Remaining evidence |
+|---|---|---|
+| Unified writing | Chromium `158.0.8127.0` passed the 16 existing scenarios and journal interactions at 390 × 844 with scale 1 and 320 × 640 with scale 1.4. The checks found one writing surface and one active journal textbox. They exercised editing earlier prose, continuing between check-ins, preserving order and text after removing a question or answer, and restoring selection after closing the writing menu. | Browser adapters do not verify native focus, selection, keyboard dismissal, scrolling or screen reader behavior. Verify those on Android. |
+| Enlarged text | Long multiline text grew and shrank within the writing surface. The narrow journal and guidance controls passed the horizontal overflow check. The template action was reachable by scrolling. The capture blurred the input before taking the image. | Android system font scaling and the on-screen keyboard remain unverified. |
+| Existing flows | Synthetic browser fixtures covered Today and Notes entry, reopening, previews and template selection, answer correction and removal, earlier-date reading and editing, time marker removal, failed save and Retry, and contact pause. | Host adapters and in-memory fixtures do not establish SQLCipher or lifecycle behavior. |
+| Host and export | A disposable clean `npm ci`, typecheck, lint, formatting and Jest passed with 17 suites and 117 tests, including 21 Router tests. The online Expo install check timed out three times. `EXPO_OFFLINE=1 npx --no-install expo install --check` exited successfully with a dependency-validation reliability warning. The unchanged dependency manifests passed the online check at the base revision. | The offline result is limited. Native APK and device checks remain deferred. |
+
+The Android JavaScript export used `npx --no-install expo export --platform android --output-dir /tmp/mend-m3-layout-android-export`. It produced a roughly 3.2 MB Hermes bundle with SHA-256 `e99a333acb224cb2c8171d3fc57d6ce80ccdaa49a374b9a477f940fb5a58d2e7`. No APK was built or installed.
+
+The ignored `test-output/ui/` directory contains the run manifest and the refreshed images `evidence-journal-unified.png`, `evidence-journal-unified-large-text.png` and `evidence-journal-blank.png`. The populated image shows prose before and between two saved check-ins. All content is fictional.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |
