@@ -61,6 +61,61 @@ test("failed open stays closed and can be retried without replacing data", async
   });
 });
 
+test("M0.3: overlapping retries share one protected read and never write", async () => {
+  const reopening = deferred<M1State>();
+  const read = jest
+    .fn()
+    .mockRejectedValueOnce(new Error("private detail"))
+    .mockReturnValueOnce(reopening.promise);
+  const apply = jest.fn(async () => initial);
+  const store = createM1Store({ read, apply });
+  await store.initialize();
+  const first = store.retry();
+  await store.retry();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(store.getSnapshot()).toEqual({
+    status: "loading",
+    state: null,
+    error: null,
+  });
+  expect(await store.dispatch({ type: "completeSetup" })).toBe(false);
+  reopening.resolve(initial);
+  await first;
+  expect(store.getSnapshot()).toMatchObject({
+    status: "ready",
+    state: initial,
+  });
+  expect(apply).not.toHaveBeenCalled();
+});
+
+test("M0.3: a slow failed retry does not wait for extra feedback time", async () => {
+  jest.useFakeTimers();
+  try {
+    let rejectRead!: (error: Error) => void;
+    const slowRead = new Promise<M1State>((_, reject) => {
+      rejectRead = reject;
+    });
+    const read = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("private detail"))
+      .mockReturnValueOnce(slowRead);
+    const store = createM1Store({ read, apply: async () => initial });
+    await store.initialize();
+    const retry = store.retry();
+    jest.advanceTimersByTime(750);
+    rejectRead(new Error("private detail"));
+    await Promise.resolve();
+    expect(store.getSnapshot()).toMatchObject({
+      status: "unavailable",
+      state: null,
+    });
+    await retry;
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test("writes publish only after persistence and reject overlapping changes", async () => {
   const save = deferred<M1State>();
   const apply = jest.fn(() => save.promise);

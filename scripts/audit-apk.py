@@ -1,4 +1,5 @@
 """Inspect the disposable release-like APK. Requires Android SDK command tools."""
+import argparse
 import hashlib
 import re
 import subprocess
@@ -9,7 +10,16 @@ import zipfile
 sys.dont_write_bytecode = True
 from reminder_manifest import audit_reminder_manifest
 
-apk, keystore = sys.argv[1:]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("apk")
+parser.add_argument("keystore")
+parser.add_argument("--verification", action="store_true",
+                    help="Expect the separate Mend Verification application ID")
+args = parser.parse_args()
+apk, keystore = args.apk, args.keystore
+application_id = (
+    "dev.mend.foundation.verification" if args.verification else "dev.mend.foundation"
+)
 
 
 def run(*args: str) -> str:
@@ -46,7 +56,7 @@ def resolve_xml_resource(reference: str | None, expected_name: str) -> str:
     output = run(
         "apkanalyzer", "resources", "value", "--config", "default",
         "--type", "xml", "--name", expected_name,
-        "--package", "dev.mend.foundation", apk,
+        "--package", application_id, apk,
     )
     paths = [line.strip() for line in output.splitlines() if line.strip()]
     require(len(paths) == 1, f"Ambiguous compiled path for {name}")
@@ -68,7 +78,12 @@ def resolve_xml_resource(reference: str | None, expected_name: str) -> str:
 
 manifest = ET.fromstring(run("apkanalyzer", "manifest", "print", apk))
 android = "{http://schemas.android.com/apk/res/android}"
-require(manifest.get("package") == "dev.mend.foundation", "Unexpected application ID")
+require(manifest.get("package") == application_id, "Unexpected application ID")
+if args.verification:
+    require(
+        "application-label:'Mend Verification'" in run("aapt2", "dump", "badging", apk).splitlines(),
+        "Unexpected verification application label",
+    )
 permissions = {
     element.get(android + "name")
     for element in manifest
@@ -97,10 +112,10 @@ in_app_package = False
 for line in resource_dump.splitlines():
     package_match = re.fullmatch(r"Package name=(\S+) id=(?:0x)?[0-9a-fA-F]+", line.strip())
     if package_match:
-        in_app_package = package_match.group(1) == "dev.mend.foundation"
+        in_app_package = package_match.group(1) == application_id
         continue
     resource_match = re.fullmatch(
-        r"\s*resource (0x[0-9a-fA-F]{8}) (?:dev\.mend\.foundation:)?xml/([A-Za-z0-9_]+)\s*",
+        rf"\s*resource (0x[0-9a-fA-F]{{8}}) (?:{re.escape(application_id)}:)?xml/([A-Za-z0-9_]+)\s*",
         line,
     )
     if in_app_package and resource_match:

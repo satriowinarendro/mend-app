@@ -24,7 +24,6 @@ export function M1Provider({
   const [store] = useState(() =>
     createM1Store({ read: readM1State, apply: applyM1Command }),
   );
-  const [attempt, setAttempt] = useState(0);
   const snapshot = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -33,7 +32,7 @@ export function M1Provider({
 
   useEffect(() => {
     void store.initialize();
-  }, [attempt, store]);
+  }, [store]);
 
   useEffect(() => {
     const dayAndOffset = () => {
@@ -63,7 +62,7 @@ export function M1Provider({
 
   if (snapshot.status !== "ready") {
     const error = snapshot.status === "unavailable" ? snapshot.error : null;
-    return <>{fallback(error, () => setAttempt((value) => value + 1))}</>;
+    return <>{fallback(error, () => void store.retry())}</>;
   }
   return (
     <StoreContext.Provider value={store}>{children}</StoreContext.Provider>

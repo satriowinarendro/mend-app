@@ -54,6 +54,16 @@ MEND_ANDROID_ARCHITECTURES=arm64-v8a,x86_64 scripts/build-cloud-apk.sh
 
 To build a different committed revision, pass its ref as the first argument. Report the ABI set with the artifact. This build does not test install, SQLCipher behavior, offline restart, storage recovery or notifications because no Android emulator or physical-device tests have run. It does not use production signing, EAS, a store, Vercel or any deployment service.
 
+For a separate, side-by-side diagnostic install, set the verification variant explicitly.
+
+```bash
+MEND_BUILD_VARIANT=verification scripts/build-cloud-apk.sh
+```
+
+This variant uses the application ID `dev.mend.foundation.verification` and the launcher label **Mend Verification**. It keeps the release privacy restrictions and SQLCipher configuration. The APK audit accepts this ID only when the build passes `--verification`. The default build retains `dev.mend.foundation`.
+
+Each Cloud build generates and deletes a new disposable signer. A later build cannot update an earlier install signed by a different key, including a previous verification install. Keep existing installs and their data intact. For repeatable in-place updates, arrange an owner-controlled signing key and a separately reviewed signing workflow before distributing builds.
+
 ## Gradle resources
 
 The default profile uses two Gradle workers, a 2 GiB Gradle heap, 768 MiB metaspace, a 512 MiB Kotlin daemon heap and two active JVM processors. Gradle parallel execution is disabled. Native CMake and make parallelism default to two jobs. The build applies these settings to its child processes only.

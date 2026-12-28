@@ -8,6 +8,11 @@ source "$repo_root/scripts/cloud-android-env.sh"
 ref="${1:-HEAD}"
 commit="$(git -C "$repo_root" rev-parse --verify --end-of-options "${ref}^{commit}")"
 short_commit="${commit:0:12}"
+build_variant="${MEND_BUILD_VARIANT:-}"
+if [[ -n "$build_variant" && "$build_variant" != "verification" ]]; then
+  echo 'MEND_BUILD_VARIANT must be unset or verification for Cloud APK builds.' >&2
+  exit 2
+fi
 gradle_workers="${MEND_GRADLE_WORKERS:-2}"
 gradle_jvm_args="${MEND_GRADLE_JVM_ARGS:--Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2}"
 if [[ ! "$gradle_workers" =~ ^[1-9][0-9]*$ ]]; then
@@ -51,7 +56,11 @@ source_dir="$work_dir/source"
 mkdir "$source_dir"
 git -C "$repo_root" archive --format=tar "$commit" | tar -xf - -C "$source_dir"
 cd "$source_dir"
-unset MEND_BUILD_VARIANT
+if [[ "$build_variant" == "verification" ]]; then
+  export MEND_BUILD_VARIANT=verification
+else
+  unset MEND_BUILD_VARIANT
+fi
 npm ci --no-audit --no-fund --cache "$work_dir/npm-cache"
 rm -rf "$work_dir/npm-cache"
 
@@ -127,7 +136,11 @@ fi
 
 apk="$source_dir/android/app/build/outputs/apk/release/app-release.apk"
 test -f "$apk"
-python3 "$source_dir/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore"
+if [[ "$build_variant" == "verification" ]]; then
+  python3 "$source_dir/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore" --verification
+else
+  python3 "$source_dir/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore"
+fi
 python3 - "$apk" "$architectures" <<'PY'
 import sys
 import zipfile
@@ -146,6 +159,10 @@ print("APK native ABIs: " + ", ".join(sorted(actual)))
 PY
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+artifact_prefix=mend
+if [[ "$build_variant" == "verification" ]]; then
+  artifact_prefix=mend-verification
+fi
 artifact_stage="$(mktemp "$artifact_root/.mend-${short_commit}.XXXXXXXX.apk.part")"
 cp "$apk" "$artifact_stage"
 chmod 0644 "$artifact_stage"
@@ -153,9 +170,9 @@ artifact_sha256="$(sha256sum "$artifact_stage" | awk '{print $1}')"
 suffix=0
 while :; do
   if [[ "$suffix" -eq 0 ]]; then
-    artifact="$artifact_root/mend-${short_commit}-${timestamp}-$$.apk"
+    artifact="$artifact_root/${artifact_prefix}-${short_commit}-${timestamp}-$$.apk"
   else
-    artifact="$artifact_root/mend-${short_commit}-${timestamp}-$$-$suffix.apk"
+    artifact="$artifact_root/${artifact_prefix}-${short_commit}-${timestamp}-$$-$suffix.apk"
   fi
   if ln "$artifact_stage" "$artifact" 2>/dev/null; then
     rm -f "$artifact_stage"

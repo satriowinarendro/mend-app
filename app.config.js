@@ -4,12 +4,18 @@ const config = require("./app.json").expo;
 // and permissions unrelated to the offline product.
 module.exports = () => ({
   ...config,
+  name:
+    process.env.MEND_BUILD_VARIANT === "verification"
+      ? "Mend Verification"
+      : config.name,
   android: {
     ...config.android,
     package:
       process.env.MEND_BUILD_VARIANT === "development"
         ? "dev.mend.foundation.dev"
-        : config.android.package,
+        : process.env.MEND_BUILD_VARIANT === "verification"
+          ? "dev.mend.foundation.verification"
+          : config.android.package,
     blockedPermissions:
       process.env.MEND_BUILD_VARIANT === "development"
         ? []

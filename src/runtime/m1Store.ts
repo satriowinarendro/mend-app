@@ -13,6 +13,7 @@ type Repository = {
 const STORAGE_ERROR =
   "Protected storage is unavailable. Your existing data has not been replaced. Try again.";
 const SAVE_ERROR = "The change could not be saved. Please try again.";
+const RETRY_FAILURE_FEEDBACK_MS = 500;
 
 export function createM1Store(repository: Repository) {
   let snapshot: M1Snapshot = { status: "loading", state: null, error: null };
@@ -34,14 +35,22 @@ export function createM1Store(repository: Repository) {
     }
   }
 
-  async function initialize() {
+  async function open(showRetryFeedback: boolean) {
     if (busy) return;
     busy = true;
+    const startedAt = Date.now();
     publish({ status: "loading", state: null, error: null });
     try {
       const state = await repository.read();
       publish({ status: "ready", state, error: null });
     } catch {
+      // A fast failure can otherwise be batched with the loading state, making
+      // an explicit retry look like the button did nothing. Keep the existing
+      // loading gate visible briefly on failure. Successful opens proceed at once.
+      const elapsed = Math.max(0, Date.now() - startedAt);
+      const remaining = RETRY_FAILURE_FEEDBACK_MS - elapsed;
+      if (showRetryFeedback && remaining > 0)
+        await new Promise<void>((resolve) => setTimeout(resolve, remaining));
       publish({ status: "unavailable", state: null, error: STORAGE_ERROR });
     } finally {
       finish();
@@ -97,7 +106,9 @@ export function createM1Store(repository: Repository) {
         listeners.delete(listener);
       };
     },
-    initialize,
+    initialize: () => open(false),
+    retry: () =>
+      snapshot.status === "unavailable" ? open(true) : Promise.resolve(),
     refresh,
     dispatch,
   };

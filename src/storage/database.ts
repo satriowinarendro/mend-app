@@ -4,6 +4,7 @@ import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import { storageAction } from "./storageState";
 import { migrateDatabase } from "./migrations";
+import { databaseFileDirectoryUri } from "./databasePath";
 
 const DATABASE = "foundation.db";
 const KEY = "foundation.database.key";
@@ -57,10 +58,12 @@ async function connect(
 async function openProtectedDatabase(): Promise<SQLite.SQLiteDatabase> {
   const marker = await SecureStore.getItemAsync(MARKER);
   let key = await SecureStore.getItemAsync(KEY);
-  const baseExists = new File(SQLite.defaultDatabaseDirectory, DATABASE).exists;
+  const directoryUri = databaseFileDirectoryUri(
+    SQLite.defaultDatabaseDirectory,
+  );
+  const baseExists = new File(directoryUri, DATABASE).exists;
   const sidecarExists = ["-wal", "-shm", "-journal"].some(
-    (suffix) =>
-      new File(SQLite.defaultDatabaseDirectory, DATABASE + suffix).exists,
+    (suffix) => new File(directoryUri, DATABASE + suffix).exists,
   );
   const action = storageAction(marker, key, baseExists, sidecarExists);
   if (action === "create") {
