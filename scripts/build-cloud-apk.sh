@@ -7,13 +7,47 @@ if [[ -n "$build_variant" && "$build_variant" != "verification" ]]; then
   exit 2
 fi
 
+strict=0
+review_ui=0
+ref=""
+for argument in "$@"; do
+  case "$argument" in
+    --strict) strict=1 ;;
+    --ui) review_ui=1 ;;
+    --help|-h)
+      echo 'Usage: scripts/build-cloud-apk.sh [--strict] [--ui] [commit]'
+      echo 'The default is a diagnostic build. --strict fails on Expo compatibility errors.'
+      echo '--ui runs the browser checks and saves evidence for visual review.'
+      exit 0 ;;
+    -*) echo "Unknown option: $argument" >&2; exit 2 ;;
+    *)
+      if [[ -n "$ref" ]]; then
+        echo 'Provide at most one commit.' >&2
+        exit 2
+      fi
+      ref="$argument" ;;
+  esac
+done
+ref="${ref:-HEAD}"
+if [[ "$strict" -eq 1 && -n "$build_variant" ]]; then
+  echo 'Strict pre-push verification requires MEND_BUILD_VARIANT to be unset. Unset it to verify the canonical app ID.' >&2
+  exit 2
+fi
+
 repo_root="$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/cloud-android-env.sh
 source "$repo_root/scripts/cloud-android-env.sh"
 
-ref="${1:-HEAD}"
 commit="$(git -C "$repo_root" rev-parse --verify --end-of-options "${ref}^{commit}")"
 short_commit="${commit:0:12}"
+if [[ "$review_ui" -eq 1 && -n "${MEND_CHROMIUM_EXECUTABLE:-}" ]]; then
+  if [[ ! -x "$MEND_CHROMIUM_EXECUTABLE" ]]; then
+    echo "Chromium executable is not executable: $MEND_CHROMIUM_EXECUTABLE" >&2
+    exit 2
+  fi
+  MEND_CHROMIUM_EXECUTABLE="$(cd "$(dirname "$MEND_CHROMIUM_EXECUTABLE")" && pwd -P)/$(basename "$MEND_CHROMIUM_EXECUTABLE")"
+  export MEND_CHROMIUM_EXECUTABLE
+fi
 gradle_workers="${MEND_GRADLE_WORKERS:-2}"
 gradle_jvm_args="${MEND_GRADLE_JVM_ARGS:--Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2}"
 if [[ ! "$gradle_workers" =~ ^[1-9][0-9]*$ ]]; then
@@ -31,11 +65,19 @@ cloud_android_prepare_java
 "$repo_root/scripts/check-cloud-android.sh"
 
 work_root="${MEND_WORK_ROOT:-$(dirname "$repo_root")/mend-build-work}"
-artifact_root="${MEND_ARTIFACT_DIR:-/workspace/mend-artifacts}"
+artifact_root="$MEND_ARTIFACT_DIR"
 mkdir -p "$work_root" "$artifact_root"
 # Resolve caller-relative paths before changing into the archived checkout.
 work_root="$(cd -- "$work_root" && pwd -P)"
 artifact_root="$(cd -- "$artifact_root" && pwd -P)"
+if [[ "$review_ui" -eq 1 ]]; then
+  ui_artifact_root="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${MEND_UI_ARTIFACT_DIR:-$(dirname "$artifact_root")/mend-ui-artifacts}")"
+  case "$ui_artifact_root" in
+    "$artifact_root"|"$artifact_root"/*)
+      echo 'MEND_UI_ARTIFACT_DIR must be outside the APK artifact directory.' >&2
+      exit 2 ;;
+  esac
+fi
 work_dir="$(mktemp -d "$work_root/mend-${short_commit}.XXXXXXXX")"
 artifact_stage=""
 cleanup() {
@@ -62,11 +104,33 @@ if [[ "$build_variant" == "verification" ]]; then
 else
   unset MEND_BUILD_VARIANT
 fi
+echo 'Installing locked JavaScript dependencies.'
 npm ci --no-audit --no-fund --cache "$work_dir/npm-cache"
 rm -rf "$work_dir/npm-cache"
 
+if [[ "$review_ui" -eq 1 ]]; then
+  echo 'Checking the local Chromium installation.'
+  node <<'NODE'
+const { chromium } = require("playwright");
+chromium
+  .launch({
+    headless: true,
+    executablePath: process.env.MEND_CHROMIUM_EXECUTABLE || undefined,
+  })
+  .then((browser) => browser.close())
+  .catch((error) => {
+    console.error(error);
+    console.error(
+      "Install the pinned browser with npx playwright install chromium, or set MEND_CHROMIUM_EXECUTABLE.",
+    );
+    process.exitCode = 1;
+  });
+NODE
+fi
+
 # Keep the locked SDK packages for this diagnostic artifact. Report live patch
 # drift, but do not modify package.json or package-lock.json.
+echo 'Checking live Expo compatibility.'
 compatibility_log="$work_dir/expo-install-check.log"
 set +e
 npx expo install --check >"$compatibility_log" 2>&1
@@ -75,17 +139,35 @@ set -e
 if [[ "$compatibility_status" -eq 0 ]]; then
   echo 'Expo install check passed.'
 else
-  echo "Expo install check exited $compatibility_status; continuing with the unchanged lockfile for this diagnostic build:"
   cat "$compatibility_log"
+  if [[ "$strict" -eq 1 ]]; then
+    echo "Expo install check failed ($compatibility_status). Strict verification stopped." >&2
+    exit "$compatibility_status"
+  fi
+  echo "Expo install check exited $compatibility_status; continuing with the unchanged lockfile for this diagnostic build."
 fi
 
+echo 'Running host checks.'
 npm run typecheck
 npm run lint
 npm run format:check
 npm test
 if [[ -f scripts/check-reminders.sh ]]; then
   bash scripts/check-reminders.sh
+elif [[ "$strict" -eq 1 ]]; then
+  echo 'Strict verification requires scripts/check-reminders.sh.' >&2
+  exit 1
 fi
+if [[ "$review_ui" -eq 1 ]]; then
+  echo 'Running browser verification.'
+  MEND_UI_SOURCE_COMMIT="$commit" MEND_UI_OUTPUT_DIR="$work_dir/ui" npm run verify:ui
+  mkdir -p "$ui_artifact_root"
+  ui_evidence="$(mktemp -d "$ui_artifact_root/ui-${short_commit}.XXXXXXXX")"
+  cp -a "$work_dir/ui/." "$ui_evidence/"
+  echo "UI evidence: $ui_evidence"
+  echo 'Review the screenshots and interactions before pushing. Android device checks remain separate.'
+fi
+echo 'Generating and signing the disposable Android project.'
 npx expo prebuild --platform android --clean --no-install
 bash scripts/prepare-verification.sh
 # Gradle daemons also read the generated project properties. Nothing is written
@@ -126,15 +208,26 @@ gradle_args=(
   "-PreactNativeArchitectures=$architectures"
 )
 gradle_log="$work_dir/gradle-build.log"
+gradle_runner=()
+if [[ "${MEND_CPU_AFFINITY:-1}" != 0 ]] && command -v taskset >/dev/null; then
+  available_cpus="$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))' 2>/dev/null || true)"
+  if [[ -n "$available_cpus" ]] && taskset -c "$available_cpus" true 2>/dev/null; then
+    gradle_runner=(taskset -c "$available_cpus")
+  fi
+fi
+echo 'Compiling the Android release APK. This can take many minutes.'
+echo "Gradle log: $gradle_log"
 set +e
-(cd android && ./gradlew "${gradle_args[@]}") >"$gradle_log" 2>&1
+(cd android && "${gradle_runner[@]}" ./gradlew "${gradle_args[@]}") >"$gradle_log" 2>&1
 gradle_status=$?
 set -e
 tail -n 160 "$gradle_log"
 if [[ "$gradle_status" -ne 0 ]]; then
+  echo "Android Gradle build failed ($gradle_status)." >&2
   exit "$gradle_status"
 fi
 
+echo 'Auditing the packaged APK.'
 apk="$source_dir/android/app/build/outputs/apk/release/app-release.apk"
 test -f "$apk"
 if [[ "$build_variant" == "verification" ]]; then

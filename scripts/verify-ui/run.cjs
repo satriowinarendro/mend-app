@@ -11,7 +11,32 @@ const { checkCapacity } = require("./capacity-checks.cjs");
 const { checkBrowse } = require("./browse-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
-const output = path.join(root, "test-output/ui");
+const output = process.env.MEND_UI_OUTPUT_DIR
+  ? path.resolve(process.env.MEND_UI_OUTPUT_DIR)
+  : path.join(root, "test-output/ui");
+
+function sourceProvenance() {
+  const commit = process.env.MEND_UI_SOURCE_COMMIT;
+  if (commit !== undefined) {
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit)) {
+      throw new Error("MEND_UI_SOURCE_COMMIT must be a full Git commit hash.");
+    }
+    // The build wrapper supplies a clean, committed Git archive.
+    return { revision: commit, workingTreeChanged: false };
+  }
+  return {
+    revision: execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim(),
+    workingTreeChanged: Boolean(
+      execFileSync("git", ["status", "--porcelain"], {
+        cwd: root,
+        encoding: "utf8",
+      }).trim(),
+    ),
+  };
+}
 const adapters = {
   "react-native": "react-native.js",
   "expo-image": "image.jsx",
@@ -461,6 +486,7 @@ async function checkArtworkContrast(heading) {
 }
 
 async function main() {
+  const provenance = sourceProvenance();
   await fs.mkdir(output, { recursive: true });
   const manifest = path.join(output, "run.json");
   await fs.rm(manifest, { force: true });
@@ -528,16 +554,7 @@ async function main() {
       JSON.stringify(
         {
           date: new Date().toISOString(),
-          revision: execFileSync("git", ["rev-parse", "HEAD"], {
-            cwd: root,
-            encoding: "utf8",
-          }).trim(),
-          workingTreeChanged: Boolean(
-            execFileSync("git", ["status", "--porcelain"], {
-              cwd: root,
-              encoding: "utf8",
-            }).trim(),
-          ),
+          ...provenance,
           browser: browser.version(),
           scenarios: scenarios.map(
             ([screen, width, height, scale]) =>
@@ -597,7 +614,7 @@ async function main() {
     console.log(
       "PASS replacement cancel, search → detail → back, pause visibility, Plans navigation and editor validation, discard and save",
     );
-    console.log("Screenshots:", path.relative(root, output));
+    console.log("Screenshots:", output);
     console.log(
       "Browser-only validation. Native tabs, safe areas, storage and Android behavior remain unverified.",
     );

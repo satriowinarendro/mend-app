@@ -22,49 +22,30 @@ Use synthetic fixtures. Include acceptance IDs and relevant tests with changes. 
 
 ## Local verification before every push
 
-The GitHub Actions workflow definition was removed to avoid hosted billing. Run the equivalent checks locally before pushing any change. Run from the repository root with Node 24.24.0, npm 11.21.3, JDK 21, and Android SDK platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1. Put Android command-line tools and the pinned build-tools directory containing aapt2, apkanalyzer and apksigner on PATH. Use a disposable checkout for native generation.
+The GitHub Actions workflow definition was removed to avoid hosted billing. Run verification locally from the repository root. The build script archives the selected committed revision, so commit the changes to be checked first. It never builds uncommitted edits.
 
-For changes affecting screens, navigation or actions, text, layout, theme, assets or accessibility, run the browser visual check after the host checks and inspect the rendered screenshots and flows. Follow the [visual review procedure](docs/development/WORKFLOW.md#visual-and-navigation-review). Pure backend changes need no browser check unless they affect a visible flow. Record the revision, viewport and text sizes, checks, results and artifact location. Browser and host route results leave installed Android checks pending.
-
-For every UI change, identify the approved design source and compare the rendered result and interactions against it. If a deviation is necessary, request user approval before implementing it. Do not make silent substitutions.
+Set up the pinned toolchain once per workspace. Review Android SDK license prompts interactively.
 
 ```bash
-(
-set -e
-unset MEND_BUILD_VARIANT
-node --version
-npm --version
-java -version
-npm ci
-npx expo install --check
-npm run typecheck
-npm run lint
-npm run format:check
-npm test
-bash scripts/check-reminders.sh
-)
+scripts/setup-cloud-android.sh
 ```
 
-For applicable UI changes, run `npm run verify:ui` and review its output before continuing. See the workflow for Chromium setup and evidence requirements. Then continue the Android checks in the same disposable checkout.
+The script discovers retained sibling toolchain, cache, Gradle and artifact directories in this workspace. Existing installations and explicit environment overrides are supported. See the [Cloud Android guide](docs/development/CLOUD_ANDROID_BUILD.md) for paths, pins and resource settings.
 
-```bash
-(
-set -e
-unset MEND_BUILD_VARIANT
-sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
-command -v apkanalyzer
-command -v apksigner
-command -v aapt2
-npx expo prebuild --platform android --clean --no-install
-bash scripts/prepare-verification.sh
-(cd android && ./gradlew :app:assembleRelease --no-daemon --console=plain)
-python3 scripts/audit-apk.py android/app/build/outputs/apk/release/app-release.apk android/app/debug.keystore
-)
-```
+| Purpose | Command |
+|---|---|
+| Diagnostic APK, with Expo compatibility warnings recorded | `scripts/build-cloud-apk.sh` |
+| Strict pre-push host and Android build checks | `scripts/build-cloud-apk.sh --strict` |
+| Strict checks including browser verification for UI changes | `scripts/build-cloud-apk.sh --strict --ui` |
+| Separate verification application ID | `MEND_BUILD_VARIANT=verification scripts/build-cloud-apk.sh` |
 
-The preparation script uses a disposable signer only in generated Android files. Never use it for a pilot or production build. Keep generated files, private records and keys out of Git. Share only sanitized verification results in public pull requests. For a failed or unavailable check, record the exact command, blocker and unverified scope. Never report a blocked build or APK audit as passed. Fix and rerun before a normal push. If the user explicitly authorizes a push with a blocker, report the exception and preserve the hold on release verification.
+An optional commit follows the flags. Strict mode stops on a failed live Expo compatibility check. Both modes use the lockfile, run TypeScript, lint, formatting, Jest and reminder checks, generate Android cleanly, build with a disposable signer, and audit the APK. The strict command requires `MEND_BUILD_VARIANT` to be unset and verifies the canonical app ID. The default ABI is `arm64-v8a` for this workspace. Use `MEND_ANDROID_ARCHITECTURES` for additional ABI coverage when required and record the set actually checked.
 
-The [Codex Cloud Android workflow](docs/development/CLOUD_ANDROID_BUILD.md) provides a separate diagnostic build and owner-only APK retrieval process. It does not replace this pre-push verification contract.
+For changes affecting screens, navigation or actions, text, layout, theme, assets or accessibility, add `--ui` to the strict command. Inspect the saved screenshots and flows using the [visual review procedure](docs/development/WORKFLOW.md#visual-and-navigation-review). Identify the approved design source and compare the rendered result and interactions against it. Request user approval before implementing a necessary deviation. Pure backend changes need no browser run unless they affect a visible flow. Record the revision, viewport, text sizes, checks, results and evidence location. The browser check requires an existing Playwright Chromium or an executable selected with `MEND_CHROMIUM_EXECUTABLE`.
+
+The script uses Node 24.24.0, npm 11.21.3, JDK 21.0.13.1, Android platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1. It checks the pinned installation before building. Native compilation can take substantial time and disk space. The temporary signer is for disposable verification only. Never use it for pilot or production builds. Keep generated files, private records and keys out of Git.
+
+Browser and host route results leave installed Android checks pending. Verify system Back, native tabs, keyboard behavior, system font scaling, TalkBack, safe areas, SQLite and app-switcher privacy on Android as applicable. Record the device, OS and build separately. Record the exact command, blocker and unverified scope for any failed or unavailable check. Fix and rerun before a normal push. An explicit owner deferral must preserve the release hold. Share only sanitized verification results in public pull requests.
 
 ## Delegation and review
 
