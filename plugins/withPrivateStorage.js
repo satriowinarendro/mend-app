@@ -1,6 +1,7 @@
 const {
   AndroidConfig,
   withAndroidManifest,
+  withMainActivity,
   withDangerousMod,
 } = require("expo/config-plugins");
 const fs = require("node:fs/promises");
@@ -22,6 +23,27 @@ const exclusions = domains
   .join("\n");
 
 module.exports = function withPrivateStorage(config) {
+  config = withMainActivity(config, (mod) => {
+    const activity = mod.modResults;
+    if (activity.language !== "kt") {
+      throw new Error("Mend privacy protection requires a Kotlin MainActivity");
+    }
+    const flag =
+      "window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)";
+    if (!activity.contents.includes(flag)) {
+      const anchor = "    super.onCreate(null)";
+      if (!activity.contents.includes(anchor)) {
+        throw new Error(
+          "MainActivity onCreate changed. Review FLAG_SECURE placement.",
+        );
+      }
+      activity.contents = activity.contents.replace(
+        anchor,
+        `    ${flag}\n${anchor}`,
+      );
+    }
+    return mod;
+  });
   config = withAndroidManifest(config, (mod) => {
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(
       mod.modResults,

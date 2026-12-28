@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.mend.reminders'
+version = '0.1.0'
+
+android {
+  namespace 'dev.mend.reminders'
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}

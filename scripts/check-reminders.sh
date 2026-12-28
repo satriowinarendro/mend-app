@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+temporary_directory=$(mktemp -d)
+trap 'rm -rf "$temporary_directory"' EXIT
+javac -d "$temporary_directory" \
+  modules/mend-reminders/android/src/main/java/dev/mend/reminders/ReminderGate.java \
+  scripts/tests/ReminderGateTest.java
+java -cp "$temporary_directory" ReminderGateTest
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*.py'

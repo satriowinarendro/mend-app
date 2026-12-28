@@ -1,0 +1,45 @@
+import { useCallback, useMemo } from "react";
+import { useRouter } from "expo-router";
+
+export type M1Route =
+  | "today"
+  | "practices"
+  | "discover"
+  | "catalog"
+  | "detail"
+  | "pause"
+  | "day"
+  | "restore";
+export type M1Params = {
+  id?: string;
+  slot?: number;
+};
+
+export function useM1Navigation(setupComplete: boolean) {
+  const router = useRouter();
+  const navigate = useCallback(
+    (route: M1Route, params?: M1Params) => {
+      if (route === "today") {
+        if (setupComplete) router.navigate("/today");
+        return;
+      }
+      const screenParams = {
+        screen: route,
+        ...(params?.id ? { id: params.id } : {}),
+        ...(params?.slot !== undefined ? { slot: String(params.slot) } : {}),
+      };
+      if (setupComplete)
+        router.push({ pathname: "/[screen]", params: screenParams });
+      else if (["discover", "catalog", "detail", "restore"].includes(route)) {
+        router.push({ pathname: "/setup/[screen]", params: screenParams });
+      }
+    },
+    [router, setupComplete],
+  );
+  const back = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else if (setupComplete) router.replace("/today");
+    else router.replace("/welcome");
+  }, [router, setupComplete]);
+  return useMemo(() => ({ navigate, back }), [navigate, back]);
+}

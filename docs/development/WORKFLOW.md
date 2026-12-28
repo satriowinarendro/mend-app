@@ -4,7 +4,7 @@ This workflow applies to Mend v0.1. Introduce checks with the code they verify, 
 
 **Decision.** Use one Expo application, npm and short-lived pull requests. Run verification and disposable Android builds locally. GitHub Actions definitions are disabled to avoid hosted billing. Keep pilot and production signing local under the owner's control. Publishing stays manual. The [distribution plan](DISTRIBUTION.md) covers store accounts separately.
 
-The [Codex Cloud Android workflow](CLOUD_ANDROID_BUILD.md) documents a repeatable, local diagnostic build and an authenticated, owner-only APK download. It does not upload artifacts or substitute for the pre-push verification below.
+The [Codex Cloud Android workflow](CLOUD_ANDROID_BUILD.md) documents the local build script, strict pre-push checks and an authenticated, owner-only APK download. It does not upload artifacts.
 
 ## A change from start to finish
 
@@ -27,13 +27,23 @@ A passing check does not distribute a binary. A candidate starts from a reviewed
 
 The [required engineering guidance](REQUIRED_SKILLS.md) informs package ownership, native generation and development builds. Build tools may need network access to restore dependencies. The installed release app must work offline with no internet permission.
 
-The pinned Expo skill now routes Expo commands through its unpinned `@latest` agent CLI. The Cloud diagnostic script uses the Expo CLI installed by `npm ci` from the checked-in lockfile. This keeps build inputs repeatable. The script does not use EAS, remote builds or uploads.
+The pinned Expo skill now routes Expo commands through its unpinned `@latest` agent CLI. The build script uses the Expo CLI installed by `npm ci` from the checked-in lockfile. This keeps build inputs repeatable. The script does not use EAS, remote builds or uploads.
 
 ## Local verification contract
 
-Run the commands in [AGENTS.md](../../AGENTS.md#local-verification-before-every-push) from a disposable checkout before every push. Install from the lockfile, check Expo compatibility, run TypeScript, lint, formatting and tests, generate Android cleanly, build the release-like APK with the disposable signer and audit the packaged output. Record commands, results and the commit checked. A blocked check remains unverified. Build tools may require network access to resolve dependencies.
+Run `scripts/build-cloud-apk.sh --strict` from the repository root before every push. Add `--ui` for applicable changes and review the resulting evidence. The script archives the committed revision into a disposable checkout. See [AGENTS.md](../../AGENTS.md#local-verification-before-every-push) for setup and coverage. Install from the lockfile, check Expo compatibility, run TypeScript, lint, formatting and tests, perform the applicable [visual and navigation review](#visual-and-navigation-review), generate Android cleanly, build the release-like APK with the disposable signer and audit the packaged output. Record commands, results and the commit checked. A blocked check remains unverified. Build tools may require network access to resolve dependencies.
 
 Review documentation links and acceptance IDs when changing specifications. Catalog inputs, bundled art, native code, migrations, plugins, lockfiles and tests require full verification. Preserve historical answer meanings and version changes to question semantics. Add tests with each feature. Keep [D01–D17](DATABASE_TESTS.md), [S01–S08](../architecture/STATE_MANAGEMENT.md#acceptance-checks) and [N01–N14](NOTIFICATION_TESTS.md) mapped to their actual test environments. Host tests cannot certify Android encryption, reboot or notification delivery.
+
+## Visual and navigation review
+
+For changes affecting screens, navigation or actions, user-facing text, layout, theme, assets or accessibility, run `scripts/build-cloud-apk.sh --strict --ui` and inspect its evidence. For a standalone browser check in a normal checkout, run `npm run verify:ui` after the host checks. Pure backend changes need no browser run unless they affect a visible flow. Use synthetic fixtures. Install Chromium with `npx playwright install chromium` when needed, or set `MEND_CHROMIUM_EXECUTABLE` to an available Chromium executable. Standalone screenshots are written to the ignored local `test-output/ui/` directory. The build wrapper saves its screenshots and manifest under the separate `mend-ui-artifacts` directory by default and prints the path. Keep screenshots outside Git and share only sanitized evidence.
+
+The browser renders source components with host adapters and fixtures. Inspect the generated screenshots at the reported viewport and text sizes. Compare changed screens with the relevant [approved design](../design/INDEX.md) and neighboring flows. Exercise entry, actions and Back through each affected route. Check the expected destination, return focus and scroll position, visible labels and 48 dp touch targets where observable. Review pause and privacy behavior when relevant. Fix failures and repeat the affected flow and its neighbors.
+
+Run the host Expo Router tests with `npm test` for route guards and navigation state. Record the revision, command, viewport and text sizes, routes and checks inspected, result, and screenshot location. Record failures or blocked checks with their cause and remaining scope. A screenshot alone cannot establish accessibility or navigation behavior.
+
+Browser component renders and host router tests leave installed Android checks pending. Verify system Back, native tabs, keyboard behavior, system font scaling, TalkBack, safe areas, SQLite and app-switcher privacy on Android as applicable. Record the device, OS and build separately. The existing Android pre-push and release checks still apply. An explicit owner deferral must be recorded with the outstanding evidence and release hold.
 
 ## Android variants and privacy
 

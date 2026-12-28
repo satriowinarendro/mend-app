@@ -1,6 +1,6 @@
 # Test strategy
 
-**Planning only.** No native tests have run. The browser [walkthrough](VALIDATION.md) is design evidence. Use synthetic fixtures in all verification, including upgrade and recovery. Record one result against multiple IDs when the same exercise genuinely checks each expected result. Keep distinct assertions visible.
+The browser [walkthrough](VALIDATION.md) and component renders provide design evidence. Installed Android checks require separate evidence. Use synthetic fixtures in all verification, including upgrade and recovery. Record one result against multiple IDs when the same exercise genuinely checks each expected result. Keep distinct assertions visible.
 
 ## What runs where
 
@@ -8,12 +8,14 @@
 |---|---|---|
 | Jest with injected clock, zone, permissions and IDs | Every app PR | Recurrence, ordering, grouping, pause precedence, question eligibility, date boundaries and summaries. Compare all four capacity values with identical inputs. |
 | React Native Testing Library with deferred repository responses | Every relevant screen change | Accessible names, user actions, draft races, loading and error states. Run the same fast suite locally. |
+| Host Expo Router tests under `npm test` | Changes to routes, guards or navigation | Check route destinations, guards and navigation state in the host environment. |
+| Browser source-component review with `npm run verify:ui` | Changes affecting screens, navigation or actions, text, layout, theme, assets or accessibility | Inspect fixture screenshots and exercise affected entry and Back flows. Record viewport, text sizes and artifacts using the [visual review procedure](WORKFLOW.md#visual-and-navigation-review). |
 | Android integration tests using disposable app data | When the affected adapter lands or changes, again at M6 | Real SQLCipher, migration and recovery behavior, key access, receiver decisions and lifecycle. Test-only failure controls stay out of the signed pilot artifact. |
 | End-to-end journeys on an installed app | Start manually. Automate the stable, repeated paths by M6 where useful. | Routing, persistence across screens and upgrades. Use the six journeys below. |
 | Physical phone and human review | Before pilot and after signing, permissions, safety or UI changes | Offline launch, lock and recents, actual notification delivery, TalkBack, large text, perceived pressure and comprehension. |
 | Local verification and artifact inspection | Commission checks, then inspect each candidate | Build inputs, correct identity and signing, absence of prohibited permissions, packaged assets and transfer exclusions. |
 
-[Expo Jest](https://docs.expo.dev/develop/unit-testing/) mocks native SDK behavior. [React Native testing guidance](https://reactnative.dev/docs/testing-overview) explains the limits of component tests. Follow the [repository guidance](REQUIRED_SKILLS.md) for the native client, derived state, navigation and virtualized lists. Use [Maestro](https://docs.maestro.dev/get-started/supported-platform/react-native) locally only for stable journeys. A second UI runner, cloud device farm and percentage coverage gate are unnecessary for the first personal build.
+[Expo Jest](https://docs.expo.dev/develop/unit-testing/) mocks native SDK behavior. [React Native testing guidance](https://reactnative.dev/docs/testing-overview) explains the limits of component tests. Follow the [repository guidance](REQUIRED_SKILLS.md) for the native client, derived state, navigation and virtualized lists. Use [Maestro](https://docs.maestro.dev/get-started/supported-platform/react-native) locally only for stable journeys. Browser renders and host router tests cannot establish system Back, native tabs, keyboard behavior, system font scaling, TalkBack, safe areas, SQLite or app-switcher privacy on an installed Android build.
 
 ## Engineering coverage map
 
@@ -86,6 +88,8 @@ Use synthetic parent and child rows in a native Android build. Repeat on a cold 
 Record device and library versions, constraint result, operation order and final fixture counts. Keep keys and row contents out of evidence.
 
 ## Example evidence record
+
+For a visual review, record the tested revision, `npm run verify:ui` result, viewport and text sizes, entry and Back paths, expected and observed screens, focus and scroll behavior, labels and observable target sizes, and the local screenshot directory. Note failures, blocked checks and remaining Android coverage. Keep screenshots synthetic and out of Git.
 
 | Field | Planning example |
 |---|---|
