@@ -199,6 +199,20 @@ The storage and retry correction landed in `3861b4c`. The build source is `54815
 
 The audited artifact is `mend-verification-54815a589e5f-20261228T081057Z-7.apk` with SHA-256 `c0d348a46dd69370d02693b70867b9494d5c189b4cd0155fae1841f1417d42de`. The artifact and disposable signer are excluded from Git. The signer is unsuitable for pilot or production distribution.
 
+## E3b · First explicit plan reminder · 28 December 2026
+
+The owner approved exact timing for explicitly timed plan reminders and removal of Mend quiet hours for v0.1. The first slice supports a future, explicitly activated one-time plan reminder. Existing saved preferences remain dormant until activated. Android exact-alarm special access is separate from notification permission. Generic notifications contain no private plan or journal text. Android DND and channel settings govern interruption. Paused, expired and denied requests retain the plan and show an appropriate inactive status.
+
+The tested app and browser source was `61b0ea3c26c4303762f82c138029bf2c1a93bff4b8aa0461c90b19049aebb9e0`.
+
+| Scope | Observed evidence | Remaining evidence |
+|---|---|---|
+| Host | Live Expo compatibility, TypeScript, lint and formatting checks passed. Jest passed 27 suites and 191 tests. Reminder checks passed 39 Java assertions and 20 Python tests. | Host fixtures cover rules and storage boundaries, not Android delivery or real permission prompts. |
+| Browser | Chromium 158.0.8127.0 passed 16 scenarios and 18 interaction groups at 390 × 844 and 320 × 640 with normal and enlarged text. The viewed Plan editor screenshots matched the provisional images. The clean source manifest is in the private `ui-61b0ea3c26c4.DHaQvTXL` evidence directory. | Browser adapters do not verify Android permission screens, native navigation or notification display. |
+| Android build | Clean verification-variant build completed in 20m 58s with 828 Gradle tasks. The APK audit passed for `arm64-v8a`. The artifact was `mend-verification-61b0ea3c26c4-20261228T135234Z-6.apk` with SHA-256 `fda518929a84de4651f65e3fda619f27d6f985eb10f124b08aa457971931ef3f`. | No installed-device result was observed. Verify the real in-Mend flow, system permission and Settings returns, closed-process delivery, denial, revocation, pause, expiry and cancellation. Record registration, receiver invocation and visible display separately. |
+
+The verification signer is disposable and unsuitable for pilot or production distribution. Broader recurrence, grouping, snooze and recovery remain planned. See [the delivery contract](../architecture/NOTIFICATIONS.md) and [device checks](NOTIFICATION_TESTS.md#first-feasibility-check).
+
 ## Open validation questions
 
 ## Open validation questions
