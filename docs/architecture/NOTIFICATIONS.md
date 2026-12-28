@@ -17,6 +17,10 @@ Connect one explicitly enabled, timed one-time plan reminder to the existing pla
 
 The first slice needs a real installed-Mend test with the app process absent for eligible delivery, denial, revocation, paused, expired and cancelled requests. Host tests cover deterministic rules and state transitions only. Record registration, receiver invocation, visible display and tap behavior separately. No device result is implied by this specification. See [notification checks](../development/NOTIFICATION_TESTS.md#first-feasibility-check).
 
+## Due-relative plan alerts
+
+The plan editor can request one alert at the due time or an elapsed offset before it. Require a dated and timed one-time plan. New plans have no alert by default. Presets and Custom minutes, hours, days or weeks resolve to a single alert instant. Display the resolved time for review. A deadline edit recalculates the relative alert from the new deadline, including across daylight saving changes. Existing absolute reminders retain their saved clock time when the due time changes. Moving the plan to another date uses that date at the saved reminder time. No second alert is scheduled for the deadline. The existing access, pause, expiry and cancellation rules still apply.
+
 ## Broader planned scheduling
 
 The following grouping, recurrence, snooze, transition, general prompt and recovery rules are planned. They are not established by the first one-time slice. General prompt timing and the recurrence horizon still require validation. Explicitly requested timed plan reminders use exact access.

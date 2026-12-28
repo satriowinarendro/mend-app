@@ -27,6 +27,12 @@ The approved three tabs and two Add actions are defined in [navigation](INFORMAT
 
 For the first real reminder slice, use the existing plan reminder controls for a one-time timed reminder. Ask for exact access only after explicit activation and notification permission separately when needed. Return from Android Settings to the same flow. Keep the saved plan and requested time if access is unavailable, with an inactive status and deliberate retry. No new app screen or layout is approved by this decision. See [delivery rules](../architecture/NOTIFICATIONS.md).
 
+### Due-relative plan alerts
+
+Use the existing plan editor and detail flow for one optional local alert per timed, one-time plan. New plans start with no alert. Offer an alert at the due time, presets before it and a Custom amount in minutes, hours, days or weeks. Require a date and time before choosing a relative alert. Show the resolved alert time so the user can review it before saving.
+
+An offset is elapsed time before the deadline. Editing the deadline moves a relative alert by the same amount, including across a clock change. The alert never changes the deadline or records an outcome. Existing absolute reminders keep their saved clock time when the due time changes. Moving the plan to another date follows the existing rule of using that date at the saved reminder time. Keep the existing permission, pause, inactive and retry behavior. This change adds no screen or notification at the deadline unless the chosen alert itself is at the due time.
+
 ## Prototype checks
 
 Use the five-item example. Complete the lunch-prep item, verify the appointment stays visible, then snooze its alert and verify the original deadline. Repeat with four simultaneous items, denied notifications, a contact pause and a recurring promise. Check that Today and the day view agree after each action.

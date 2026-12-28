@@ -213,6 +213,14 @@ The tested app and browser source was `61b0ea3c26c4303762f82c138029bf2c1a93bff4b
 
 The verification signer is disposable and unsuitable for pilot or production distribution. Broader recurrence, grouping, snooze and recovery remain planned. See [the delivery contract](../architecture/NOTIFICATIONS.md) and [device checks](NOTIFICATION_TESTS.md#first-feasibility-check).
 
+The user later reported that the notification from the `61b0ea3` verification APK appeared at the selected reminder time. No separate deadline notification was expected. The report does not establish the OS version, app process state, timing precision or revocation behavior.
+
+## Due-relative plan alerts
+
+The working tree based on `6d722a2` passed the lockfile installation, live Expo compatibility, TypeScript, lint and formatting checks. Jest passed 28 suites and 206 tests. `scripts/check-reminders.sh` passed 39 Java checks and 20 Python tests using the retained JDK.
+
+`npm run verify:ui` passed with Chromium 158.0.8127.0. The review covered the existing flows and reminder selection, custom validation, cancellation, removal, date rollover, moving a plan and editing its reminder. The picker and Custom screenshots were inspected at 390 × 844 with normal text and 320 × 640 at 1.4× text. The local evidence directory is `mend-ui-artifacts/relative-final`. The browser manifest identifies the working tree as changed. These checks do not establish Android permission behavior or delivery for the new change.
+
 ## Open validation questions
 
 ## Open validation questions

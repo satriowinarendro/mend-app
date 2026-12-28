@@ -260,3 +260,173 @@ it("F11: notification permission is requested only for an explicit saved choice 
     action: null,
   });
 });
+
+it("F11: relative reminders can fire before the due date and follow only actual due or offset changes", async () => {
+  const relative: PlanDraft = {
+    ...draft,
+    day: "2026-12-24",
+    time: 30,
+    reminderTime: null,
+    reminderOffsetMinutes: 1440,
+  };
+  const first = await createPlan(relative, "relative", undefined, true);
+  const trigger = first.fixedInstant! - 1440 * 60_000;
+  expect(first.reminderOffsetMinutes).toBe(1440);
+  expect(reminders.schedule).toHaveBeenCalledWith(
+    first.ref,
+    trigger,
+    expect.any(Number),
+  );
+  const intent = () =>
+    fixture.native
+      .prepare(
+        "SELECT trigger_ms, expires_ms, zone FROM plan_reminder_intents WHERE ref = ?",
+      )
+      .get(first.ref);
+  const original = intent();
+  // Simulate an existing fixed deadline in another zone, and an exact
+  // activation receipt whose timestamp must survive a title-only edit.
+  fixture.native
+    .prepare(
+      "UPDATE plan_versions SET fixed_ms = fixed_ms + 18000000, zone = 'Other/Zone' WHERE plan_id = ?",
+    )
+    .run(first.planId);
+  const renamed = await editPlan(
+    first.ref,
+    { ...relative, title: "Renamed" },
+    "this",
+    first.revision,
+    "rename",
+  );
+  expect(renamed.fixedInstant).toBe(first.fixedInstant! + 18_000_000);
+  expect(renamed.fixedZone).toBe("Other/Zone");
+  expect(intent()).toEqual(original);
+  const activated = await editPlan(
+    first.ref,
+    { ...relative, title: "Renamed" },
+    "this",
+    renamed.revision,
+    "activate",
+    true,
+  );
+  expect(intent()).toMatchObject({
+    trigger_ms: activated.fixedInstant! - 1440 * 60_000,
+  });
+  const moved = await editPlan(
+    first.ref,
+    { ...relative, time: 60 },
+    "this",
+    activated.revision,
+    "move",
+  );
+  expect(intent()).toMatchObject({
+    trigger_ms: moved.fixedInstant! - 1440 * 60_000,
+  });
+  const due = await editPlan(
+    first.ref,
+    { ...relative, time: 60, reminderOffsetMinutes: 0 },
+    "this",
+    moved.revision,
+    "due",
+  );
+  expect(intent()).toMatchObject({ trigger_ms: due.fixedInstant });
+  const removed = await editPlan(
+    first.ref,
+    {
+      ...relative,
+      day: null,
+      time: null,
+      reminderOffsetMinutes: undefined,
+    },
+    "this",
+    due.revision,
+    "later",
+  );
+  expect(removed.reminderOffsetMinutes).toBeUndefined();
+  expect(intent()).toBeUndefined();
+  expect(await readReminderState(first.ref)).toBe("dormant");
+});
+
+it("F11: changing dormant preferences does not activate them and repeats stay inactive", async () => {
+  const relative: PlanDraft = {
+    ...draft,
+    reminderTime: null,
+    reminderOffsetMinutes: 60,
+  };
+  const first = await createPlan(draft, "legacy");
+  const changed = await editPlan(
+    first.ref,
+    relative,
+    "this",
+    first.revision,
+    "change",
+  );
+  expect(await readReminderState(changed.ref)).toBe("dormant");
+  const repeating = await createPlan(
+    { ...relative, weekdays: [2] },
+    "repeat-relative",
+    undefined,
+    true,
+  );
+  expect(repeating.reminderOffsetMinutes).toBe(60);
+  expect(await readReminderState(repeating.ref)).toBe("dormant");
+  expect(reminders.schedule).not.toHaveBeenCalled();
+});
+
+it("F11: a legacy reminder keeps its wall time when only the due time changes", async () => {
+  const first = await createPlan(draft, "legacy-active", undefined, true);
+  const stored = () =>
+    fixture.native
+      .prepare(
+        "SELECT trigger_ms, expires_ms, zone FROM plan_reminder_intents WHERE ref = ?",
+      )
+      .get(first.ref);
+  const initial = stored();
+  const edited = await editPlan(
+    first.ref,
+    { ...draft, time: 900 },
+    "this",
+    first.revision,
+    "due-only",
+  );
+  expect(stored()).toEqual(initial);
+  const moved = await editPlan(
+    first.ref,
+    { ...draft, day: "2026-12-23", time: 900 },
+    "this",
+    edited.revision,
+    "date-only",
+  );
+  expect(stored()).toMatchObject({
+    trigger_ms: new Date("2026-12-23T13:00:00").getTime(),
+  });
+  expect(moved.reminderTime).toBe(780);
+  expect(moved.reminderOffsetMinutes).toBeUndefined();
+});
+
+it("F05b/F11: a relative alert observes rest on the trigger day", async () => {
+  jest.setSystemTime(new Date(2026, 11, 23, 0, 1));
+  const relative: PlanDraft = {
+    ...draft,
+    day: "2026-12-24",
+    time: 30,
+    reminderTime: null,
+    reminderOffsetMinutes: 1440,
+  };
+  await applyM1Command({
+    type: "setDayChoice",
+    day: "2026-12-23",
+    dayType: null,
+    rest: true,
+  });
+  const first = await createPlan(relative, "relative-rest", undefined, true);
+  expect(await readReminderState(first.ref)).toBe("paused");
+  expect(reminders.schedule).not.toHaveBeenCalled();
+  await applyM1Command({
+    type: "setDayChoice",
+    day: "2026-12-23",
+    dayType: null,
+    rest: false,
+  });
+  expect(await readReminderState(first.ref)).toBe("scheduled");
+});

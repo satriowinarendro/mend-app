@@ -427,7 +427,12 @@ function Harness() {
     setPlans((previous) =>
       previous.map((plan) =>
         plan.ref === ref
-          ? { ...plan, ...draft, revision: plan.revision + 1 }
+          ? {
+              ...plan,
+              ...draft,
+              reminderOffsetMinutes: draft.reminderOffsetMinutes,
+              revision: plan.revision + 1,
+            }
           : plan,
       ),
     );

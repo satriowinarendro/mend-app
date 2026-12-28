@@ -16,6 +16,7 @@ import type {
 import { PlanNoteLinks } from "../notes/PlanNoteLinks";
 import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
 import { formatDay, formatTime, repeatLabel } from "./planPresentation";
+import { reminderPreview } from "./ReminderPicker";
 import { outcomeLabel } from "./PlansScreen";
 import {
   performReminderAction,
@@ -49,6 +50,38 @@ export interface PlanDetailProps {
 }
 
 type EditMode = { kind: "edit" | "move"; scope: EditScope };
+
+function reminderStatusLabel(
+  item: PlanItem,
+  presentation: ReminderPresentation | null,
+): string {
+  const when =
+    item.reminderOffsetMinutes !== undefined
+      ? reminderPreview(
+          { kind: "relative", minutes: item.reminderOffsetMinutes },
+          item.day,
+          item.time,
+          item.fixedInstant,
+        )
+      : item.reminderTime !== null
+        ? formatTime(item.reminderTime)
+        : null;
+  const label = when ?? "time needs review";
+  switch (presentation?.state) {
+    case "scheduled":
+      return `Reminder set for ${label}.`;
+    case "paused":
+      return `Reminder at ${label} is paused.`;
+    case "zone_changed":
+      return "The time zone changed. Edit the reminder to review it.";
+    case "needs_attention":
+      return `Reminder at ${label} needs attention.`;
+    case "expired":
+      return `Reminder ${label} has passed or was already used.`;
+    default:
+      return `Reminder preference: ${label}. Notifications are not scheduled.`;
+  }
+}
 
 export function PlanDetail({
   refId,
@@ -274,21 +307,10 @@ export function PlanDetail({
               {repeatLabel(item.weekdays)}
               {item.promise ? " · Promised" : ""}
             </Body>
-            {item.reminderTime !== null ? (
+            {item.reminderTime !== null ||
+            item.reminderOffsetMinutes !== undefined ? (
               <>
-                <Body>
-                  {presentation?.state === "scheduled"
-                    ? `Reminder set for ${formatTime(item.reminderTime)}.`
-                    : presentation?.state === "paused"
-                      ? `Reminder at ${formatTime(item.reminderTime)} is paused.`
-                      : presentation?.state === "zone_changed"
-                        ? "The time zone changed. Edit the reminder time to review it."
-                        : presentation?.state === "needs_attention"
-                          ? `Reminder at ${formatTime(item.reminderTime)} needs attention.`
-                          : presentation?.state === "expired"
-                            ? `Reminder time ${formatTime(item.reminderTime)} has passed or was already used.`
-                            : `Reminder time preference: ${formatTime(item.reminderTime)}. Notifications are not scheduled.`}
-                </Body>
+                <Body>{reminderStatusLabel(item, presentation)}</Body>
                 {presentation?.action ? (
                   <TextAction
                     label={

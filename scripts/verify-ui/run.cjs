@@ -9,6 +9,7 @@ const { chromium } = require("playwright");
 const { checkJournal } = require("./journal-checks.cjs");
 const { checkCapacity } = require("./capacity-checks.cjs");
 const { checkBrowse } = require("./browse-checks.cjs");
+const { checkReminders } = require("./reminder-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = process.env.MEND_UI_OUTPUT_DIR
@@ -530,6 +531,11 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--reminder")) {
+      await checkReminders(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--browse")) {
       await checkBrowse(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
@@ -554,6 +560,7 @@ async function main() {
     await checkJournal(page, origin, output);
     await checkBrowse(page, origin, output);
     await checkCapacity(page, origin, output);
+    await checkReminders(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(
       manifest,
@@ -591,6 +598,10 @@ async function main() {
             "evidence-capacity-large-text.png",
             "evidence-capacity-today-large-text.png",
             "evidence-capacity-undo.png",
+            "evidence-reminder-picker-390-1.png",
+            "evidence-reminder-picker-320-1.4.png",
+            "evidence-reminder-custom-390-1.png",
+            "evidence-reminder-custom-320-1.4.png",
           ],
           interactions: [
             "replacement cancel",
@@ -609,6 +620,7 @@ async function main() {
             "Earlier reading, editing, date navigation and resumed writing",
             "Narrow enlarged text, failed save and Retry, and contact pause",
             "Single journal writing surface, ordered inline answers and passages, cursor restoration and expanding multiline text",
+            "Reminder presets, custom units, validation, cancellation, date rollover, move and removal",
             "Capacity picker, repeated logs and Undo, pause, thought, retry, historical correction, removal and chart list and scrolling",
             "500 synthetic notes, search, date and tag filters, paging, scroll return, archive and restore, journal, Add capture, pin opt-in and plan linking and unlinking",
           ],

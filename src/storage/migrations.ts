@@ -253,9 +253,27 @@ CREATE TABLE plan_reminder_intents (
 CREATE INDEX plan_reminder_time ON plan_reminder_intents(trigger_ms);
 `;
 
+// Keep legacy absolute times and activation receipts unchanged. NULL means
+// there is no relative preference, including for every pre-V8 record.
+const V8 = `
+ALTER TABLE plan_versions ADD COLUMN reminder_offset_minutes INTEGER
+  CHECK (reminder_offset_minutes IS NULL OR
+    (typeof(reminder_offset_minutes) = 'integer' AND reminder_offset_minutes BETWEEN 0 AND 524160
+      AND anchor_day IS NOT NULL AND due_minute IS NOT NULL AND reminder_minute IS NULL));
+ALTER TABLE plan_occurrence_overrides ADD COLUMN reminder_offset_minutes INTEGER
+  CHECK (reminder_offset_minutes IS NULL OR
+    (typeof(reminder_offset_minutes) = 'integer' AND reminder_offset_minutes BETWEEN 0 AND 524160
+      AND day IS NOT NULL AND due_minute IS NOT NULL AND reminder_minute IS NULL));
+`;
+
 async function addReminderIntents(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(V7);
   await db.execAsync("PRAGMA user_version = 7");
+}
+
+async function addReminderOffsets(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V8);
+  await db.execAsync("PRAGMA user_version = 8");
 }
 
 async function backfillNoteSearch(db: SQLiteDatabase): Promise<void> {
@@ -306,11 +324,15 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 7) return;
-  if (version === 6) {
+  if (version === 8) return;
+  if (version === 6 || version === 7) {
     await db.withTransactionAsync(async () => {
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrences");
-      await addReminderIntents(db);
+      await db.getFirstAsync("SELECT count(*) FROM plan_versions");
+      await db.getFirstAsync("SELECT count(*) FROM plan_occurrence_overrides");
+      if (version === 6) await addReminderIntents(db);
+      else await db.getFirstAsync("SELECT count(*) FROM plan_reminder_intents");
+      await addReminderOffsets(db);
       const integrity = await db.getFirstAsync<{ integrity_check: string }>(
         "PRAGMA integrity_check",
       );
@@ -383,6 +405,7 @@ export async function migrateDatabase(
     await backfillNoteSearch(db);
     await db.execAsync("PRAGMA user_version = 6");
     await addReminderIntents(db);
+    await addReminderOffsets(db);
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

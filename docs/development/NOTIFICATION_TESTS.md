@@ -10,6 +10,18 @@ Record registration, receiver invocation, visible display and tap handling separ
 
 Inspect the merged release manifest and packaged components. Allow `SCHEDULE_EXACT_ALARM` for explicitly timed plan reminders and `POST_NOTIFICATIONS` where required. Reject `USE_EXACT_ALARM`, internet access, alarm-clock or battery-exemption dependencies. Review boot receivers only when their milestone is approved. Inspect logs, alarm extras, notification history, backup rules and the stored delivery snapshot. The receiver must not load journal data or require an unlocked Mend session to access the main database.
 
+## Due-relative alert checks
+
+| Exercise | Expected result |
+|---|---|
+| Create a plan without a date or time, then add both. | No alert is selected by default. Relative choices require both fields. |
+| Select At due time, a before-due preset and Custom in each supported unit. | Show the resolved time. Save one local alert, including when the offset crosses a date boundary. |
+| Change the deadline after selecting a relative alert, including across a clock change. | Recalculate from the new deadline using elapsed time. The deadline stays as entered. |
+| Open an existing absolute reminder and edit the plan without changing its reminder choice. | Preserve its saved alert time. Changing the choice deliberately replaces it. |
+| Deny access, pause, cancel or let the alert expire. | Keep the plan and its deadline. Apply the existing inactive and retry rules. No second alert is scheduled for the deadline. |
+
+Verify the selection and return flow in the browser and on Android. Browser results cannot establish OS permission behavior or notification delivery.
+
 ## Test matrix
 
 | Case | Exercise | Required result |

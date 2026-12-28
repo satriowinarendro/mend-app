@@ -2,6 +2,16 @@ import { isCalendarDay } from "../today/rules";
 import { PlanDraft } from "./types";
 
 const DAY_MS = 86_400_000;
+export const MAX_REMINDER_OFFSET_MINUTES = 52 * 7 * 24 * 60;
+
+export function isReminderOffset(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= MAX_REMINDER_OFFSET_MINUTES
+  );
+}
 
 export function requirePlanDay(day: string): string {
   if (
@@ -65,6 +75,7 @@ export function localPlanInstant(day: string, minute: number): number | null {
 export function cleanPlanDraft(
   draft: PlanDraft,
   preserveFixedDeadline = false,
+  preserveLegacyReminder = false,
 ): PlanDraft {
   if (
     !draft ||
@@ -83,6 +94,11 @@ export function cleanPlanDraft(
   if (
     !validMinute(draft.time) ||
     !validMinute(draft.reminderTime) ||
+    (draft.reminderOffsetMinutes !== undefined &&
+      (!isReminderOffset(draft.reminderOffsetMinutes) ||
+        !draft.day ||
+        draft.time === null ||
+        draft.reminderTime !== null)) ||
     (draft.day === null &&
       (draft.time !== null ||
         draft.reminderTime !== null ||
@@ -99,6 +115,7 @@ export function cleanPlanDraft(
   if (
     draft.day &&
     draft.reminderTime !== null &&
+    !preserveLegacyReminder &&
     localPlanInstant(draft.day, draft.reminderTime) === null
   )
     throw new Error("Choose a valid reminder time");
@@ -109,6 +126,9 @@ export function cleanPlanDraft(
     weekdays: [...draft.weekdays].sort((a, b) => a - b),
     promise: draft.promise,
     reminderTime: draft.reminderTime,
+    ...(draft.reminderOffsetMinutes === undefined
+      ? {}
+      : { reminderOffsetMinutes: draft.reminderOffsetMinutes }),
   };
 }
 

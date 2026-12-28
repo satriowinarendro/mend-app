@@ -41,6 +41,7 @@ interface VersionRow {
   weekdays: number;
   promise: number;
   reminder_minute: number | null;
+  reminder_offset_minutes: number | null;
   fixed_ms: number | null;
   zone: string | null;
   next_source_day: string | null;
@@ -60,6 +61,7 @@ interface ItemRow {
   weekdays: number;
   promise: number;
   reminder_minute: number | null;
+  reminder_offset_minutes: number | null;
   recurring: number;
   overridden: number;
   fixed_ms: number | null;
@@ -73,6 +75,7 @@ const ITEM_SELECT = `
     CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays,
     CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END AS promise,
     CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
+    CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
     v.weekdays AS recurring, CASE WHEN x.occurrence_id IS NULL THEN 0 ELSE 1 END AS overridden,
     CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
     CASE WHEN x.occurrence_id IS NULL THEN v.zone ELSE x.zone END AS zone
@@ -96,6 +99,9 @@ function toItem(row: ItemRow): PlanItem {
     weekdays: weekdaysFromMask(row.weekdays),
     promise: row.promise === 1,
     reminderTime: row.reminder_minute,
+    ...(row.reminder_offset_minutes === null
+      ? {}
+      : { reminderOffsetMinutes: row.reminder_offset_minutes }),
   };
   if (row.fixed_ms !== null && row.zone !== null) {
     item.fixedInstant = row.fixed_ms;
@@ -202,8 +208,8 @@ async function addVersion(
   await db.runAsync(
     `INSERT INTO plan_versions
      (id, plan_id, source_start, active, skip_first, include_start, anchor_day, title,
-      due_minute, weekdays, promise, reminder_minute, fixed_ms, zone, next_source_day)
-     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day)
+     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     planId,
     sourceStart,
@@ -215,6 +221,7 @@ async function addVersion(
     weekdayMask(draft.weekdays),
     draft.promise ? 1 : 0,
     draft.reminderTime,
+    draft.reminderOffsetMinutes ?? null,
     fixed,
     zone,
     cursor,
@@ -243,8 +250,8 @@ async function saveOverride(
       : (fixedDeadline?.zone ?? localClock(new Date(fixed)).zone);
   await db.runAsync(
     `INSERT OR REPLACE INTO plan_occurrence_overrides
-     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, fixed_ms, zone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ref,
     draft.day,
     draft.title,
@@ -252,6 +259,7 @@ async function saveOverride(
     weekdayMask(draft.weekdays),
     draft.promise ? 1 : 0,
     draft.reminderTime,
+    draft.reminderOffsetMinutes ?? null,
     fixed,
     zone,
   );
@@ -410,7 +418,7 @@ export function createPlan(
       if (
         activateReminder &&
         !item.weekdays.length &&
-        item.reminderTime !== null
+        (item.reminderTime !== null || item.reminderOffsetMinutes !== undefined)
       )
         await writeReminderIntent(db, planReminderIntent(item), ref);
       return item;
@@ -427,7 +435,7 @@ export function editPlan(
   activateReminder = false,
 ): Promise<PlanItem> {
   return withProtectedDatabase(async (db) => {
-    const clean = cleanPlanDraft(draft, true);
+    const clean = cleanPlanDraft(draft, true, true);
     if (scope !== "this" && scope !== "future")
       throw new Error("Invalid edit scope");
     const signature = await fingerprint(
@@ -460,7 +468,11 @@ export function editPlan(
         (!clean.weekdays.length || scope === "this")
           ? { instant: item.fixedInstant, zone: item.fixedZone }
           : undefined;
-      cleanPlanDraft(clean, !!fixedDeadline);
+      cleanPlanDraft(
+        clean,
+        !!fixedDeadline,
+        clean.day === item.day && clean.reminderTime === item.reminderTime,
+      );
       const sameDays =
         weekdayMask(item.weekdays) === weekdayMask(clean.weekdays);
       // A one-time plan can be converted to a series in a single edit.
@@ -559,7 +571,8 @@ export function editPlan(
       if (
         updated.weekdays.length ||
         !updated.day ||
-        updated.reminderTime === null
+        (updated.reminderTime === null &&
+          updated.reminderOffsetMinutes === undefined)
       ) {
         await writeReminderIntent(db, null, ref);
       } else if (previousIntent || activateReminder) {
@@ -567,7 +580,10 @@ export function editPlan(
           previousIntent &&
           !activateReminder &&
           updated.day === item.day &&
-          updated.reminderTime === item.reminderTime;
+          updated.reminderTime === item.reminderTime &&
+          updated.reminderOffsetMinutes === item.reminderOffsetMinutes &&
+          (updated.reminderOffsetMinutes === undefined ||
+            updated.time === item.time);
         await writeReminderIntent(
           db,
           unchanged
