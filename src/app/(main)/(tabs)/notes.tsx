@@ -1,38 +1,30 @@
-import React, { useCallback, useRef, useState } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback } from "react";
+import { useRouter } from "expo-router";
 import { TabFrame } from "../../../components/TabFrame";
-import { ActionButton, Body, Screen } from "../../../components/ui";
 import { localClock } from "../../../features/today/rules";
+import type { NotePreview } from "../../../features/notes/types";
 import { useNow } from "../../../screens/M1Shared";
-import { JournalNotes } from "../../../screens/journal/JournalNotes";
-import { listJournalSummaries } from "../../../storage/journalRepository";
+import { NotesBrowser } from "../../../screens/notes/NotesBrowser";
+import { prepareArchiveSearch } from "../../../screens/notes/archiveSearch";
 
 export default function NotesRoute() {
   const router = useRouter();
   const today = localClock(useNow()).day;
-  const [days, setDays] = useState<{ day: string; archived: boolean }[] | null>(
-    null,
-  );
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const generation = useRef(0);
-  useFocusEffect(
-    useCallback(() => {
-      // A retry recreates the focused read.
-      void attempt;
-      const request = ++generation.current;
-      setFailed(false);
-      void listJournalSummaries({ includeArchived: true })
-        .then((result) => {
-          if (request === generation.current) setDays(result);
-        })
-        .catch(() => {
-          if (request === generation.current) setFailed(true);
+  const openNote = useCallback(
+    (note: NotePreview, matches?: number) => {
+      if (note.kind === "journal") {
+        router.push({ pathname: "/journal/[day]", params: { day: note.day } });
+      } else {
+        router.push({
+          pathname: "/note/[id]",
+          params: {
+            id: note.id,
+            ...(matches !== undefined ? { matches: String(matches) } : {}),
+          },
         });
-      return () => {
-        generation.current++;
-      };
-    }, [attempt]),
+      }
+    },
+    [router],
   );
   const openJournal = useCallback(
     (day: string) => {
@@ -40,25 +32,22 @@ export default function NotesRoute() {
     },
     [router],
   );
+  const openArchive = useCallback(
+    (search?: string) => {
+      prepareArchiveSearch(search);
+      router.push("/notes/archive");
+    },
+    [router],
+  );
+
   return (
     <TabFrame>
-      {failed ? (
-        <Screen>
-          <Body accessibilityLiveRegion="polite">
-            Journal dates could not be loaded.
-          </Body>
-          <ActionButton
-            label="Retry"
-            onPress={() => setAttempt((value) => value + 1)}
-          />
-        </Screen>
-      ) : days ? (
-        <JournalNotes today={today} days={days} openJournal={openJournal} />
-      ) : (
-        <Screen>
-          <Body>Loading notes…</Body>
-        </Screen>
-      )}
+      <NotesBrowser
+        today={today}
+        openNote={openNote}
+        openJournal={openJournal}
+        openArchive={openArchive}
+      />
     </TabFrame>
   );
 }

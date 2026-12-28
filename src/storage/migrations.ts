@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
+import { noteSearchKey } from "../features/notes/search";
 
 const V1 = `CREATE TABLE fixture (
   id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL
@@ -212,6 +213,75 @@ CREATE TRIGGER capacity_parent_kind BEFORE UPDATE OF kind ON notes
   BEGIN SELECT RAISE(ABORT, 'Journal parent required'); END;
 `;
 
+// V6 adds private labels, explicit links and Unicode search keys. Existing
+// writing is preserved and indexed in bounded batches inside the migration.
+const V6 = `
+ALTER TABLE notes ADD COLUMN search_title TEXT;
+ALTER TABLE notes ADD COLUMN search_category TEXT;
+ALTER TABLE note_blocks ADD COLUMN search_text TEXT;
+CREATE TABLE note_tags (
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  tag_key TEXT NOT NULL CHECK (length(tag_key) > 0),
+  label TEXT NOT NULL CHECK (length(label) > 0),
+  PRIMARY KEY (note_id, tag_key)
+);
+CREATE INDEX note_tag_lookup ON note_tags(tag_key, note_id);
+CREATE TABLE note_plan_links (
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  PRIMARY KEY (note_id, plan_id)
+);
+CREATE INDEX plan_note_lookup ON note_plan_links(plan_id, note_id);
+CREATE TABLE applied_note_commands (
+  id TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  committed_ms INTEGER NOT NULL
+);
+CREATE INDEX notes_pinned ON notes(archived_ms, pinned_ms DESC, id DESC);
+`;
+
+async function backfillNoteSearch(db: SQLiteDatabase): Promise<void> {
+  let last = "";
+  for (;;) {
+    const rows = await db.getAllAsync<{
+      id: string;
+      title: string | null;
+      category: string | null;
+    }>(
+      "SELECT id, title, category FROM notes WHERE id > ? ORDER BY id LIMIT 100",
+      last,
+    );
+    if (!rows.length) break;
+    for (const row of rows) {
+      await db.runAsync(
+        "UPDATE notes SET search_title = ?, search_category = ? WHERE id = ?",
+        row.title === null ? null : noteSearchKey(row.title),
+        row.category === null ? null : noteSearchKey(row.category),
+        row.id,
+      );
+    }
+    last = rows[rows.length - 1].id;
+  }
+  last = "";
+  for (;;) {
+    const rows = await db.getAllAsync<{ id: string; body: string }>(
+      `SELECT id, body FROM note_blocks WHERE id > ?
+       AND kind IN ('text', 'prompt', 'marker') ORDER BY id LIMIT 100`,
+      last,
+    );
+    if (!rows.length) break;
+    for (const row of rows) {
+      await db.runAsync(
+        "UPDATE note_blocks SET search_text = ? WHERE id = ?",
+        noteSearchKey(row.body),
+        row.id,
+      );
+    }
+    last = rows[rows.length - 1].id;
+  }
+}
+
 export async function migrateDatabase(
   db: SQLiteDatabase,
   initialize: boolean,
@@ -219,8 +289,9 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 5) return;
+  if (version === 6) return;
   if (
+    version !== 5 &&
     version !== 4 &&
     version !== 3 &&
     version !== 2 &&
@@ -236,7 +307,7 @@ export async function migrateDatabase(
     }
     // Verify the existing foundation before advancing its schema version.
     await db.getFirstAsync("SELECT count(*) FROM fixture");
-    if (version === 2 || version === 3 || version === 4) {
+    if (version === 2 || version === 3 || version === 4 || version === 5) {
       const preferences = await db.getFirstAsync<{ setup_complete: number }>(
         "SELECT setup_complete FROM preferences WHERE id = 1",
       );
@@ -248,11 +319,11 @@ export async function migrateDatabase(
       await db.getFirstAsync("SELECT count(*) FROM discovery_preferences");
       await db.getFirstAsync("SELECT count(*) FROM practice_selections");
     }
-    if (version !== 2 && version !== 3 && version !== 4) {
+    if (version !== 2 && version !== 3 && version !== 4 && version !== 5) {
       await db.execAsync(V2);
       await db.execAsync("PRAGMA user_version = 2");
     }
-    if (version !== 3 && version !== 4) {
+    if (version !== 3 && version !== 4 && version !== 5) {
       await db.execAsync(V3);
       await db.execAsync("PRAGMA user_version = 3");
     } else {
@@ -262,7 +333,7 @@ export async function migrateDatabase(
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrence_overrides");
       await db.getFirstAsync("SELECT count(*) FROM applied_plan_commands");
     }
-    if (version !== 4) {
+    if (version !== 4 && version !== 5) {
       await db.execAsync(V4);
       await db.execAsync("PRAGMA user_version = 4");
     } else {
@@ -272,8 +343,15 @@ export async function migrateDatabase(
       await db.getFirstAsync("SELECT count(*) FROM daily_offers");
       await db.getFirstAsync("SELECT count(*) FROM applied_journal_commands");
     }
-    await db.execAsync(V5);
-    await db.execAsync("PRAGMA user_version = 5");
+    if (version !== 5) {
+      await db.execAsync(V5);
+      await db.execAsync("PRAGMA user_version = 5");
+    } else {
+      await db.getFirstAsync("SELECT count(*) FROM capacity_events");
+    }
+    await db.execAsync(V6);
+    await backfillNoteSearch(db);
+    await db.execAsync("PRAGMA user_version = 6");
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

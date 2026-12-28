@@ -1,26 +1,40 @@
 import React from "react";
-import { useRouter } from "expo-router";
-import { ActionButton, Heading, Screen, TextAction } from "../../components/ui";
+import { Stack, useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { Heading, Screen, TextAction } from "../../components/ui";
+import { CaptureChoice } from "../../screens/notes/CaptureChoices";
 
 export default function AddRoute() {
   const router = useRouter();
   return (
     <Screen>
-      <Heading>Add</Heading>
-      <ActionButton
-        label="Plan something"
+      <Stack.Screen options={{ title: "Add", headerShown: false }} />
+      <View style={styles.header}>
+        <Heading>Add</Heading>
+        <TextAction
+          label="Close"
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/today")
+          }
+        />
+      </View>
+      <CaptureChoice
+        kind="plan"
         onPress={() => router.replace("/capture/plan")}
       />
-      <ActionButton
-        label="Save a note"
+      <CaptureChoice
+        kind="note"
         onPress={() => router.replace("/capture/note")}
-      />
-      <TextAction
-        label="Cancel"
-        onPress={() =>
-          router.canGoBack() ? router.back() : router.replace("/today")
-        }
       />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+  },
+});

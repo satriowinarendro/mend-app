@@ -55,6 +55,7 @@ export interface PlanEditorProps {
   scope?: EditScope;
   title?: string;
   move?: boolean;
+  sourceLinked?: boolean;
   readDay?: (day: string) => Promise<PlanDay>;
   excludeRef?: string;
   save: (draft: PlanDraft) => Promise<void>;
@@ -182,6 +183,7 @@ export function PlanEditor({
   scope,
   title = "Plan something",
   move = false,
+  sourceLinked = false,
   readDay,
   excludeRef,
   save,
@@ -546,6 +548,9 @@ export function PlanEditor({
         <Body>
           Reminder time stays at {formatTime(parseTime(form.reminder) ?? 0)}.
         </Body>
+      ) : null}
+      {sourceLinked ? (
+        <Body>Linked to a note · The original text stays private.</Body>
       ) : null}
       {error && !errorField ? <FieldError message={error} /> : null}
       {conflict ? (

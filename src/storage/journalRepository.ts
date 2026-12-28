@@ -4,6 +4,7 @@ import reflectionPrompts from "../../docs/content/REFLECTION_PROMPTS.json";
 import journalTemplates from "../../docs/content/JOURNAL_TEMPLATES.json";
 import { getPractice } from "../features/practices/catalog";
 import { isCalendarDay, localClock } from "../features/today/rules";
+import { noteSearchKey } from "../features/notes/search";
 import type {
   CapacityCommand,
   CapacityDay,
@@ -364,8 +365,8 @@ async function insertBody(
   const position = await insertionPosition(db, note.id, note.day, afterBlockId);
   await db.runAsync(
     `INSERT INTO note_blocks
-     (id, note_id, position, kind, body, prompt_id, template_id, created_ms, updated_ms, revision)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+     (id, note_id, position, kind, body, prompt_id, template_id, created_ms, updated_ms, revision, search_text)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
     id,
     note.id,
     position,
@@ -375,6 +376,7 @@ async function insertBody(
     prompt?.templateId ?? null,
     now,
     now,
+    noteSearchKey(text),
   );
 }
 
@@ -532,8 +534,9 @@ async function execute(
         const text = command.text.trim() ? command.text : "";
         if (block.body === text) return;
         await db.runAsync(
-          "UPDATE note_blocks SET body = ?, updated_ms = ?, revision = revision + 1 WHERE id = ?",
+          "UPDATE note_blocks SET body = ?, search_text = ?, updated_ms = ?, revision = revision + 1 WHERE id = ?",
           text,
+          noteSearchKey(text),
           now,
           block.id,
         );

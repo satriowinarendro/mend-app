@@ -32,3 +32,12 @@ export const StyleSheet = {
     );
   },
 };
+
+// Native alerts are rendered by the browser harness for interaction checks.
+export const Alert = {
+  alert(title, message, buttons = []) {
+    window.dispatchEvent(
+      new CustomEvent("mend-alert", { detail: { title, message, buttons } }),
+    );
+  },
+};

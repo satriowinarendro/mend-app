@@ -26,6 +26,8 @@ import { colors, fonts, spacing } from "../theme";
 import type { TodayPlans } from "../features/plans/types";
 import { projectTodayPlans } from "../features/plans/projection";
 import { TodayPlanHero, TodayPlanSummary } from "./plans/TodayPlans";
+import { TodayNotes } from "./notes/TodayNotes";
+import type { NotePreview } from "../features/notes/types";
 import { TodayCapacity } from "./capacity/TodayCapacity";
 import type { CapacityServices } from "./capacity/capacityServices";
 
@@ -95,6 +97,8 @@ export interface TodayScreenProps extends M1ScreenProps {
   openPlan?: (ref: string) => void;
   openPlans?: (day: string, section?: "open") => void;
   openJournal?: (day: string) => void;
+  readNotes?: () => Promise<NotePreview[]>;
+  openNote?: (id: string) => void;
   capacityServices?: CapacityServices;
   capacityMakeId?: () => string;
 }
@@ -111,6 +115,8 @@ export function TodayScreen({
   openPlan = noPlanAction,
   openPlans = noPlanAction,
   openJournal,
+  readNotes,
+  openNote,
   capacityServices,
   capacityMakeId,
 }: TodayScreenProps) {
@@ -298,6 +304,15 @@ export function TodayScreen({
         <Action
           label="Today’s journal"
           onPress={() => openJournal(clock.day)}
+        />
+      ) : null}
+      {readNotes && openNote ? (
+        <TodayNotes
+          enabled={enabled}
+          paused={safety.contactPaused || safety.fullPaused}
+          refreshKey={refreshKey}
+          readNotes={readNotes}
+          openNote={openNote}
         />
       ) : null}
       <Section title="Your day">

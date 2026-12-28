@@ -1,6 +1,19 @@
 import { migrateDatabase } from "../migrations";
 import { createTestDatabase } from "./sqliteTestAdapter";
 
+// Recreate the actual pre-V6 shape when exercising older migrations.
+function removeV6(test: ReturnType<typeof createTestDatabase>): void {
+  test.native.exec(`
+    DROP TABLE applied_note_commands;
+    DROP TABLE note_plan_links;
+    DROP TABLE note_tags;
+    DROP INDEX notes_pinned;
+    ALTER TABLE notes DROP COLUMN search_title;
+    ALTER TABLE notes DROP COLUMN search_category;
+    ALTER TABLE note_blocks DROP COLUMN search_text;
+  `);
+}
+
 it("upgrades v1 without losing the protected fixture", async () => {
   const test = createTestDatabase();
   try {
@@ -11,7 +24,7 @@ it("upgrades v1 without losing the protected fixture", async () => {
     `);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 5,
+      user_version: 6,
     });
     expect(test.native.prepare("SELECT body FROM fixture").get()).toMatchObject(
       {
@@ -50,12 +63,12 @@ it("rolls back schema and version on failure and rejects unknown versions", asyn
         .prepare("SELECT name FROM sqlite_master WHERE name = 'preferences'")
         .get(),
     ).toBeUndefined();
-    test.native.exec("PRAGMA user_version = 6");
+    test.native.exec("PRAGMA user_version = 7");
     await expect(migrateDatabase(test.db, false)).rejects.toThrow(
       "Storage recovery required",
     );
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 6,
+      user_version: 7,
     });
   } finally {
     test.close();
@@ -68,7 +81,7 @@ it("creates fresh stores only when explicitly initializing", async () => {
     await expect(migrateDatabase(test.db, false)).rejects.toThrow();
     await migrateDatabase(test.db, true);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 5,
+      user_version: 6,
     });
     expect(test.native.prepare("SELECT * FROM fixture").all()).toHaveLength(0);
   } finally {
@@ -98,6 +111,7 @@ it("D03 upgrades v2 atomically and preserves M1 records across an interrupted v3
   const test = createTestDatabase();
   try {
     await migrateDatabase(test.db, true);
+    removeV6(test);
     test.native.exec(`
       DROP TABLE capacity_events;
       DROP TABLE applied_journal_commands;
@@ -135,7 +149,7 @@ it("D03 upgrades v2 atomically and preserves M1 records across an interrupted v3
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 5,
+      user_version: 6,
     });
     expect(
       test.native.prepare("SELECT setup_complete FROM preferences").get(),
@@ -182,6 +196,7 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
   const test = createTestDatabase();
   try {
     await migrateDatabase(test.db, true);
+    removeV6(test);
     test.native.exec(`
       DROP TABLE capacity_events;
       DROP TABLE applied_journal_commands;
@@ -222,7 +237,21 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
         "plan_versions",
         "plan_occurrences",
         "applied_plan_commands",
-      ].map((table) => test.native.prepare(`SELECT * FROM ${table}`).all());
+      ].map((table) =>
+        test.native
+          .prepare(`SELECT * FROM ${table}`)
+          .all()
+          .map((row) =>
+            Object.fromEntries(
+              Object.entries(row).filter(
+                ([key]) =>
+                  !["search_title", "search_category", "search_text"].includes(
+                    key,
+                  ),
+              ),
+            ),
+          ),
+      );
     const original = snapshot();
     test.failAfter("PRAGMA user_version = 4");
     await expect(migrateDatabase(test.db, false)).rejects.toThrow(
@@ -241,7 +270,7 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 5,
+      user_version: 6,
     });
     expect(snapshot()).toEqual(original);
     expect(
@@ -257,6 +286,7 @@ it("D03 rejects an incomplete v3 store without creating journal tables", async (
   const test = createTestDatabase();
   try {
     await migrateDatabase(test.db, true);
+    removeV6(test);
     test.native.exec(`
       DROP TABLE capacity_events;
       DROP TABLE applied_journal_commands; DROP TABLE daily_offers;
@@ -281,6 +311,7 @@ it("D12 upgrades v4 atomically without changing journal, plan or M1 records", as
   const test = createTestDatabase();
   try {
     await migrateDatabase(test.db, true);
+    removeV6(test);
     test.native.exec(`
       DROP TABLE capacity_events;
       DROP TRIGGER capacity_parent_kind;
@@ -327,7 +358,21 @@ it("D12 upgrades v4 atomically without changing journal, plan or M1 records", as
         "note_blocks",
         "journal_block_ids",
         "applied_journal_commands",
-      ].map((table) => test.native.prepare(`SELECT * FROM ${table}`).all());
+      ].map((table) =>
+        test.native
+          .prepare(`SELECT * FROM ${table}`)
+          .all()
+          .map((row) =>
+            Object.fromEntries(
+              Object.entries(row).filter(
+                ([key]) =>
+                  !["search_title", "search_category", "search_text"].includes(
+                    key,
+                  ),
+              ),
+            ),
+          ),
+      );
     const original = snapshot();
     test.failAfter("PRAGMA user_version = 5");
     await expect(migrateDatabase(test.db, false)).rejects.toThrow(
@@ -348,12 +393,66 @@ it("D12 upgrades v4 atomically without changing journal, plan or M1 records", as
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 5,
+      user_version: 6,
     });
     expect(snapshot()).toEqual(original);
     expect(test.native.prepare("SELECT * FROM capacity_events").all()).toEqual(
       [],
     );
+    expect(test.native.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    test.close();
+  }
+});
+
+it("D03 / D14 upgrades v5 atomically and backfills only writing search keys", async () => {
+  const test = createTestDatabase();
+  try {
+    await migrateDatabase(test.db, true);
+    removeV6(test);
+    test.native.exec(`
+      INSERT INTO notes (id,kind,day,zone,creation_order,created_ms,updated_ms,revision)
+        VALUES ('journal','journal','2026-12-20','UTC',0,100,101,2);
+      INSERT INTO note_blocks
+        (id,note_id,position,kind,body,created_ms,updated_ms,revision)
+        VALUES ('writing','journal',0,'text','CAFÉ private writing',100,101,1);
+      INSERT INTO note_blocks
+        (id,note_id,position,kind,practice_id,practice_label,question_version,question,
+         answer_key,answer_label,answered_ms,created_ms,updated_ms,revision)
+        VALUES ('answer','journal',1,'answer','p','Private practice',1,'Private question',
+          'yes','Private answer',101,101,101,1);
+      PRAGMA user_version = 5;
+    `);
+    const original = test.native
+      .prepare("SELECT * FROM note_blocks ORDER BY id")
+      .all();
+    test.failAfter("PRAGMA user_version = 6");
+    await expect(migrateDatabase(test.db, false)).rejects.toThrow(
+      "Injected failure",
+    );
+    expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
+      user_version: 5,
+    });
+    expect(
+      test.native.prepare("SELECT * FROM note_blocks ORDER BY id").all(),
+    ).toEqual(original);
+    expect(
+      test.native
+        .prepare("SELECT name FROM sqlite_master WHERE name = 'note_tags'")
+        .get(),
+    ).toBeUndefined();
+    test.failAfter();
+    await migrateDatabase(test.db, false);
+    expect(
+      test.native
+        .prepare("SELECT search_text FROM note_blocks WHERE id = 'writing'")
+        .get(),
+    ).toMatchObject({ search_text: "café private writing" });
+    expect(
+      test.native
+        .prepare("SELECT search_text FROM note_blocks WHERE id = 'answer'")
+        .get(),
+    ).toMatchObject({ search_text: null });
     expect(test.native.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     test.close();

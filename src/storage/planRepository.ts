@@ -19,6 +19,7 @@ import type {
   TodayPlans,
 } from "../features/plans/types";
 import { withProtectedDatabase } from "./database";
+import { linkNotePlanInTransaction, requireLinkableNote } from "./noteLinks";
 
 interface VersionRow {
   id: string;
@@ -339,13 +340,19 @@ async function bump(db: SQLiteDatabase, planId: string): Promise<void> {
 export function createPlan(
   draft: PlanDraft,
   intentId: string,
+  sourceNoteId?: string,
 ): Promise<PlanItem> {
   return withProtectedDatabase(async (db) => {
     const clean = cleanPlanDraft(draft);
-    const signature = await fingerprint(clean);
+    // Preserve the original fingerprint for all pre-existing, unlinked retries.
+    const signature = await fingerprint(
+      sourceNoteId === undefined ? clean : [clean, { sourceNoteId }],
+    );
     return transaction(db, async () => {
       const prior = await priorCommand(db, intentId, "create", signature);
       if (prior) return requireItem(db, prior);
+      if (sourceNoteId !== undefined)
+        await requireLinkableNote(db, sourceNoteId);
       const planId = Crypto.randomUUID();
       const now = Date.now();
       await db.runAsync(
@@ -374,6 +381,8 @@ export function createPlan(
           version.id,
         );
       }
+      if (sourceNoteId !== undefined)
+        await linkNotePlanInTransaction(db, sourceNoteId, planId, now);
       await receipt(db, intentId, "create", signature, ref);
       return requireItem(db, ref);
     });

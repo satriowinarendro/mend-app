@@ -12,6 +12,7 @@ import type {
   PlanItem,
   PlanOutcome,
 } from "../../features/plans/types";
+import { PlanNoteLinks } from "../notes/PlanNoteLinks";
 import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
 import { formatDay, formatTime, repeatLabel } from "./planPresentation";
 import { outcomeLabel } from "./PlansScreen";
@@ -194,6 +195,7 @@ export function PlanDetail({
               <Body>No outcome recorded.</Body>
             )}
           </Card>
+          <PlanNoteLinks planId={item.planId} />
           {notice ? (
             <Body accessibilityLiveRegion="polite">{notice}</Body>
           ) : null}

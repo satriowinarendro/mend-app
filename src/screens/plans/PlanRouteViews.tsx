@@ -14,6 +14,7 @@ import {
 } from "../../storage/planRepository";
 import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
 import { PlanDetail } from "./PlanDetail";
+import { isPlanSourceNote } from "../../storage/noteRepository";
 import { ActionButton, Body, Heading, Screen } from "../../components/ui";
 
 const clearGuard: EditorGuard = { dirty: false, busy: false };
@@ -74,7 +75,13 @@ function usePlanCommands() {
   );
 }
 
-export function PlanCaptureView({ requestedDay }: { requestedDay?: string }) {
+export function PlanCaptureView({
+  requestedDay,
+  sourceNoteId,
+}: {
+  requestedDay?: string;
+  sourceNoteId?: string;
+}) {
   const { close, setGuard } = usePlanExit();
   const command = usePlanCommands();
   const today = localClock(new Date()).day;
@@ -93,21 +100,98 @@ export function PlanCaptureView({ requestedDay }: { requestedDay?: string }) {
     reminderTime: null,
   };
   async function save(draft: PlanDraft) {
-    await command(["create", draft], (id) => createPlan(draft, id));
+    await command(["create", draft, sourceNoteId], (id) =>
+      createPlan(draft, id, sourceNoteId),
+    );
     close();
   }
   return (
     <>
       <Stack.Screen options={{ title: "Plan something" }} />
-      <PlanEditor
-        today={today}
-        initial={initial}
-        readDay={readPlanDay}
-        save={save}
-        cancel={close}
-        onGuardChange={setGuard}
-      />
+      {sourceNoteId ? (
+        <PlanSourceGate sourceNoteId={sourceNoteId} close={close}>
+          <PlanEditor
+            today={today}
+            initial={initial}
+            sourceLinked
+            readDay={readPlanDay}
+            save={save}
+            cancel={close}
+            onGuardChange={setGuard}
+          />
+        </PlanSourceGate>
+      ) : (
+        <PlanEditor
+          today={today}
+          initial={initial}
+          readDay={readPlanDay}
+          save={save}
+          cancel={close}
+          onGuardChange={setGuard}
+        />
+      )}
     </>
+  );
+}
+
+// A source is an opaque ID. The plan draft never receives the note's text.
+function PlanSourceGate({
+  sourceNoteId,
+  close,
+  children,
+}: React.PropsWithChildren<{ sourceNoteId: string; close: () => void }>) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    id: string;
+    attempt: number;
+    status: "ready" | "unavailable" | "failed";
+  } | null>(null);
+  const validId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      sourceNoteId,
+    );
+  React.useEffect(() => {
+    let active = true;
+    if (!validId) return;
+    void attempt;
+    void isPlanSourceNote(sourceNoteId).then(
+      (available) => {
+        if (active)
+          setResult({
+            id: sourceNoteId,
+            attempt,
+            status: available ? "ready" : "unavailable",
+          });
+      },
+      () => {
+        if (active) setResult({ id: sourceNoteId, attempt, status: "failed" });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [sourceNoteId, validId, attempt]);
+  const status = !validId
+    ? "unavailable"
+    : result?.id === sourceNoteId && result.attempt === attempt
+      ? result.status
+      : "loading";
+  if (status === "ready") return children;
+  return (
+    <Screen>
+      <Heading>
+        {status === "loading" ? "Loading plan…" : "Source note unavailable"}
+      </Heading>
+      {status === "failed" ? (
+        <ActionButton
+          label="Retry"
+          onPress={() => setAttempt((value) => value + 1)}
+        />
+      ) : null}
+      {status !== "loading" ? (
+        <ActionButton label="Back" onPress={close} />
+      ) : null}
+    </Screen>
   );
 }
 

@@ -1,8 +1,14 @@
 // This host renders the actual screen components with disposable state.
 // It has no database, credentials, device APIs, or network integrations.
-import React, { useCallback, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
-import { Pressable, Text, View } from "react-native-web";
+import { View } from "react-native-web";
 import {
   WelcomeScreen,
   TodayScreen,
@@ -12,17 +18,27 @@ import {
   PracticeDetailScreen,
   DiscoveryScreen,
 } from "../../src/screens/M1Screens";
-import { TabFrame } from "../../src/components/TabFrame";
+import { TabFrame, MendTabBarView } from "../../src/components/TabFrame";
 import AddRoute from "../../src/app/(main)/add";
-import { RouterProvider } from "./router";
+import { RouterProvider, RouteProvider } from "./router";
 import { PlansScreen } from "../../src/screens/plans/PlansScreen";
 import { PlanEditor } from "../../src/screens/plans/PlanEditor";
 import { PlanDetail } from "../../src/screens/plans/PlanDetail";
 import { PRACTICES } from "../../src/features/practices/catalog";
 import { localClock, safetyForState } from "../../src/features/today/rules";
-import { colors, fonts } from "../../src/theme";
 import { JournalScreen } from "../../src/screens/journal/JournalScreen";
-import { JournalNotes } from "../../src/screens/journal/JournalNotes";
+import NotesRoute from "../../src/app/(main)/(tabs)/notes";
+import ArchiveRoute from "../../src/app/(main)/notes/archive";
+import NoteRoute from "../../src/app/(main)/note/[id]";
+import { NoteCaptureView } from "../../src/screens/notes/NoteRouteViews";
+import { PlanCaptureView } from "../../src/screens/plans/PlanRouteViews";
+import {
+  readTodayNotes,
+  readPlanDay as readFixtureDay,
+  readPlanOccurrence as readFixtureOccurrence,
+  editPlan as editFixturePlan,
+  recordPlanOutcome as recordFixtureOutcome,
+} from "./note-fixture";
 import { createJournalFixture } from "./journal-fixture";
 import { createCapacityServices } from "./capacity-storage";
 
@@ -134,85 +150,7 @@ const screens = {
   pause: PauseScreen,
 };
 
-// Native tabs are unavailable in the browser. This visual adapter keeps the
-// real screen components mounted while switching tabs, including their date.
-function EvidenceTabBar({ selected, onSelect }) {
-  const icons = {
-    Today: <path d="M3 10 12 3l9 7v10h-6v-7H9v7H3z" />,
-    Plans: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 6v6l4 3" />
-      </>
-    ),
-    Notes: (
-      <>
-        <path d="M6 3h8l5 5v13H6z" />
-        <path d="M14 3v6h5M9 13h7M9 17h7" />
-      </>
-    ),
-  };
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        borderTopWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-        paddingVertical: 6,
-      }}
-    >
-      {Object.keys(icons).map((label) => (
-        <Pressable
-          key={label}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={() => onSelect(label)}
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            minHeight: 54,
-            gap: 2,
-          }}
-        >
-          <View
-            style={{
-              borderRadius: 20,
-              backgroundColor: selected === label ? colors.mint : "transparent",
-              paddingHorizontal: 12,
-              paddingVertical: 3,
-            }}
-          >
-            <svg
-              width="23"
-              height="23"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke={selected === label ? colors.action : colors.muted}
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              {icons[label]}
-            </svg>
-          </View>
-          <Text
-            style={{
-              fontFamily: fonts.strong,
-              fontSize: 12,
-              color: selected === label ? colors.action : colors.muted,
-            }}
-          >
-            {label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
+// The browser adapter uses the same shared tab bar and feature routes as the app.
 function EvidenceTabs({
   state,
   dispatch,
@@ -226,54 +164,111 @@ function EvidenceTabs({
   capacityServices,
   foreground,
 }) {
-  const [tab, setTab] = useState(screen === "notes" ? "Notes" : "Today");
+  const [tab, setTab] = useState(
+    screen === "notes" ? "notes" : screen === "plans" ? "plans" : "today",
+  );
   const [request, setRequest] = useState(null);
   function openPlans(day, section) {
     setRequest({ day, section, key: String(Number(request?.key || 0) + 1) });
-    setTab("Plans");
+    setTab("plans");
   }
   return (
-    <TabFrame>
-      <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, display: tab === "Today" ? "flex" : "none" }}>
-          <TodayScreen
-            state={state}
-            capacityServices={capacityServices}
-            capacityMakeId={journal.makeId}
-            enabled={foreground}
-            dispatch={dispatch}
-            navigate={navigate}
-            back={back}
-            now={now}
-            readPlans={readPlans}
-            openPlan={openPlan}
-            openPlans={openPlans}
-            openJournal={openJournal}
-          />
-        </View>
-        <View style={{ flex: 1, display: tab === "Plans" ? "flex" : "none" }}>
-          <PlansScreen
-            today={today}
-            initialDay={request?.day}
-            focusSection={request?.section}
-            requestKey={request?.key}
-            readDay={readDay}
-            openPlan={openPlan}
-            createPlan={(day) => navigate("planEditor", { day })}
-          />
-        </View>
-        {tab === "Notes" ? (
-          <JournalNotes
-            today={today}
-            days={journal
-              .list()
-              .map((day) => ({ day, archived: journal.read(day).archived }))}
-            openJournal={openJournal}
-          />
-        ) : null}
-        <EvidenceTabBar selected={tab} onSelect={setTab} />
+    <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, display: tab === "notes" ? "none" : "flex" }}>
+        <TabFrame>
+          <View style={{ flex: 1, display: tab === "today" ? "flex" : "none" }}>
+            <TodayScreen
+              state={state}
+              capacityServices={capacityServices}
+              capacityMakeId={journal.makeId}
+              enabled={foreground && tab === "today"}
+              dispatch={dispatch}
+              navigate={navigate}
+              back={back}
+              now={now}
+              readPlans={readPlans}
+              openPlan={openPlan}
+              openPlans={openPlans}
+              openJournal={openJournal}
+              readNotes={readTodayNotes}
+              openNote={(id) => navigate("noteDetail", { id })}
+            />
+          </View>
+          <View style={{ flex: 1, display: tab === "plans" ? "flex" : "none" }}>
+            <PlansScreen
+              today={today}
+              initialDay={request?.day}
+              focusSection={request?.section}
+              requestKey={request?.key}
+              readDay={(day) => readDay(day)}
+              openPlan={openPlan}
+              createPlan={(day) => navigate("planEditor", { day })}
+            />
+          </View>
+        </TabFrame>
       </View>
-    </TabFrame>
+      <RouteProvider focused={tab === "notes"}>
+        <View style={{ flex: 1, display: tab === "notes" ? "flex" : "none" }}>
+          <NotesRoute />
+        </View>
+      </RouteProvider>
+      <MendTabBarView
+        items={["today", "plans", "notes"].map((name) => ({
+          name,
+          selected: name === tab,
+          onPress: () => setTab(name),
+        }))}
+        onAdd={() => navigate("add")}
+      />
+    </View>
+  );
+}
+
+function BrowserAlert() {
+  const [alert, setAlert] = useState(null);
+  useEffect(() => {
+    const show = (event) => setAlert(event.detail);
+    window.addEventListener("mend-alert", show);
+    return () => window.removeEventListener("mend-alert", show);
+  }, []);
+  if (!alert) return null;
+  return (
+    <div
+      role="alertdialog"
+      aria-label={alert.title}
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 100,
+        background: "#173c3877",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <div
+        style={{
+          background: "white",
+          padding: 24,
+          borderRadius: 20,
+          maxWidth: "85%",
+        }}
+      >
+        <h2>{alert.title}</h2>
+        <p>{alert.message}</p>
+        {alert.buttons.map((button) => (
+          <button
+            key={button.text}
+            onClick={() => {
+              setAlert(null);
+              button.onPress?.();
+            }}
+          >
+            {button.text}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -304,39 +299,90 @@ function Harness() {
             : undefined,
     },
   ]);
-  const navigate = (next, params) =>
-    setStack((previous) => [...previous, { screen: next, params }]);
-  const back = () =>
+  const stackRef = useRef(stack);
+  useEffect(() => {
+    stackRef.current = stack;
+  }, [stack]);
+  const [guards] = useState(() => new Map());
+  const navigate = useCallback(
+    (next, params) => {
+      setStack((previous) => [...previous, { screen: next, params }]);
+    },
+    [setStack],
+  );
+  const pop = useCallback(() => {
     setStack((previous) =>
       previous.length > 1 ? previous.slice(0, -1) : previous,
     );
-  const routeNames = {
-    "/add": "add",
-    "/help": "help",
-    "/capture/plan": "planEditor",
-    "/capture/note": "noteCapture",
-    "/today": "today",
-  };
-  const router = {
-    push: (path) => navigate(routeNames[path]),
-    replace: (path) =>
-      setStack((previous) => [
-        ...previous.slice(0, -1),
-        { screen: routeNames[path] },
-      ]),
-    canGoBack: () => stack.length > 1,
-    back,
-  };
-  const readDay = useCallback(
-    async (day) => ({
-      items: plans.filter((plan) => plan.day === day),
-      later: plans.filter((plan) => plan.day === null),
-      earlierOpen: plans.filter(
-        (plan) =>
-          plan.day && plan.day < day && plan.promise && plan.outcome === null,
-      ),
-      routines: plans.filter((plan) => plan.weekdays.length > 0),
+  }, [setStack]);
+  const back = useCallback(() => {
+    const guard = guards.get(stackRef.current.length - 1);
+    if (guard) guard(pop);
+    else pop();
+  }, [guards, pop]);
+  const routeEntry = useCallback((path) => {
+    const pathname = typeof path === "string" ? path : path.pathname;
+    const params = typeof path === "string" ? undefined : path.params;
+    const names = {
+      "/add": "add",
+      "/help": "help",
+      "/capture/plan": "planEditor",
+      "/capture/note": "noteCapture",
+      "/today": "today",
+      "/notes": "notes",
+      "/notes/archive": "noteArchive",
+      "/note/[id]": "noteDetail",
+      "/journal/[day]": "journal",
+      "/plan/[ref]": "planDetail",
+    };
+    const name =
+      pathname === "/capture/[kind]"
+        ? params?.kind === "plan"
+          ? "planCapture"
+          : "noteCapture"
+        : names[pathname];
+    if (!name) throw new Error("Unsupported browser route: " + pathname);
+    return { screen: name, params };
+  }, []);
+  const router = useMemo(
+    () => ({
+      push: (path) => {
+        const entry = routeEntry(path);
+        navigate(entry.screen, entry.params);
+      },
+      replace: (path) => {
+        const entry = routeEntry(path);
+        setStack((previous) => [...previous.slice(0, -1), entry]);
+      },
+      canGoBack: () => stackRef.current.length > 1,
+      back,
     }),
+    [navigate, back, routeEntry, setStack],
+  );
+  const readDay = useCallback(
+    async (day) => {
+      const fixture = await readFixtureDay(day);
+      const created = (items) =>
+        items.filter((item) => item.creationOrder >= 10000);
+      return {
+        items: [
+          ...plans.filter((plan) => plan.day === day),
+          ...created(fixture.items),
+        ],
+        later: [
+          ...plans.filter((plan) => plan.day === null),
+          ...created(fixture.later),
+        ],
+        earlierOpen: plans.filter(
+          (plan) =>
+            plan.day && plan.day < day && plan.promise && plan.outcome === null,
+        ),
+        routines: [
+          ...plans.filter((plan) => plan.weekdays.length > 0),
+          ...created(fixture.routines),
+        ],
+      };
+    },
     [plans],
   );
   const readPlans = useCallback(
@@ -351,7 +397,9 @@ function Harness() {
   );
   const openPlan = (ref) => navigate("planDetail", { ref });
   const readOccurrence = useCallback(
-    async (ref) => plans.find((plan) => plan.ref === ref) || null,
+    async (ref) =>
+      plans.find((plan) => plan.ref === ref) ||
+      (await readFixtureOccurrence(ref)),
     [plans],
   );
   const savePlan = async (draft) => {
@@ -363,6 +411,8 @@ function Harness() {
     back();
   };
   const recordPlan = async (ref, outcome) => {
+    if (!plans.some((plan) => plan.ref === ref))
+      return recordFixtureOutcome(ref, outcome);
     setPlans((previous) =>
       previous.map((plan) =>
         plan.ref === ref
@@ -372,6 +422,8 @@ function Harness() {
     );
   };
   const editPlan = async (ref, draft) => {
+    if (!plans.some((plan) => plan.ref === ref))
+      return editFixturePlan(ref, draft);
     setPlans((previous) =>
       previous.map((plan) =>
         plan.ref === ref
@@ -436,6 +488,19 @@ function Harness() {
               />
             ) : entry.screen === "add" ? (
               <AddRoute />
+            ) : entry.screen === "noteCapture" ? (
+              <NoteCaptureView />
+            ) : entry.screen === "noteDetail" ? (
+              <NoteRoute />
+            ) : entry.screen === "noteArchive" ? (
+              <ArchiveRoute />
+            ) : entry.screen === "planCapture" ? (
+              <PlanCaptureView
+                sourceNoteId={entry.params?.sourceNoteId}
+                requestedDay={entry.params?.day}
+              />
+            ) : entry.screen === "notes" ? (
+              <NotesRoute />
             ) : entry.screen === "plans" ? (
               <PlansScreen
                 today={today}
@@ -532,15 +597,23 @@ function Harness() {
                 flexDirection: "column",
               }}
             >
-              {query.get("evidence") !== "1" &&
-              ["today", "paused", "plans"].includes(entry.screen) ? (
-                <TabFrame>{body}</TabFrame>
-              ) : (
-                body
-              )}
+              <RouteProvider
+                focused={index === stack.length - 1}
+                params={entry.params}
+                index={index}
+                guards={guards}
+              >
+                {query.get("evidence") !== "1" &&
+                ["today", "paused", "plans"].includes(entry.screen) ? (
+                  <TabFrame>{body}</TabFrame>
+                ) : (
+                  body
+                )}
+              </RouteProvider>
             </div>
           );
         })}
+        <BrowserAlert />
       </View>
     </RouterProvider>
   );

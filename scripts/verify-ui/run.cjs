@@ -8,6 +8,7 @@ const esbuild = require("esbuild");
 const { chromium } = require("playwright");
 const { checkJournal } = require("./journal-checks.cjs");
 const { checkCapacity } = require("./capacity-checks.cjs");
+const { checkBrowse } = require("./browse-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = path.join(root, "test-output/ui");
@@ -44,6 +45,15 @@ async function buildHarness() {
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve({ filter: /\/storage\/noteRepository$/ }, () => ({
+            path: path.join(__dirname, "note-fixture.js"),
+          }));
+          build.onResolve({ filter: /\/storage\/planRepository$/ }, () => ({
+            path: path.join(__dirname, "plan-note-fixture.js"),
+          }));
+          build.onResolve({ filter: /^expo-symbols$/ }, () => ({
+            path: path.join(__dirname, "symbols.jsx"),
+          }));
           build.onResolve({ filter: /^expo-crypto$/ }, () => ({
             path: path.join(__dirname, "crypto.js"),
           }));
@@ -213,7 +223,7 @@ async function checkInteractions(page, origin) {
     0,
   );
 
-  await page.goto(origin + "/?screen=plans&scale=1.4");
+  await page.goto(origin + "/?screen=plans&scale=1.4&evidence=1");
   await page.getByRole("button", { name: "Next day", exact: true }).click();
   await page.getByRole("button", { name: "Previous day", exact: true }).click();
   await page.getByRole("button", { name: "Routines", exact: true }).click();
@@ -342,7 +352,7 @@ async function checkTodayPlans(page, origin) {
   await page.getByRole("button", { name: /Show Done/ }).click();
   await page.getByRole("button", { name: /Send the draft/ }).waitFor();
   await page.getByRole("button", { name: "Next day", exact: true }).click();
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
   await page.getByRole("button", { name: /View all 4 plans/ }).click();
   await page
     .getByRole("button", { name: /Ask about the appointment/ })
@@ -351,7 +361,7 @@ async function checkTodayPlans(page, origin) {
     await page.getByRole("button", { name: "Go to today" }).innerText(),
     /Today/,
   );
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
   await page.getByRole("button", { name: /Still open.*1/ }).click();
   await page.getByRole("button", { name: /Finish the outline/ }).waitFor();
   await page.getByRole("button", { name: /Finish the outline/ }).click();
@@ -384,7 +394,7 @@ async function checkTodayPlans(page, origin) {
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
 
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
   for (const name of [/View day.*7 plans/, /Still open.*1/]) {
     const link = page.getByRole("button", { name });
     await link.scrollIntoViewIfNeeded();
@@ -488,6 +498,11 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--browse")) {
+      await checkBrowse(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--capacity")) {
       await checkCapacity(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
@@ -505,6 +520,7 @@ async function main() {
     }
     await checkInteractions(page, origin);
     await checkJournal(page, origin, output);
+    await checkBrowse(page, origin, output);
     await checkCapacity(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(
@@ -541,6 +557,11 @@ async function main() {
             "evidence-journal-narrow.png",
             "evidence-journal-unified.png",
             "evidence-journal-unified-large-text.png",
+            "evidence-notes-browse.png",
+            "evidence-notes-search.png",
+            "evidence-notes-filtered.png",
+            "evidence-note-detail.png",
+            "evidence-notes-large-text.png",
             "evidence-capacity-today.png",
             "evidence-capacity-single.png",
             "evidence-capacity-multiple.png",
@@ -566,6 +587,7 @@ async function main() {
             "Narrow enlarged text, failed save and Retry, and contact pause",
             "Single journal writing surface, ordered inline answers and passages, cursor restoration and expanding multiline text",
             "Capacity picker, repeated logs and Undo, pause, thought, retry, historical correction, removal and chart list and scrolling",
+            "500 synthetic notes, search, date and tag filters, paging, scroll return, archive and restore, journal, Add capture, pin opt-in and plan linking and unlinking",
           ],
         },
         null,

@@ -132,6 +132,26 @@ The Android JavaScript export used `npx --no-install expo export --platform andr
 
 The [Expo and React Native guidance](REQUIRED_SKILLS.md) informed the custom labeled pressables, local image assets, shared theme, native modal and virtualized horizontal chart. The [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md) informed touch target, label, focus and contrast review. No runtime network service or new UI dependency was added.
 
+## E5b · Notes, search and explicit plan links · 27 December 2026
+
+The owner approved a Journal filter chip alongside All, Pinned, Has a plan and the date and tag filter, and approved placing Add beside the three bottom tabs on Today, Plans and Notes. Settings remains deferred. The [Notes flow](../design/Mend-Notes-Flow.png) and [prototype](../design/Mend-Prototype.html) remain the comparison sources for the other interactions.
+
+The working tree was based on `ca425cfbacb7104deac437b223264142a8428faf5d68d704a16bd5509cf8b8f3`. The tested source fingerprint was `e13b26890c94a00bc81814d79f045f5a6629cec7927c0ded65d30dab773a7352`, using the E3a command above. The disposable host snapshot had the same fingerprint. The browser manifest records the revision and working-tree state.
+
+| Scope | Observed evidence | Remaining evidence |
+|---|---|---|
+| Storage and search | Host SQLite tests cover V5 to V6 rollback, preservation and search-key backfill. A 500-note fixture covers literal wildcard characters, Unicode case matching, a deep matching excerpt, date and tag filters, stable paging and three visible pins without duplicates. Journal answers and capacity values do not enter search or previews. | Measure lookup and concurrent-save latency with SQLCipher on Android. Verify upgrade and restart on a device. |
+| Links and privacy | Tests cover duplicate saves, stale revisions, separate Today opt-in, unpin and archive, restoration, empty or archived journal source rejection, and rollback of plan creation and link insertion. Closed one-time plans cannot receive a new link. Ongoing recurring plans can be linked between occurrences without generating a new one. Unlink and archive leave the schedule intact. | Verify native lifecycle, screen-reader focus and private surfaces on Android. |
+| Browse and navigation | Router tests cover Add from each tab, return to the origin, note and journal detail, archived notes, plan source validation and unlink retry. Browser interactions cover 500 synthetic notes, search and date and tag filters, paging and scroll return, archive and restore, journal entry, capture, pin opt-in and plan linking and unlinking. | Verify native tab layout, system Back, keyboard, focus restoration, scrolling and accessibility on Android. |
+| Browser review | Chromium `158.0.8127.0` passed `npm run verify:ui` with 16 existing scenarios and the journal, capacity and Notes interactions. Notes browse, search, filters and detail were reviewed at 390 × 844 with text scale 1. At 320 × 640 with scale 1.4 the five chips wrap, Journal and Add remain reachable, and the list scrolls to the remaining pins. | Browser adapters and in-memory fixtures cannot establish native text scaling, safe areas, TalkBack or persistence. |
+| Host and export | A clean `npm ci --offline --no-audit --no-fund` installed 1,342 cached packages. `npx --no-install expo install --check`, typecheck, lint, formatting and Jest passed with 23 suites and 170 tests. The Notes and migration tests passed 22 of 22 with `TZ=America/New_York`. The Android Expo export produced a 3.3 MB Hermes bundle and assets. | The owner deferred installed Android, APK and audit checks. No APK was built, audited or installed. Native privacy and release verification remain open under [M0](M0_FOUNDATION.md#23-december-2026-decision). |
+
+The browser writes screenshots and its run manifest to the ignored `test-output/ui/` directory. The Notes evidence images are `evidence-notes-browse.png`, `evidence-notes-search.png`, `evidence-notes-filtered.png`, `evidence-note-detail.png` and `evidence-notes-large-text.png`.
+
+The Android JavaScript export used `npx --no-install expo export --platform android --output-dir /tmp/mend-e5b-android-export`. The Hermes bundle SHA-256 was `849c0aacf49680621455e04991d3c2185ddab08e797bd41e1005ed10fe4b17b7`.
+
+The [Expo guidance](REQUIRED_SKILLS.md) and [Vercel navigation rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/navigation-native-navigators.md) informed the shared tabs and native stack routes. The [Vercel list rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/list-performance-virtualize.md) informed list virtualization. The [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md) informed labels, touch targets and enlarged-text review.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |

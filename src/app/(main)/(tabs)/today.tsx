@@ -6,6 +6,7 @@ import { TodayScreen } from "../../../screens/M1Screens";
 import { useM1 } from "../../../runtime/M1Provider";
 import { useM1Navigation } from "../../../runtime/useM1Navigation";
 import { capacityServices } from "../../../runtime/capacityServices";
+import { readTodayNotes } from "../../../storage/noteRepository";
 import { readTodayPlans } from "../../../storage/planRepository";
 import {
   nextPlansRequest,
@@ -33,6 +34,10 @@ export default function TodayRoute() {
       }),
     [router],
   );
+  const openNote = useCallback(
+    (id: string) => router.push({ pathname: "/note/[id]", params: { id } }),
+    [router],
+  );
   const openJournal = useCallback(
     (day: string) =>
       router.push({ pathname: "/journal/[day]", params: { day } }),
@@ -50,6 +55,8 @@ export default function TodayRoute() {
         refreshKey={refreshKey}
         enabled={focused}
         openJournal={openJournal}
+        readNotes={readTodayNotes}
+        openNote={openNote}
         openPlan={openPlan}
         openPlans={openPlans}
       />

@@ -143,7 +143,7 @@ async function checkJournal(page, origin, output) {
   assert.equal(await (await singleWriter(page)).inputValue(), "");
   await (await singleWriter(page)).fill("I checked the time.");
   await button(page, "Done").click();
-  await button(page, "Notes").click();
+  await page.getByRole("tab", { name: "Notes", exact: true }).click();
   await button(page, "Journal").click();
   await button(page, "Today’s journal").click();
   await button(page, "Quick check-in").waitFor();
@@ -277,7 +277,7 @@ async function checkJournal(page, origin, output) {
   await button(page, "Close").click();
   await button(page, "Done").click();
   await button(page, "Today’s journal").waitFor();
-  await button(page, "Today").click();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
   await button(page, "Today’s journal").click();
   await findPassage(page, "I checked the calendar before replying.");
   await button(page, "Done").click();

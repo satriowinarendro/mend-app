@@ -27,6 +27,17 @@ import {
   readJournal,
   reserveJournalOffer,
 } from "../../storage/journalRepository";
+import {
+  applyNoteCommand,
+  isPlanSourceNote,
+  listLinkablePlans,
+  listNotePlans,
+  readNoteDetail,
+  readPlanNotes,
+  saveNote,
+} from "../../storage/noteRepository";
+import { noteDayLabel } from "../../screens/notes/notePresentation";
+import type { NoteDetail, NoteListQuery } from "../../features/notes/types";
 import type { CapacityEvent, JournalDay } from "../../features/journal/types";
 import { answerSnapshot } from "../../features/journal/guidance";
 
@@ -56,6 +67,20 @@ jest.mock("../../storage/journalRepository", () => ({
   reserveJournalOffer: jest.fn(),
 }));
 
+jest.mock("../../storage/noteRepository", () => ({
+  NoteConflict: class NoteConflict extends Error {},
+  readNoteDetail: jest.fn(),
+  isPlanSourceNote: jest.fn(),
+  saveNote: jest.fn(),
+  applyNoteCommand: jest.fn(),
+  listNotePlans: jest.fn(),
+  listLinkablePlans: jest.fn(),
+  readPlanNotes: jest.fn(),
+  readTodayNotes: jest.fn(),
+  listNotes: jest.fn(),
+  listNoteTags: jest.fn(),
+}));
+
 jest.mock("expo-crypto", () => ({
   randomUUID: jest.fn(() => "00000000-0000-4000-8000-000000000002"),
 }));
@@ -67,47 +92,6 @@ jest.mock(
       "react-native-safe-area-context/jest/mock",
     ).default,
 );
-
-// Replace the native tab bar with Expo Router's JS tabs in the host renderer.
-// Route names and labels still come from the actual NativeTabs layout.
-jest.mock("expo-router/native-tabs", () => {
-  const React = jest.requireActual<typeof import("react")>("react");
-  const { Tabs } =
-    jest.requireActual<typeof import("expo-router")>("expo-router");
-  const Label = () => null;
-  const Icon = () => null;
-  const Trigger = Object.assign(() => null, { Label, Icon });
-  function NativeTabs({ children }: { children: React.ReactNode }) {
-    const screens = React.Children.map(children, (child) => {
-      if (
-        !React.isValidElement<{ name: string; children: React.ReactNode }>(
-          child,
-        )
-      )
-        return null;
-      const label = React.Children.toArray(child.props.children).find(
-        (item) => React.isValidElement(item) && item.type === Label,
-      ) as React.ReactElement<{ children: string }> | undefined;
-      return React.createElement(Tabs.Screen, {
-        name: child.props.name,
-        options: {
-          title: label?.props.children,
-          tabBarLabel: label?.props.children,
-        },
-      });
-    });
-    return React.createElement(
-      Tabs,
-      {
-        // NativeTabs defaults to initialRoute, while JS Tabs defaults to firstRoute.
-        backBehavior: "initialRoute",
-        screenOptions: { headerShown: false },
-      },
-      screens,
-    );
-  }
-  return { NativeTabs: Object.assign(NativeTabs, { Trigger }) };
-});
 
 function state(setupComplete: boolean): M1State {
   return {
@@ -306,6 +290,49 @@ function installJournalFixtures(initial: JournalDay[] = []) {
       entries.set(command.day, entry);
       return entry;
     });
+  // Notes uses the unified repository, including journal and capacity-only dates.
+  const notes = jest.requireMock("../../storage/noteRepository");
+  notes.listNotes.mockImplementation(async (query: NoteListQuery = {}) => {
+    const items = [...entries.values()]
+      .filter(
+        (entry) =>
+          hasContent(entry) &&
+          entry.archived === (query.filter === "archive") &&
+          (!query.filter ||
+            query.filter === "all" ||
+            query.filter === "journal" ||
+            query.filter === "archive"),
+      )
+      .map((entry) => ({
+        id: entry.id,
+        kind: "journal",
+        day: entry.day,
+        title: "Journal",
+        category: null,
+        tags: [],
+        excerpt:
+          entry.blocks
+            .filter((block) => block.kind !== "answer")
+            .map((block) => ("text" in block ? block.text : ""))
+            .join(" ") || "Capacity check-in",
+        pinned: false,
+        showOnToday: false,
+        archived: entry.archived,
+        linked: false,
+        revision: entry.revision,
+      }))
+      .sort((a, b) => b.day.localeCompare(a.day));
+    return {
+      pins: [],
+      items,
+      nextCursor: null,
+      total: items.length,
+      pinCount: 0,
+      monthCounts: Object.fromEntries(
+        items.map((item) => [item.day.slice(0, 7), 1]),
+      ),
+    };
+  });
   return entries;
 }
 
@@ -337,6 +364,24 @@ beforeEach(() => {
     .mocked(Crypto.randomUUID)
     .mockReset()
     .mockReturnValue("00000000-0000-4000-8000-000000000002");
+  const notes = jest.requireMock("../../storage/noteRepository");
+  notes.readNoteDetail.mockReset().mockResolvedValue(null);
+  notes.isPlanSourceNote.mockReset().mockResolvedValue(false);
+  notes.saveNote.mockReset();
+  notes.applyNoteCommand.mockReset();
+  notes.listNotePlans.mockReset().mockResolvedValue([]);
+  notes.listLinkablePlans.mockReset().mockResolvedValue([]);
+  notes.readPlanNotes.mockReset().mockResolvedValue([]);
+  notes.readTodayNotes.mockReset().mockResolvedValue([]);
+  notes.listNoteTags.mockReset().mockResolvedValue([]);
+  notes.listNotes.mockReset().mockResolvedValue({
+    pins: [],
+    items: [],
+    nextCursor: null,
+    total: 0,
+    pinCount: 0,
+    monthCounts: {},
+  });
   installJournalFixtures();
   jest.mocked(readM1State).mockReset();
   jest.mocked(applyM1Command).mockReset();
@@ -416,7 +461,7 @@ it.each(["/today", "/plans", "/notes"])(
     await expectPath(app, origin);
     await press(app, "Add");
     await expectPath(app, "/add");
-    await press(app, "Cancel");
+    await act(async () => router.back());
     await expectPath(app, origin);
     await press(app, "Help");
     await expectPath(app, "/help");
@@ -426,25 +471,28 @@ it.each(["/today", "/plans", "/notes"])(
   },
 );
 
-it("saves a plan from Add and returns to the originating tab", async () => {
-  jest.mocked(readM1State).mockResolvedValue(state(true));
-  const app = await renderRouter("./src/app", { initialUrl: "/notes" });
-  await expectPath(app, "/notes");
-  await press(app, "Add");
-  await press(app, "Plan something");
-  await expectPath(app, "/capture/plan");
-  await fireEvent.changeText(
-    app.getByLabelText("Plan title"),
-    "Bring the library book",
-  );
-  await press(app, "Save plan");
-  await expectPath(app, "/notes");
-  expect(createPlan).toHaveBeenCalledTimes(1);
-  expect(jest.mocked(createPlan).mock.calls[0][0]).toMatchObject({
-    title: "Bring the library book",
-  });
-  await app.unmount();
-});
+it.each(["/today", "/plans", "/notes"])(
+  "saves a plan from Add and returns to %s",
+  async (origin) => {
+    jest.mocked(readM1State).mockResolvedValue(state(true));
+    const app = await renderRouter("./src/app", { initialUrl: origin });
+    await expectPath(app, origin);
+    await press(app, "Add");
+    await press(app, "Plan something");
+    await expectPath(app, "/capture/plan");
+    await fireEvent.changeText(
+      app.getByLabelText("Plan title"),
+      "Bring the library book",
+    );
+    await press(app, "Save plan");
+    await expectPath(app, origin);
+    expect(createPlan).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(createPlan).mock.calls[0][0]).toMatchObject({
+      title: "Bring the library book",
+    });
+    await app.unmount();
+  },
+);
 
 it("guards a dirty plan when navigation tries to remove the editor", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(true));
@@ -543,16 +591,9 @@ it("reads a saved past day, edits its original date and returns to Notes", async
   try {
     await expectPath(app, "/notes");
     await press(app, "Journal");
-    const pastLabel = new Date(past + "T12:00:00").toLocaleDateString(
-      undefined,
-      {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      },
+    await fireEvent.press(
+      app.getByRole("button", { name: /A fictional earlier entry/ }),
     );
-    await press(app, pastLabel);
     await expectPath(app, "/journal/" + past);
     await waitFor(() =>
       expect(app.getByText("A fictional earlier entry.")).toBeTruthy(),
@@ -1022,16 +1063,13 @@ it("logs from Today into the same journal and revisits capacity-only dates from 
     await act(async () => router.navigate("/notes"));
     await expectPath(app, "/notes");
     await press(app, "Journal");
-    const pastLabel = new Date(past + "T12:00:00").toLocaleDateString(
-      undefined,
-      {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      },
-    );
-    await press(app, pastLabel);
+    const pastCard = app
+      .getAllByRole("button", { name: /Capacity check-in/ })
+      .find((button) =>
+        String(button.props.accessibilityLabel).includes(noteDayLabel(past)),
+      );
+    expect(pastCard).toBeDefined();
+    await fireEvent.press(pastCard!);
     await expectPath(app, "/journal/" + past);
     await waitFor(() =>
       expect(
@@ -1057,7 +1095,15 @@ it("logs from Today into the same journal and revisits capacity-only dates from 
     await press(app, "Back");
     await expectPath(app, "/notes");
     await waitFor(() =>
-      expect(app.queryByRole("button", { name: pastLabel })).toBeNull(),
+      expect(
+        app
+          .getAllByRole("button", { name: /Capacity check-in/ })
+          .some((button) =>
+            String(button.props.accessibilityLabel).includes(
+              noteDayLabel(past),
+            ),
+          ),
+      ).toBe(false),
     );
     expect(entries.get(today)?.capacityEvents).toHaveLength(1);
     expect(
@@ -1151,6 +1197,331 @@ it("keeps repeated capacity taps distinct and leaves both explicit pauses untouc
       full: { scope: "full", startedAt: 2, endsAt: null },
     });
     expect(applyM1Command).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+});
+
+function ordinaryNote(): NoteDetail {
+  return {
+    id: "00000000-0000-4000-8000-000000000099",
+    kind: "ordinary",
+    day: localClock(new Date()).day,
+    zone: localClock(new Date()).zone,
+    title: null,
+    category: null,
+    tags: ["Preference"],
+    body: "A private note about dinner.",
+    excerpt: "A private note about dinner.",
+    pinned: false,
+    showOnToday: false,
+    archived: false,
+    linked: false,
+    revision: 1,
+  };
+}
+
+it.each(["/today", "/plans", "/notes"])(
+  "shows three tabs and a separate Add action, preserving %s on dismissal",
+  async (origin) => {
+    jest.mocked(readM1State).mockResolvedValue(state(true));
+    const app = await renderRouter("./src/app", { initialUrl: origin });
+    try {
+      await expectPath(app, origin);
+      await waitFor(() => expect(app.getAllByRole("tab")).toHaveLength(3));
+      const tabs = app.getAllByRole("tab");
+      expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual([
+        "Today",
+        "Plans",
+        "Notes",
+      ]);
+      const selected = tabs.filter(
+        (tab) => tab.props.accessibilityState.selected,
+      );
+      expect(selected).toHaveLength(1);
+      expect(selected[0].props.accessibilityLabel).toBe(
+        origin.slice(1, 2).toUpperCase() + origin.slice(2),
+      );
+      await press(app, "Add");
+      await expectPath(app, "/add");
+      expect(app.getByRole("button", { name: "Plan something" })).toBeTruthy();
+      expect(app.getByRole("button", { name: "Save a note" })).toBeTruthy();
+      await act(async () => router.back());
+      await expectPath(app, origin);
+      expect(
+        app.getByRole("tab", {
+          name: origin.slice(1, 2).toUpperCase() + origin.slice(2),
+          selected: true,
+        }),
+      ).toBeTruthy();
+      expect(createPlan).not.toHaveBeenCalled();
+      expect(saveNote).not.toHaveBeenCalled();
+    } finally {
+      await app.unmount();
+    }
+  },
+);
+
+it.each(["/today", "/plans", "/notes"])(
+  "saves one ordinary note from Add and returns to %s without a plan",
+  async (origin) => {
+    jest.mocked(readM1State).mockResolvedValue(state(true));
+    const note = ordinaryNote();
+    jest.mocked(saveNote).mockResolvedValue(note);
+    const app = await renderRouter("./src/app", { initialUrl: origin });
+    try {
+      await expectPath(app, origin);
+      await press(app, "Add");
+      await press(app, "Save a note");
+      await expectPath(app, "/capture/note");
+      await fireEvent.changeText(app.getByLabelText("Note"), note.body);
+      await fireEvent.changeText(
+        app.getByLabelText("Tag (optional)"),
+        "Preference",
+      );
+      expect(
+        app.queryByRole("switch", { name: "Also show on Today" }),
+      ).toBeNull();
+      await fireEvent.press(app.getByRole("switch", { name: "Pin in Notes" }));
+      expect(
+        app.getByRole("switch", { name: "Also show on Today" }).props
+          .accessibilityState.checked,
+      ).toBe(false);
+      await press(app, "Save note");
+      await expectPath(app, origin);
+      expect(saveNote).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(saveNote).mock.calls[0][0]).toMatchObject({
+        body: note.body,
+        tags: ["Preference"],
+        pinned: true,
+        showOnToday: false,
+      });
+      expect(createPlan).not.toHaveBeenCalled();
+    } finally {
+      await app.unmount();
+    }
+  },
+);
+
+it("keeps the selected tab through switching, closing Add and discarding a note", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await fireEvent.press(app.getByRole("tab", { name: "Plans" }));
+    await expectPath(app, "/plans");
+    await fireEvent.press(app.getByRole("tab", { name: "Notes" }));
+    await expectPath(app, "/notes");
+    await press(app, "Add");
+    await press(app, "Close");
+    await expectPath(app, "/notes");
+    await press(app, "Add");
+    await press(app, "Save a note");
+    await expectPath(app, "/capture/note");
+    await fireEvent.changeText(app.getByLabelText("Note"), "Unsaved detail");
+    await press(app, "Cancel");
+    await press(app, "Discard changes");
+    await expectPath(app, "/notes");
+    expect(
+      app.getByRole("tab", { name: "Notes", selected: true }),
+    ).toBeTruthy();
+    expect(saveNote).not.toHaveBeenCalled();
+    expect(createPlan).not.toHaveBeenCalled();
+    await fireEvent.press(app.getByRole("tab", { name: "Plans" }));
+    await expectPath(app, "/plans");
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("cancels a source plan draft without changing the note, then saves with only its ID", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const note = ordinaryNote();
+  jest.mocked(readNoteDetail).mockResolvedValue(note);
+  jest.mocked(isPlanSourceNote).mockResolvedValue(true);
+  const app = await renderRouter("./src/app", {
+    initialUrl: "/note/" + note.id,
+  });
+  try {
+    await expectPath(app, "/note/" + note.id);
+    await waitFor(() =>
+      expect(
+        app.getByRole("button", { name: "Plan from this note" }),
+      ).toBeTruthy(),
+    );
+    await press(app, "Plan from this note");
+    await expectPath(app, "/capture/plan");
+    expect(
+      app.getByText("Linked to a note · The original text stays private."),
+    ).toBeTruthy();
+    expect(app.getByLabelText("Plan title").props.value).toBe("");
+    expect(app.queryByText(note.body)).toBeNull();
+    await press(app, "Cancel");
+    await expectPath(app, "/note/" + note.id);
+    expect(createPlan).not.toHaveBeenCalled();
+    expect(applyNoteCommand).not.toHaveBeenCalled();
+    await press(app, "Plan from this note");
+    await expectPath(app, "/capture/plan");
+    await fireEvent.changeText(
+      app.getByLabelText("Plan title"),
+      "Call the library",
+    );
+    await press(app, "Save plan");
+    await expectPath(app, "/note/" + note.id);
+    expect(createPlan).toHaveBeenCalledTimes(1);
+    expect(isPlanSourceNote).toHaveBeenCalledWith(note.id);
+    expect(jest.mocked(createPlan).mock.calls[0]).toEqual([
+      expect.objectContaining({ title: "Call the library" }),
+      expect.any(String),
+      note.id,
+    ]);
+    expect(JSON.stringify(jest.mocked(createPlan).mock.calls[0])).not.toContain(
+      note.body,
+    );
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("links and unlinks an existing plan without creating or rescheduling it", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const note = ordinaryNote();
+  const plan = {
+    planId: "synthetic-plan",
+    ref: "synthetic-ref",
+    title: "Water the plants",
+    day: note.day,
+  };
+  let current = note;
+  jest.mocked(readNoteDetail).mockImplementation(async () => current);
+  jest.mocked(listLinkablePlans).mockResolvedValue([plan]);
+  jest
+    .mocked(listNotePlans)
+    .mockImplementation(async () => (current.linked ? [plan] : []));
+  jest.mocked(applyNoteCommand).mockImplementation(async (action) => {
+    current = {
+      ...current,
+      linked: action.type === "link",
+      revision: current.revision + 1,
+    };
+    return current;
+  });
+  const app = await renderRouter("./src/app", {
+    initialUrl: "/note/" + note.id,
+  });
+  try {
+    await waitFor(() =>
+      expect(app.getByRole("button", { name: "Link to a plan" })).toBeTruthy(),
+    );
+    await press(app, "Link to a plan");
+    await press(app, "Water the plants");
+    await waitFor(() =>
+      expect(applyNoteCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "link",
+          noteId: note.id,
+          planId: "synthetic-plan",
+          expectedRevision: 1,
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(app.getByRole("button", { name: "Unlink" })).toBeTruthy(),
+    );
+    await press(app, "Unlink");
+    await waitFor(() =>
+      expect(applyNoteCommand).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          type: "unlink",
+          noteId: note.id,
+          planId: plan.planId,
+          expectedRevision: 2,
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(app.queryByRole("button", { name: "Unlink" })).toBeNull(),
+    );
+    expect(createPlan).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("opens and unlinks a private note from a plan without exposing its writing", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const note = { ...ordinaryNote(), title: "After a long workday" };
+  const planId = "00000000-0000-4000-8000-000000000001";
+  const ref = planId + "~" + note.day;
+  const plan: PlanItem = {
+    planId,
+    ref,
+    sourceDay: note.day,
+    day: note.day,
+    title: "Water the plants",
+    time: null,
+    weekdays: [],
+    promise: false,
+    reminderTime: null,
+    creationOrder: 1,
+    revision: 1,
+    outcome: null,
+  };
+  let linked = true;
+  jest.mocked(readPlanOccurrence).mockResolvedValue(plan);
+  jest.mocked(readNoteDetail).mockResolvedValue(note);
+  jest
+    .mocked(readPlanNotes)
+    .mockImplementation(async () =>
+      linked
+        ? [{ id: note.id, kind: "ordinary", day: note.day, revision: 2 }]
+        : [],
+    );
+  jest.mocked(applyNoteCommand).mockImplementation(async () => {
+    linked = false;
+    return { ...note, revision: 3 };
+  });
+  const app = await renderRouter("./src/app", { initialUrl: "/plan/" + ref });
+  try {
+    await waitFor(() =>
+      expect(
+        app.getByRole("button", { name: "Open linked note" }),
+      ).toBeTruthy(),
+    );
+    expect(app.queryByText(note.body)).toBeNull();
+    expect(app.queryByText(note.title)).toBeNull();
+    await press(app, "Open linked note");
+    await expectPath(app, "/note/" + note.id);
+    await waitFor(() =>
+      expect(app.getByText("After a long workday")).toBeTruthy(),
+    );
+    await press(app, "Back");
+    await expectPath(app, "/plan/" + ref);
+    jest
+      .mocked(applyNoteCommand)
+      .mockRejectedValueOnce(new Error("Synthetic failure"));
+    await press(app, "Unlink note");
+    await waitFor(() =>
+      expect(
+        app.getByText("The note could not be unlinked. Refresh and try again."),
+      ).toBeTruthy(),
+    );
+    await press(app, "Unlink note");
+    await waitFor(() =>
+      expect(applyNoteCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "unlink",
+          noteId: note.id,
+          planId,
+          expectedRevision: 2,
+        }),
+      ),
+    );
+    const calls = jest.mocked(applyNoteCommand).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toEqual(calls[0][0]);
+    expect(createPlan).not.toHaveBeenCalled();
+    expect(recordPlanOutcome).not.toHaveBeenCalled();
   } finally {
     await app.unmount();
   }
