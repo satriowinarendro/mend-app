@@ -6,6 +6,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const esbuild = require("esbuild");
 const { chromium } = require("playwright");
+const { checkJournal } = require("./journal-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = path.join(root, "test-output/ui");
@@ -494,6 +495,7 @@ async function main() {
       console.log("PASS", name);
     }
     await checkInteractions(page, origin);
+    await checkJournal(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(
       manifest,
@@ -522,6 +524,11 @@ async function main() {
             "evidence-plans.png",
             "evidence-today-large-text.png",
             "evidence-today-practice.png",
+            "evidence-journal-blank.png",
+            "evidence-journal-write-preview.png",
+            "evidence-journal-populated.png",
+            "evidence-journal-earlier.png",
+            "evidence-journal-narrow.png",
           ],
           interactions: [
             "replacement cancel",
@@ -534,6 +541,11 @@ async function main() {
             "Today grouping, promise order, next slot, Anytime, Later, Done and earlier open",
             "Today to Plans, previously selected date reset and earlier promise detail",
             "Narrow enlarged text scrolling and paused suggestions with plans available",
+            "Journal blank open and Today and Notes entry, writing and reopening",
+            "Writing preview, search, cancellation, insertion, removal and all template previews",
+            "Template subset, check-in save, correction, cancellation and removal",
+            "Earlier reading, editing, date navigation and resumed writing",
+            "Narrow enlarged text, failed save and Retry, and contact pause",
           ],
         },
         null,

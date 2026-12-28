@@ -111,6 +111,82 @@ CREATE TABLE applied_plan_commands (
   committed_ms INTEGER NOT NULL
 );`;
 
+// Journal identities are independent of the dates on which they are edited.
+const V4 = `
+CREATE TABLE notes (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('ordinary', 'journal')),
+  day TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  creation_order INTEGER NOT NULL UNIQUE,
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL,
+  last_writing_ms INTEGER,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  archived_ms INTEGER,
+  pinned_ms INTEGER,
+  show_on_today INTEGER NOT NULL DEFAULT 0 CHECK (show_on_today IN (0, 1)),
+  title TEXT,
+  category TEXT,
+  CHECK (show_on_today = 0 OR (pinned_ms IS NOT NULL AND archived_ms IS NULL))
+);
+CREATE UNIQUE INDEX journal_day ON notes(day) WHERE kind = 'journal';
+CREATE INDEX notes_history ON notes(archived_ms, day DESC, id);
+CREATE TABLE note_blocks (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position >= 0),
+  kind TEXT NOT NULL CHECK (kind IN ('text', 'prompt', 'marker', 'answer')),
+  body TEXT,
+  prompt_id TEXT,
+  template_id TEXT,
+  practice_id TEXT,
+  practice_label TEXT,
+  question_version INTEGER,
+  question TEXT,
+  answer_key TEXT,
+  answer_label TEXT,
+  answered_ms INTEGER,
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  UNIQUE (note_id, position),
+  CHECK (
+    (kind = 'text' AND body IS NOT NULL AND prompt_id IS NULL AND template_id IS NULL
+      AND practice_id IS NULL AND practice_label IS NULL AND question_version IS NULL
+      AND question IS NULL AND answer_key IS NULL AND answer_label IS NULL AND answered_ms IS NULL)
+    OR (kind = 'prompt' AND body IS NOT NULL AND prompt_id IS NOT NULL
+      AND practice_id IS NULL AND practice_label IS NULL AND question_version IS NULL
+      AND question IS NULL AND answer_key IS NULL AND answer_label IS NULL AND answered_ms IS NULL)
+    OR (kind = 'marker' AND body IS NOT NULL AND prompt_id IS NULL AND template_id IS NULL
+      AND practice_id IS NULL AND practice_label IS NULL AND question_version IS NULL
+      AND question IS NULL AND answer_key IS NULL AND answer_label IS NULL AND answered_ms IS NULL)
+    OR (kind = 'answer' AND body IS NULL AND prompt_id IS NULL AND template_id IS NULL
+      AND practice_id IS NOT NULL AND practice_label IS NOT NULL
+      AND question_version IS NOT NULL AND question_version > 0
+      AND question IS NOT NULL AND answer_key IS NOT NULL AND answer_label IS NOT NULL
+      AND answered_ms IS NOT NULL)
+  )
+);
+CREATE UNIQUE INDEX one_journal_answer ON note_blocks(note_id, practice_id) WHERE kind = 'answer';
+CREATE INDEX answer_history ON note_blocks(practice_id, question_version, note_id) WHERE kind = 'answer';
+CREATE TRIGGER answer_journal_parent BEFORE INSERT ON note_blocks
+  WHEN NEW.kind = 'answer' AND NOT EXISTS (SELECT 1 FROM notes WHERE id = NEW.note_id AND kind = 'journal')
+  BEGIN SELECT RAISE(ABORT, 'Journal parent required'); END;
+CREATE TABLE journal_block_ids (id TEXT PRIMARY KEY);
+CREATE TABLE daily_offers (
+  day TEXT PRIMARY KEY,
+  prompt_id TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version > 0),
+  reserved_ms INTEGER NOT NULL
+);
+CREATE TABLE applied_journal_commands (
+  id TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  committed_ms INTEGER NOT NULL
+);`;
+
 export async function migrateDatabase(
   db: SQLiteDatabase,
   initialize: boolean,
@@ -118,8 +194,13 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 3) return;
-  if (version !== 2 && version !== 1 && !(version === 0 && initialize)) {
+  if (version === 4) return;
+  if (
+    version !== 3 &&
+    version !== 2 &&
+    version !== 1 &&
+    !(version === 0 && initialize)
+  ) {
     throw new Error("Storage recovery required");
   }
   await db.withTransactionAsync(async () => {
@@ -129,7 +210,7 @@ export async function migrateDatabase(
     }
     // Verify the existing foundation before advancing its schema version.
     await db.getFirstAsync("SELECT count(*) FROM fixture");
-    if (version === 2) {
+    if (version === 2 || version === 3) {
       const preferences = await db.getFirstAsync<{ setup_complete: number }>(
         "SELECT setup_complete FROM preferences WHERE id = 1",
       );
@@ -141,12 +222,22 @@ export async function migrateDatabase(
       await db.getFirstAsync("SELECT count(*) FROM discovery_preferences");
       await db.getFirstAsync("SELECT count(*) FROM practice_selections");
     }
-    if (version !== 2) {
+    if (version !== 2 && version !== 3) {
       await db.execAsync(V2);
       await db.execAsync("PRAGMA user_version = 2");
     }
-    await db.execAsync(V3);
-    await db.execAsync("PRAGMA user_version = 3");
+    if (version !== 3) {
+      await db.execAsync(V3);
+      await db.execAsync("PRAGMA user_version = 3");
+    } else {
+      await db.getFirstAsync("SELECT count(*) FROM plans");
+      await db.getFirstAsync("SELECT count(*) FROM plan_versions");
+      await db.getFirstAsync("SELECT count(*) FROM plan_occurrences");
+      await db.getFirstAsync("SELECT count(*) FROM plan_occurrence_overrides");
+      await db.getFirstAsync("SELECT count(*) FROM applied_plan_commands");
+    }
+    await db.execAsync(V4);
+    await db.execAsync("PRAGMA user_version = 4");
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

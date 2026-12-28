@@ -74,6 +74,27 @@ The browser screenshots and manifest are in the ignored `test-output/ui/` direct
 
 The [Expo guidance](REQUIRED_SKILLS.md) informed the native route wrappers, virtualized Plans list and shared theme tokens. The [Vercel navigation rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/navigation-native-navigators.md) supports the existing native tabs and stack. The [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md) informed the contrast, touch target and accessibility review. Browser checks leave native accessibility verification pending.
 
+## E6a · Daily journal and optional guidance · 27 December 2026
+
+The journal is available from Today and Notes. Each local date has one editable journal. The editor keeps the opening date and zone and saves only after content is entered. Restarts recover committed autosaves. Uncommitted edits are retained for retry while the protected session is open. Earlier dates open for reading before editing. The browser uses synthetic, in-memory records and source screen components.
+
+The checks started from `f94b76e2537dff7163937b807a22ae389df3efbfb1530ff25a34219c146eb6ad`. The tested source fingerprint is `1f0896d74a939b0e4a3f1f1dd9f55d89c998481b262f329837563bd8cddce98a`, using the E3a command above. The browser manifest records the revision and working-tree state for each run.
+
+| Acceptance scope | Observed evidence | Remaining evidence |
+|---|---|---|
+| Q157–159, Q161–165, F09, S03 | Focused editor tests cover blank input, debounce, concurrent changes, uncertain commits, explicit conflict resolution, and a marker created with resumed writing. SQLite tests cover one date, independent blocks, stale writes and atomic marker insertion. Router tests cover Today and Notes entry and return. | Verify installed keyboard, system Back, foreground transitions, time-zone changes and SQLCipher persistence. |
+| Q211–213, Q217, Q219–220, Q228–234 | Guidance tests cover the 28 questions, 13 eligible and 15 context-only questions, all 42 main practices, five template previews, topic search, answer correction and removal, and pause filtering. SQLite tests cover selected template lines, saved wording, revisions, receipts and local-day boundaries. | Verify native screen reader focus, touch targets, large system text and keyboard behavior. Full weekly summaries and affected-week rendering remain outside this journal screen check. |
+| Browser review | Chromium `158.0.8127.0` passed 16 existing scenarios and the journal interactions at 390 × 844 with text scale 1 and 320 × 640 with scale 1.4. Interactions covered blank opening, writing and reopening from both origins, question and template previews, cancellation, insertion and removal, check-in correction and removal, earlier reading and editing, marker editing and removal, failed save and Retry, and contact pause. The narrow template controls fit horizontally and the add action was reachable by scrolling. | Browser tabs, typography scaling, storage and navigation use host adapters. They do not establish installed Android behavior or accessibility. |
+| Host and export | A clean `npm ci` installed 1,342 packages in a disposable copy. The Expo install check passed on retry after a socket hang up. Typecheck, lint, formatting and Jest passed with 17 suites and 115 tests, including 19 Router tests. The Android export produced a Hermes JavaScript bundle and assets. | The owner deferred APK and device checks. No APK was built, audited or installed. Native privacy and release evidence remain open under [M0](M0_FOUNDATION.md#23-december-2026-decision). |
+
+The prototype uses a four-hour inactivity threshold for a time marker when writing resumes. A single proactive suggestion can appear after writing begins, with a local reservation for the date. Manual previews cycle through eligible questions and the neutral starter. Topic browsing is the deliberate route to context-only questions. The editor uses a 400 ms idle debounce and a 2 second maximum delay. These are implementation choices for usability testing.
+
+The [Expo guidance](REQUIRED_SKILLS.md) informed the native route, shared theme and virtualized search lists. The [Vercel navigation rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/navigation-native-navigators.md) supports the native stack and tabs. The [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md) informed labeled controls, minimum touch targets, visible selection and spacing.
+
+The browser run writes screenshots and a revision manifest to the ignored `test-output/ui/` directory. The journal evidence images are `evidence-journal-populated.png`, `evidence-journal-write-preview.png`, `evidence-journal-earlier.png` and `evidence-journal-narrow.png`. The blank editor is also captured as `evidence-journal-blank.png`.
+
+The Android JavaScript export used `npx --no-install expo export --platform android --output-dir /tmp/mend-e6a-android-export`. The approximately 3.2 MB Hermes bundle had SHA-256 `c65f931483e85499aff8930c3d0ec58fc7ddac56fe70908c7f3fa7770b449130`.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |

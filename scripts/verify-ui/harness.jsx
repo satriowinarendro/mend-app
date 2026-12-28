@@ -18,8 +18,11 @@ import { PlansScreen } from "../../src/screens/plans/PlansScreen";
 import { PlanEditor } from "../../src/screens/plans/PlanEditor";
 import { PlanDetail } from "../../src/screens/plans/PlanDetail";
 import { PRACTICES } from "../../src/features/practices/catalog";
-import { localClock } from "../../src/features/today/rules";
+import { localClock, safetyForState } from "../../src/features/today/rules";
 import { colors, fonts } from "../../src/theme";
+import { JournalScreen } from "../../src/screens/journal/JournalScreen";
+import { JournalNotes } from "../../src/screens/journal/JournalNotes";
+import { createJournalFixture } from "./journal-fixture";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "welcome";
@@ -87,19 +90,31 @@ const initial = {
   activeIds:
     screen === "welcome"
       ? []
-      : ["busy", "pausedBusy"].includes(screen)
-        ? [contactPractice.id]
-        : privateIds.slice(0, 3),
+      : query.get("journal") === "1"
+        ? ["decisions.01", "listen.01"]
+        : ["busy", "pausedBusy"].includes(screen)
+          ? [contactPractice.id]
+          : privateIds.slice(0, 3),
   savedIds: [],
   contexts: ["busy", "pausedBusy"].includes(screen)
     ? { [contactPractice.id]: { cue: contactCue } }
     : {},
   pauses:
-    screen === "pausedBusy"
+    query.get("pause") === "contact"
       ? { contact: { scope: "contact", startedAt: Date.now(), endsAt: null } }
-      : screen === "paused"
+      : query.get("pause") === "full"
         ? { full: { scope: "full", startedAt: Date.now(), endsAt: null } }
-        : {},
+        : screen === "pausedBusy"
+          ? {
+              contact: {
+                scope: "contact",
+                startedAt: Date.now(),
+                endsAt: null,
+              },
+            }
+          : screen === "paused"
+            ? { full: { scope: "full", startedAt: Date.now(), endsAt: null } }
+            : {},
   dayChoice: null,
 };
 
@@ -203,8 +218,10 @@ function EvidenceTabs({
   readDay,
   readPlans,
   openPlan,
+  journal,
+  openJournal,
 }) {
-  const [tab, setTab] = useState("Today");
+  const [tab, setTab] = useState(screen === "notes" ? "Notes" : "Today");
   const [request, setRequest] = useState(null);
   function openPlans(day, section) {
     setRequest({ day, section, key: String(Number(request?.key || 0) + 1) });
@@ -223,6 +240,7 @@ function EvidenceTabs({
             readPlans={readPlans}
             openPlan={openPlan}
             openPlans={openPlans}
+            openJournal={openJournal}
           />
         </View>
         <View style={{ flex: 1, display: tab === "Plans" ? "flex" : "none" }}>
@@ -237,10 +255,13 @@ function EvidenceTabs({
           />
         </View>
         {tab === "Notes" ? (
-          <View style={{ flex: 1, padding: 24 }}>
-            <Text>Notes</Text>
-            <Text>Notes will be available in a later update.</Text>
-          </View>
+          <JournalNotes
+            today={today}
+            days={journal
+              .list()
+              .map((day) => ({ day, archived: journal.read(day).archived }))}
+            openJournal={openJournal}
+          />
         ) : null}
         <EvidenceTabBar selected={tab} onSelect={setTab} />
       </View>
@@ -251,10 +272,24 @@ function EvidenceTabs({
 function Harness() {
   const [state, setState] = useState(initial);
   const [plans, setPlans] = useState(examplePlans);
+  const [journal] = useState(() =>
+    createJournalFixture({
+      day: today,
+      now,
+      failFirst: query.get("fail") === "1",
+      seeded: query.get("seeded") === "1",
+    }),
+  );
+  const openJournal = (day) => navigate("journal", { day });
   const [stack, setStack] = useState([
     {
       screen,
-      params: screen === "replace" ? { id: privateIds[3], slot: 0 } : undefined,
+      params:
+        screen === "replace"
+          ? { id: privateIds[3], slot: 0 }
+          : screen === "journal"
+            ? { day: today }
+            : undefined,
     },
   ]);
   const navigate = (next, params) =>
@@ -365,6 +400,8 @@ function Harness() {
                 readDay={readDay}
                 readPlans={readPlans}
                 openPlan={openPlan}
+                journal={journal}
+                openJournal={openJournal}
               />
             ) : entry.screen === "add" ? (
               <AddRoute />
@@ -402,6 +439,32 @@ function Harness() {
                 edit={editPlan}
                 record={recordPlan}
                 close={back}
+              />
+            ) : entry.screen === "journal" ? (
+              <JournalScreen
+                key={entry.params.day}
+                day={entry.params.day}
+                today={today}
+                zone="UTC"
+                entry={journal.read(entry.params.day)}
+                neighbors={journal.neighbors(entry.params.day)}
+                activeIds={state.activeIds}
+                safety={safetyForState(state, now)}
+                applyCommand={journal.apply}
+                makeId={journal.makeId}
+                reserveOffer={journal.reserve}
+                now={() => now.getTime()}
+                onDate={(day) =>
+                  setStack((previous) => [
+                    ...previous.slice(0, -1),
+                    { screen: "journal", params: { day } },
+                  ])
+                }
+                onClose={back}
+                openPlan={() =>
+                  navigate("planEditor", { day: entry.params.day })
+                }
+                findPractice={() => navigate("catalog")}
               />
             ) : (
               <Screen

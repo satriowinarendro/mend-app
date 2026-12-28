@@ -16,6 +16,14 @@ import { addPlanDays } from "../../features/plans/rules";
 import { formatDay } from "../../screens/plans/planPresentation";
 import { PRACTICES } from "../../features/practices/catalog";
 import type { M1State } from "../../features/practices/types";
+import {
+  applyJournalCommand,
+  journalNeighbors,
+  listJournalSummaries,
+  readJournal,
+  reserveJournalOffer,
+} from "../../storage/journalRepository";
+import type { JournalDay } from "../../features/journal/types";
 
 jest.mock("../../storage/m1Repository", () => ({
   readM1State: jest.fn(),
@@ -29,6 +37,15 @@ jest.mock("../../storage/planRepository", () => ({
   createPlan: jest.fn(),
   editPlan: jest.fn(),
   recordPlanOutcome: jest.fn(),
+}));
+
+jest.mock("../../storage/journalRepository", () => ({
+  applyJournalCommand: jest.fn(),
+  readJournal: jest.fn(),
+  listJournalSummaries: jest.fn(),
+  listJournalDays: jest.fn(),
+  journalNeighbors: jest.fn(),
+  reserveJournalOffer: jest.fn(),
 }));
 
 jest.mock("expo-crypto", () => ({
@@ -97,7 +114,116 @@ function state(setupComplete: boolean): M1State {
   };
 }
 
+// In-memory synthetic journal for route tests. Storage behavior is covered by
+// the repository suite. Each test gets its own isolated set of dated entries.
+function installJournalFixtures(initial: JournalDay[] = []) {
+  const entries = new Map(initial.map((entry) => [entry.day, entry]));
+  jest
+    .mocked(readJournal)
+    .mockReset()
+    .mockImplementation(async (day) => entries.get(day) ?? null);
+  jest
+    .mocked(listJournalSummaries)
+    .mockReset()
+    .mockImplementation(async (options) =>
+      [...entries.values()]
+        .filter((entry) => options?.includeArchived || !entry.archived)
+        .map(({ day, archived }) => ({ day, archived }))
+        .sort((a, b) => b.day.localeCompare(a.day)),
+    );
+  jest
+    .mocked(journalNeighbors)
+    .mockReset()
+    .mockImplementation(async (day) => {
+      const days = [...entries.values()]
+        .filter((entry) => !entry.archived)
+        .map((entry) => entry.day)
+        .sort();
+      return {
+        previous: days.filter((value) => value < day).at(-1) ?? null,
+        next: days.find((value) => value > day) ?? null,
+      };
+    });
+  jest.mocked(reserveJournalOffer).mockReset().mockResolvedValue(false);
+  jest
+    .mocked(applyJournalCommand)
+    .mockReset()
+    .mockImplementation(async (command) => {
+      const prior = entries.get(command.day);
+      const now = Date.now();
+      let entry: JournalDay;
+      if (command.type === "appendText") {
+        entry = {
+          id: prior?.id ?? "synthetic-journal-" + command.day,
+          day: command.day,
+          zone: command.zone,
+          revision: (prior?.revision ?? 1) + 1,
+          archived: false,
+          lastWritingAt: now,
+          blocks: [
+            ...(prior?.blocks ?? []),
+            {
+              id: command.blockId,
+              kind: "text",
+              text: command.text,
+              position: prior?.blocks.length ?? 0,
+              revision: 1,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+        };
+      } else if (command.type === "updateText" && prior) {
+        entry = {
+          ...prior,
+          revision: prior.revision + 1,
+          lastWritingAt: now,
+          blocks: prior.blocks.map((block) =>
+            block.id === command.blockId && block.kind === "text"
+              ? {
+                  ...block,
+                  text: command.text,
+                  revision: block.revision + 1,
+                  updatedAt: now,
+                }
+              : block,
+          ),
+        };
+      } else {
+        throw new Error(
+          "Unexpected synthetic journal command: " + command.type,
+        );
+      }
+      entries.set(command.day, entry);
+      return entry;
+    });
+  return entries;
+}
+
+function savedJournal(day: string, text: string): JournalDay {
+  return {
+    id: "synthetic-journal-" + day,
+    day,
+    zone: "UTC",
+    revision: 2,
+    archived: false,
+    lastWritingAt: Date.now(),
+    blocks: [
+      {
+        id: "synthetic-block-" + day,
+        kind: "text",
+        text,
+        position: 0,
+        revision: 1,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      },
+    ],
+  };
+}
+
 beforeEach(() => {
+  installJournalFixtures();
   jest.mocked(readM1State).mockReset();
   jest.mocked(applyM1Command).mockReset();
   jest.mocked(readPlanDay).mockReset();
@@ -233,6 +359,201 @@ it("guards a dirty plan when navigation tries to remove the editor", async () =>
   } finally {
     await app.unmount();
     alert.mockRestore();
+  }
+});
+
+it("shares today's journal between Today and Notes and preserves the origin", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const entries = installJournalFixtures();
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(app.getByLabelText("Journal writing")).toBeTruthy(),
+    );
+    expect(applyJournalCommand).not.toHaveBeenCalled();
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "A fictional first line.",
+    );
+    await press(app, "Done");
+    await expectPath(app, "/today");
+    expect(entries.get(today)?.blocks[0]).toMatchObject({
+      text: "A fictional first line.",
+    });
+
+    await act(async () => router.navigate("/notes"));
+    await expectPath(app, "/notes");
+    await press(app, "Journal");
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(app.getByLabelText("Journal writing").props.value).toBe(
+        "A fictional first line.",
+      ),
+    );
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "A fictional revised line.",
+    );
+    await press(app, "Back");
+    await expectPath(app, "/notes");
+    expect(entries.size).toBe(1);
+    expect(entries.get(today)?.blocks[0]).toMatchObject({
+      text: "A fictional revised line.",
+    });
+    expect(
+      jest
+        .mocked(applyJournalCommand)
+        .mock.calls.map(([command]) => [command.type, command.day]),
+    ).toEqual([
+      ["appendText", today],
+      ["updateText", today],
+    ]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("reads a saved past day, edits its original date and returns to Notes", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const past = addPlanDays(today, -2);
+  const entries = installJournalFixtures([
+    savedJournal(past, "A fictional earlier entry."),
+  ]);
+  const app = await renderRouter("./src/app", { initialUrl: "/notes" });
+  try {
+    await expectPath(app, "/notes");
+    await press(app, "Journal");
+    const pastLabel = new Date(past + "T12:00:00").toLocaleDateString(
+      undefined,
+      {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      },
+    );
+    await press(app, pastLabel);
+    await expectPath(app, "/journal/" + past);
+    await waitFor(() =>
+      expect(app.getByText("A fictional earlier entry.")).toBeTruthy(),
+    );
+    expect(app.queryByLabelText("Journal writing")).toBeNull();
+    expect(app.queryByRole("button", { name: "Quick check-in" })).toBeNull();
+    await press(app, "Edit");
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "A corrected earlier entry.",
+    );
+    await press(app, "Done");
+    await expectPath(app, "/journal/" + past);
+    await waitFor(() =>
+      expect(app.getByText("A corrected earlier entry.")).toBeTruthy(),
+    );
+    expect(app.queryByLabelText("Journal writing")).toBeNull();
+    await press(app, "Back");
+    await expectPath(app, "/notes");
+    expect(entries.has(today)).toBe(false);
+    expect(entries.get(past)?.blocks[0]).toMatchObject({
+      text: "A corrected earlier entry.",
+    });
+    expect(jest.mocked(applyJournalCommand).mock.calls[0][0]).toMatchObject({
+      type: "updateText",
+      day: past,
+    });
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("skips empty dates in journal history and returns to the original screen", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const recent = addPlanDays(today, -2);
+  const earlier = addPlanDays(today, -5);
+  installJournalFixtures([
+    savedJournal(today, "A fictional current entry."),
+    savedJournal(recent, "A fictional recent entry."),
+    savedJournal(earlier, "A fictional older entry."),
+  ]);
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(app.getByRole("button", { name: "Previous day" })).toBeTruthy(),
+    );
+    await press(app, "Previous day");
+    await expectPath(app, "/journal/" + recent);
+    await waitFor(() =>
+      expect(app.getByText("A fictional recent entry.")).toBeTruthy(),
+    );
+    await press(app, "Previous day");
+    await expectPath(app, "/journal/" + earlier);
+    await waitFor(() =>
+      expect(app.getByText("A fictional older entry.")).toBeTruthy(),
+    );
+    expect(
+      app.getByRole("button", { name: "Previous day" }).props.accessibilityState
+        .disabled,
+    ).toBe(true);
+    await press(app, "Next day");
+    await expectPath(app, "/journal/" + recent);
+    await waitFor(() =>
+      expect(app.getByText("A fictional recent entry.")).toBeTruthy(),
+    );
+    await press(app, "Back");
+    await expectPath(app, "/today");
+    expect(applyJournalCommand).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("keeps the journal draft on a failed leave and retries the same write", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const entries = installJournalFixtures();
+  jest
+    .mocked(applyJournalCommand)
+    .mockRejectedValueOnce(new Error("Synthetic failure"));
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(app.getByLabelText("Journal writing")).toBeTruthy(),
+    );
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "A draft to keep.",
+    );
+    await act(async () => router.back());
+    await waitFor(() => expect(app.getByText("Could not save")).toBeTruthy());
+    await expectPath(app, "/journal/" + today);
+    expect(entries.size).toBe(0);
+    await press(app, "Stay");
+    expect(app.getByLabelText("Journal writing").props.value).toBe(
+      "A draft to keep.",
+    );
+    await press(app, "Done");
+    await waitFor(() => expect(app.getByText("Could not save")).toBeTruthy());
+    await press(app, "Retry");
+    await expectPath(app, "/today");
+    const calls = jest.mocked(applyJournalCommand).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toEqual(calls[0][0]);
+    expect(entries.get(today)?.blocks[0]).toMatchObject({
+      text: "A draft to keep.",
+    });
+  } finally {
+    await app.unmount();
   }
 });
 

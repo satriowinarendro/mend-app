@@ -92,6 +92,7 @@ export interface TodayScreenProps extends M1ScreenProps {
   enabled?: boolean;
   openPlan?: (ref: string) => void;
   openPlans?: (day: string, section?: "open") => void;
+  openJournal?: (day: string) => void;
 }
 
 const noPlanAction = () => undefined;
@@ -105,6 +106,7 @@ export function TodayScreen({
   enabled = true,
   openPlan = noPlanAction,
   openPlans = noPlanAction,
+  openJournal,
 }: TodayScreenProps) {
   const clockNow = useNow();
   const now = fixedNow ?? clockNow;
@@ -285,6 +287,12 @@ export function TodayScreen({
         </View>
       )}
       {!hero ? summary : null}
+      {openJournal ? (
+        <Action
+          label="Today’s journal"
+          onPress={() => openJournal(clock.day)}
+        />
+      ) : null}
       <Section title="Your day">
         <Copy>
           {dayTypeFor(now, state.dayChoice) === "office"

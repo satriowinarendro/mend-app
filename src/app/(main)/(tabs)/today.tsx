@@ -31,6 +31,11 @@ export default function TodayRoute() {
       }),
     [router],
   );
+  const openJournal = useCallback(
+    (day: string) =>
+      router.push({ pathname: "/journal/[day]", params: { day } }),
+    [router],
+  );
   return (
     <TabFrame>
       <TodayScreen
@@ -40,6 +45,7 @@ export default function TodayRoute() {
         readPlans={readTodayPlans}
         refreshKey={refreshKey}
         enabled={focused}
+        openJournal={openJournal}
         openPlan={openPlan}
         openPlans={openPlans}
       />
