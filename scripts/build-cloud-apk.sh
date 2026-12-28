@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+build_variant="${MEND_BUILD_VARIANT:-}"
+if [[ -n "$build_variant" && "$build_variant" != "verification" ]]; then
+  echo 'MEND_BUILD_VARIANT must be unset or verification for Cloud APK builds.' >&2
+  exit 2
+fi
+
 repo_root="$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/cloud-android-env.sh
 source "$repo_root/scripts/cloud-android-env.sh"
@@ -8,11 +14,6 @@ source "$repo_root/scripts/cloud-android-env.sh"
 ref="${1:-HEAD}"
 commit="$(git -C "$repo_root" rev-parse --verify --end-of-options "${ref}^{commit}")"
 short_commit="${commit:0:12}"
-build_variant="${MEND_BUILD_VARIANT:-}"
-if [[ -n "$build_variant" && "$build_variant" != "verification" ]]; then
-  echo 'MEND_BUILD_VARIANT must be unset or verification for Cloud APK builds.' >&2
-  exit 2
-fi
 gradle_workers="${MEND_GRADLE_WORKERS:-2}"
 gradle_jvm_args="${MEND_GRADLE_JVM_ARGS:--Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2}"
 if [[ ! "$gradle_workers" =~ ^[1-9][0-9]*$ ]]; then
