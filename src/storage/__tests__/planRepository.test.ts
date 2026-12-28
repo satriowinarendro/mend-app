@@ -5,6 +5,7 @@ import {
   editPlan,
   readPlanDay,
   readPlanOccurrence,
+  readTodayPlans,
   recordPlanOutcome,
 } from "../planRepository";
 import type { PlanDraft } from "../../features/plans/types";
@@ -348,4 +349,61 @@ it("keeps the original fixed instant and zone on a title or reminder edit", asyn
   );
   expect(future.fixedInstant).toBe(item.fixedInstant);
   expect(future.fixedZone).toBe(item.fixedZone);
+});
+
+it("D11 / F04 reads Today without materializing a future routine or including Later", async () => {
+  const daily = await createPlan(
+    { ...base, weekdays: [0, 1, 2, 3, 4, 5, 6], promise: false },
+    "daily",
+  );
+  await recordPlanOutcome(daily.ref, "kept", daily.revision, "complete");
+  await createPlan(
+    { ...base, day: null, time: null, reminderTime: null },
+    "later",
+  );
+  const view = await readTodayPlans(base.day!);
+  expect(view.items.map((x) => [x.ref, x.outcome])).toEqual([
+    [daily.ref, "kept"],
+  ]);
+  expect(view).not.toHaveProperty("later");
+  expect(view).not.toHaveProperty("routines");
+  expect(
+    fixture.native.prepare("SELECT count(*) AS n FROM plan_occurrences").get(),
+  ).toMatchObject({ n: 2 });
+  await expect(readTodayPlans("2026-12-22")).rejects.toThrow(
+    "Plan day changed",
+  );
+  expect(
+    fixture.native.prepare("SELECT count(*) AS n FROM plan_occurrences").get(),
+  ).toMatchObject({ n: 2 });
+});
+
+it("D10 / F07 carries only unresolved promises into Today review across midnight", async () => {
+  const promise = await createPlan(
+    { ...base, weekdays: [1, 2, 3, 4, 5, 6, 0] },
+    "promise",
+  );
+  const optional = await createPlan(
+    { ...base, promise: false, weekdays: [0, 1, 2, 3, 4, 5, 6] },
+    "optional",
+  );
+  const missed = await createPlan(
+    { ...base, title: "Explicit outcome" },
+    "missed",
+  );
+  await recordPlanOutcome(missed.ref, "missed", missed.revision, "mark-missed");
+  jest.setSystemTime(new Date(2026, 11, 22, 0, 1));
+  const today = await readTodayPlans("2026-12-22");
+  expect(today.earlierOpen.map((x) => [x.ref, x.outcome])).toEqual([
+    [promise.ref, null],
+  ]);
+  expect(today.items.map((x) => x.planId)).toEqual([
+    promise.planId,
+    optional.planId,
+  ]);
+  expect((await readPlanOccurrence(missed.ref))?.outcome).toBe("missed");
+  expect((await readTodayPlans("2026-12-22")).earlierOpen).toEqual(
+    today.earlierOpen,
+  );
+  expect((await readPlanDay("2026-12-22")).items).toEqual(today.items);
 });

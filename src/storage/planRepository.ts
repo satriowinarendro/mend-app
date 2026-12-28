@@ -16,6 +16,7 @@ import type {
   PlanDraft,
   PlanItem,
   PlanOutcome,
+  TodayPlans,
 } from "../features/plans/types";
 import { withProtectedDatabase } from "./database";
 
@@ -77,6 +78,7 @@ const ITEM_SELECT = `
 function toItem(row: ItemRow): PlanItem {
   const item: PlanItem = {
     planId: row.plan_id,
+    creationOrder: row.creation_order,
     ref: row.id,
     sourceDay: row.source_day,
     revision: row.revision,
@@ -664,36 +666,69 @@ export function readPlanOccurrence(ref: string): Promise<PlanItem | null> {
   });
 }
 
+async function readDayRecords(
+  db: SQLiteDatabase,
+  day: string,
+  today: string,
+  includeLibrary: boolean,
+): Promise<PlanDay> {
+  const catchUpPending = await catchUpPromises(db, today);
+  return transaction(db, async () => {
+    const versions = await activeVersions(db);
+    await materializeDay(db, versions, day, today);
+    // Routine management can materialize a future occurrence. Today has no
+    // need for that work or for undated plans.
+    const routines = includeLibrary
+      ? await routineItems(db, versions, today)
+      : [];
+    const items = await db.getAllAsync<ItemRow>(
+      ITEM_SELECT + " WHERE o.due_day = ?",
+      day,
+    );
+    const later = includeLibrary
+      ? await db.getAllAsync<ItemRow>(ITEM_SELECT + " WHERE o.due_day IS NULL")
+      : [];
+    const cutoff = day < today ? day : today;
+    const earlier = await db.getAllAsync<ItemRow>(
+      ITEM_SELECT +
+        ` WHERE o.due_day < ? AND o.outcome IS NULL AND
+          (CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END = 1${includeLibrary ? " OR v.weekdays = 0" : ""})`,
+      cutoff,
+    );
+    return {
+      items: sortItems(items),
+      later: sortItems(later),
+      earlierOpen: sortItems(earlier),
+      routines,
+      ...(catchUpPending ? { catchUpPending: true } : {}),
+    };
+  });
+}
+
 export function readPlanDay(day: string): Promise<PlanDay> {
   return withProtectedDatabase(async (db) => {
     requirePlanDay(day);
+    return readDayRecords(db, day, localClock(new Date()).day, true);
+  });
+}
+
+export function readTodayPlans(day: string): Promise<TodayPlans> {
+  return withProtectedDatabase(async (db) => {
+    requirePlanDay(day);
     const today = localClock(new Date()).day;
-    const catchUpPending = await catchUpPromises(db, today);
-    return transaction(db, async () => {
-      const versions = await activeVersions(db);
-      await materializeDay(db, versions, day, today);
-      const routines = await routineItems(db, versions, today);
-      const items = await db.getAllAsync<ItemRow>(
-        ITEM_SELECT + " WHERE o.due_day = ?",
-        day,
-      );
-      const later = await db.getAllAsync<ItemRow>(
-        ITEM_SELECT + " WHERE o.due_day IS NULL",
-      );
-      const cutoff = day < today ? day : today;
-      const earlier = await db.getAllAsync<ItemRow>(
-        ITEM_SELECT +
-          ` WHERE o.due_day < ? AND o.outcome IS NULL AND
-          (CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END = 1 OR v.weekdays = 0)`,
-        cutoff,
-      );
-      return {
-        items: sortItems(items),
-        later: sortItems(later),
-        earlierOpen: sortItems(earlier),
-        routines,
-        ...(catchUpPending ? { catchUpPending: true } : {}),
-      };
-    });
+    // A request queued before midnight must not materialize a future or stale
+    // day after the local calendar has changed.
+    if (day !== today) throw new Error("Plan day changed. Reload Today.");
+    const { items, earlierOpen, catchUpPending } = await readDayRecords(
+      db,
+      day,
+      today,
+      false,
+    );
+    return {
+      items,
+      earlierOpen,
+      ...(catchUpPending ? { catchUpPending: true } : {}),
+    };
   });
 }

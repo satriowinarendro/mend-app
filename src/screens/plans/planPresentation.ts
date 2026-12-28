@@ -1,4 +1,5 @@
 import { isCalendarDay } from "../../features/today/rules";
+import type { PlanGroup } from "../../features/plans/projection";
 import { addPlanDays } from "../../features/plans/rules";
 
 export const weekdays = [
@@ -70,4 +71,17 @@ export function repeatLabel(days: number[]): string {
     .sort((a, b) => a - b)
     .map((d) => weekdays[d].slice(0, 3))
     .join(", ");
+}
+
+export function groupTimeLabel(group: PlanGroup): string {
+  if (group.timeNeedsReview && group.time !== null)
+    return formatTime(group.time) + " · Time needs review";
+  if (group.time === null) return "Anytime";
+  const zone = group.fixedZone;
+  return (
+    formatTime(group.time) +
+    (zone && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone
+      ? " · " + zone
+      : "")
+  );
 }

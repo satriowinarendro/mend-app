@@ -104,10 +104,13 @@ const scenarios = [
   ["replace", 390, 844, 1, "Review change"],
   ["replace", 320, 640, 1.4, "Review change"],
   ["discover", 390, 844, 1, "Continue without changing preferences"],
-  ["plans", 390, 844, 1, "Plan something"],
-  ["plans", 320, 640, 1.4, "Plan something"],
+  ["plans", 390, 844, 1, "Routines"],
+  ["plans", 320, 640, 1.4, "Routines"],
   ["planEditor", 390, 844, 1, "Save plan"],
   ["planEditor", 320, 640, 1.4, "Save plan"],
+  ["busy", 390, 844, 1, "Open my practices"],
+  ["busy", 320, 640, 1.4, "Open my practices"],
+  ["pausedBusy", 320, 640, 1.4, "Manage my practices"],
 ];
 
 function primaryControl(page, label) {
@@ -212,7 +215,7 @@ async function checkInteractions(page, origin) {
   await page.getByRole("button", { name: /Review the week/ }).waitFor();
   await page.getByRole("button", { name: "Plans", exact: true }).click();
   await page
-    .getByRole("button", { name: /Prepare the meeting notes/ })
+    .getByRole("button", { name: /Ask about the appointment/ })
     .waitFor();
   await page
     .getByRole("button", { name: "Plan something", exact: true })
@@ -265,6 +268,183 @@ async function checkInteractions(page, origin) {
   await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
 }
 
+async function checkTodayPlans(page, origin) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/?screen=busy&scale=1&evidence=1");
+  const hero = page.getByRole("heading", { name: /7:00.*4 plans/ });
+  await waitForRender(page, hero);
+  const first = page.getByRole("button", { name: /Ask about the appointment/ });
+  const second = page.getByRole("button", { name: /Prep tomorrow/ });
+  await first.waitFor();
+  await second.waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: /Check the library hours/ }).count(),
+    0,
+  );
+  assert.equal(
+    await page.getByRole("button", { name: /Water the plants/ }).count(),
+    0,
+  );
+  await page.getByRole("button", { name: /View day.*7 plans/ }).waitFor();
+  await page.getByRole("button", { name: /Still open.*1/ }).waitFor();
+  await page
+    .getByText("Ask before making a shared plan.", { exact: true })
+    .waitFor();
+  await page.screenshot({ path: path.join(output, "evidence-today.png") });
+  await checkArtworkContrast(hero);
+  await page
+    .getByText("Ask before making a shared plan.", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: path.join(output, "evidence-today-practice.png"),
+  });
+  await page
+    .getByRole("button", { name: /View all 4 plans/ })
+    .scrollIntoViewIfNeeded();
+  await first.click();
+  await page
+    .getByRole("heading", { name: "Ask about the appointment", exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("heading", { name: /7:00.*4 plans/ }).waitFor();
+  await page.getByRole("button", { name: /View all 4 plans/ }).click();
+  await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
+  await page.getByRole("button", { name: /Water the plants/ }).waitFor();
+  await page.screenshot({ path: path.join(output, "evidence-plans.png") });
+
+  const names = [
+    "Ask about the appointment",
+    "Prep tomorrow",
+    "Check the library hours",
+    "Water the plants",
+  ];
+  const positions = await Promise.all(
+    names.map((name) =>
+      page
+        .getByRole("button", { name: new RegExp(name) })
+        .evaluate((element) => element.getBoundingClientRect().top),
+    ),
+  );
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+    "Promise and creation order",
+  );
+  await page.getByRole("button", { name: /Choose a weekend walk/ }).waitFor();
+  await page.getByRole("button", { name: /Write a thank-you note/ }).waitFor();
+  await page.getByRole("button", { name: /Pick a book/ }).waitFor();
+  await page.getByRole("button", { name: /Finish the outline/ }).waitFor();
+  await page.getByRole("button", { name: /Show Done/ }).click();
+  await page.getByRole("button", { name: /Send the draft/ }).waitFor();
+  await page.getByRole("button", { name: "Next day", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: /View all 4 plans/ }).click();
+  await page
+    .getByRole("button", { name: /Ask about the appointment/ })
+    .waitFor();
+  assert.match(
+    await page.getByRole("button", { name: "Go to today" }).innerText(),
+    /Today/,
+  );
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: /Still open.*1/ }).click();
+  await page.getByRole("button", { name: /Finish the outline/ }).waitFor();
+  await page.getByRole("button", { name: /Finish the outline/ }).click();
+  await page
+    .getByRole("heading", { name: "Finish the outline", exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(origin + "/?screen=busy&scale=1.4&evidence=1");
+  await waitForRender(
+    page,
+    page.getByRole("heading", { name: /7:00.*4 plans/ }),
+  );
+  await page.screenshot({
+    path: path.join(output, "evidence-today-large-text.png"),
+  });
+  await page
+    .getByRole("button", { name: /View all 4 plans/ })
+    .scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: /View all 4 plans/ }).click();
+  await page
+    .getByRole("button", { name: /Water the plants/ })
+    .scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: /Water the plants/ }).click();
+  await page
+    .getByRole("heading", { name: "Water the plants", exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
+
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  for (const name of [/View day.*7 plans/, /Still open.*1/]) {
+    const link = page.getByRole("button", { name });
+    await link.scrollIntoViewIfNeeded();
+    const box = await link.boundingBox();
+    assert.ok(
+      box && box.y >= 0 && box.y + box.height <= 641,
+      "Enlarged text link is reachable",
+    );
+  }
+
+  await page.goto(origin + "/?screen=pausedBusy&scale=1.4&evidence=1");
+  await page.getByRole("button", { name: /View all 4 plans/ }).waitFor();
+  await page.getByText(/Suggestions are paused/).waitFor();
+  assert.equal(
+    await page
+      .getByText("Ask before making a shared plan.", { exact: true })
+      .count(),
+    0,
+  );
+  await page.getByRole("button", { name: /View all 4 plans/ }).click();
+  await page
+    .getByRole("button", { name: /Ask about the appointment/ })
+    .waitFor();
+}
+
+// The art sits below the content. Check the actual solid surface contrast
+// and its separation from the image in the browser adapter.
+async function checkArtworkContrast(heading) {
+  const result = await heading.evaluate((element) => {
+    let hero = element.parentElement;
+    while (hero && !hero.querySelector("img")) hero = hero.parentElement;
+    const image = hero?.querySelector("img");
+    if (!hero || !image || !image.complete)
+      throw Error("Hero artwork not loaded");
+    const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+    const luminance = (channels) => {
+      const [r, g, b] = channels.slice(0, 3).map((v) => {
+        const n = v / 255;
+        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const foreground = luminance(rgb(getComputedStyle(element).color));
+    const background = luminance(rgb(getComputedStyle(hero).backgroundColor));
+    return {
+      contrast:
+        (Math.max(foreground, background) + 0.05) /
+        (Math.min(foreground, background) + 0.05),
+      separated:
+        element.getBoundingClientRect().bottom <=
+        image.getBoundingClientRect().top,
+    };
+  });
+  assert.ok(
+    result.contrast >= 4.5,
+    "Hero heading contrast: " + result.contrast.toFixed(2),
+  );
+  assert.ok(result.separated, "Hero artwork overlaps the heading");
+  console.log(
+    "PASS hero solid surface contrast",
+    result.contrast.toFixed(2),
+    "and artwork separation",
+  );
+}
+
 async function main() {
   await fs.mkdir(output, { recursive: true });
   const manifest = path.join(output, "run.json");
@@ -284,7 +464,10 @@ async function main() {
       );
       throw error;
     }
-    const context = await browser.newContext();
+    const context = await browser.newContext({
+      locale: "en-US",
+      timezoneId: "UTC",
+    });
     const errors = [];
     await context.route("**/*", async (route) => {
       if (new URL(route.request().url()).origin === origin)
@@ -295,10 +478,12 @@ async function main() {
       }
     });
     const page = await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-12-22T18:30:00Z"));
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    await checkTodayPlans(page, origin);
     for (const [screen, width, height, scale, label] of scenarios) {
       const name = `${screen}-${width}x${height}-${scale}`;
       await page.setViewportSize({ width, height });
@@ -332,6 +517,12 @@ async function main() {
           ),
           interactionScreenshot: "replace-confirm-320x640-1.4.png",
           planValidationScreenshot: "plan-title-error-320x640-1.4.png",
+          evidenceScreenshots: [
+            "evidence-today.png",
+            "evidence-plans.png",
+            "evidence-today-large-text.png",
+            "evidence-today-practice.png",
+          ],
           interactions: [
             "replacement cancel",
             "search, detail and Back with search preserved",
@@ -340,6 +531,9 @@ async function main() {
             "Add, plan title validation, occupied time, discard and return to Plans",
             "Add, save a synthetic plan and return to Plans",
             "Open the saved plan, mark kept and return to Plans",
+            "Today grouping, promise order, next slot, Anytime, Later, Done and earlier open",
+            "Today to Plans, previously selected date reset and earlier promise detail",
+            "Narrow enlarged text scrolling and paused suggestions with plans available",
           ],
         },
         null,

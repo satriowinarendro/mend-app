@@ -6,11 +6,14 @@ import { readM1State, applyM1Command } from "../../storage/m1Repository";
 import {
   createPlan,
   readPlanDay,
+  readTodayPlans,
   readPlanOccurrence,
   recordPlanOutcome,
 } from "../../storage/planRepository";
 import type { PlanItem } from "../../features/plans/types";
 import { localClock } from "../../features/today/rules";
+import { addPlanDays } from "../../features/plans/rules";
+import { formatDay } from "../../screens/plans/planPresentation";
 import { PRACTICES } from "../../features/practices/catalog";
 import type { M1State } from "../../features/practices/types";
 
@@ -21,6 +24,7 @@ jest.mock("../../storage/m1Repository", () => ({
 
 jest.mock("../../storage/planRepository", () => ({
   readPlanDay: jest.fn(),
+  readTodayPlans: jest.fn(),
   readPlanOccurrence: jest.fn(),
   createPlan: jest.fn(),
   editPlan: jest.fn(),
@@ -103,10 +107,13 @@ beforeEach(() => {
     earlierOpen: [],
     routines: [],
   });
+  jest.mocked(readTodayPlans).mockReset();
+  jest.mocked(readTodayPlans).mockResolvedValue({ items: [], earlierOpen: [] });
   jest.mocked(createPlan).mockReset();
   jest.mocked(createPlan).mockImplementation(async (draft) => ({
     ...draft,
     planId: "synthetic-plan",
+    creationOrder: 1,
     ref: "synthetic-occurrence",
     sourceDay: draft.day,
     revision: 1,
@@ -236,6 +243,7 @@ it("opens a plan from Plans, records its occurrence and returns to Plans", async
   const ref = planId + "~" + day;
   let item: PlanItem = {
     planId,
+    creationOrder: 1,
     ref,
     sourceDay: day,
     revision: 7,
@@ -279,6 +287,56 @@ it("opens a plan from Plans, records its occurrence and returns to Plans", async
     );
     await press(app, "Back");
     await expectPath(app, "/plans");
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("opens the same date from Today again after Plans was left on another date", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const day = localClock(new Date()).day;
+  const items: PlanItem[] = Array.from({ length: 4 }, (_, index) => ({
+    planId: "synthetic-" + index,
+    ref: "synthetic-" + index + "~" + day,
+    sourceDay: day,
+    day,
+    time: 0,
+    title: "Synthetic plan " + (index + 1),
+    weekdays: [],
+    promise: index < 2,
+    reminderTime: null,
+    creationOrder: index + 1,
+    revision: 1,
+    outcome: null,
+  }));
+  jest.mocked(readTodayPlans).mockResolvedValue({ items, earlierOpen: [] });
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await waitFor(() =>
+      expect(
+        app.getByRole("button", { name: /View all 4 plans/ }),
+      ).toBeTruthy(),
+    );
+    await press(app, "View all 4 plans ›");
+    await expectPath(app, "/plans");
+    expect(app.getSearchParams()).toMatchObject({ day });
+    await waitFor(() => expect(readPlanDay).toHaveBeenCalledWith(day));
+    await press(app, "Next day");
+    const tomorrow = addPlanDays(day, 1);
+    await waitFor(() => expect(readPlanDay).toHaveBeenCalledWith(tomorrow));
+    expect(app.getByText(formatDay(tomorrow))).toBeTruthy();
+
+    // Switch tabs without unmounting the Plans screen.
+    await act(async () => router.navigate("/today"));
+    await expectPath(app, "/today");
+    await press(app, "View all 4 plans ›");
+    await expectPath(app, "/plans");
+    expect(app.getSearchParams()).toMatchObject({ day });
+    await waitFor(() =>
+      expect(app.getByText("Today, " + formatDay(day))).toBeTruthy(),
+    );
+    expect(app.queryByText(formatDay(tomorrow))).toBeNull();
   } finally {
     await app.unmount();
   }

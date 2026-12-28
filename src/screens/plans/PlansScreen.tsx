@@ -9,18 +9,24 @@ import {
 } from "../../components/ui";
 import type { PlanDay, PlanItem } from "../../features/plans/types";
 import { requirePlanDay } from "../../features/plans/rules";
+import { groupPlanDay } from "../../features/plans/projection";
+
 import { colors, fonts, radius, spacing } from "../../theme";
 import {
   formatDay,
-  formatTime,
+  groupTimeLabel,
   repeatLabel,
   shiftDay,
 } from "./planPresentation";
 
 export interface PlansScreenProps {
   today: string;
+  calendarKey?: string;
   initialDay?: string;
+  focusSection?: "open";
+  requestKey?: string;
   refreshKey?: number;
+  enabled?: boolean;
   readDay: (day: string) => Promise<PlanDay>;
   openPlan: (ref: string) => void;
   createPlan: (day: string) => void;
@@ -36,17 +42,16 @@ type Row =
     }
   | { kind: "empty"; key: string; label: string };
 
-function sorted(items: PlanItem[]): PlanItem[] {
-  return items
-    .map((item, index) => ({ item, index }))
-    .sort(
-      (a, b) =>
-        Number(b.item.promise) - Number(a.item.promise) || a.index - b.index,
-    )
-    .map(({ item }) => item);
+function promiseFirst(items: PlanItem[]): PlanItem[] {
+  return [...items].sort((a, b) => Number(b.promise) - Number(a.promise));
 }
 
-function buildRows(day: PlanDay, routines: boolean, showDone: boolean): Row[] {
+function buildRows(
+  day: PlanDay,
+  routines: boolean,
+  showDone: boolean,
+  openFirst: boolean,
+): Row[] {
   const rows: Row[] = [];
   function addPlans(
     items: PlanItem[],
@@ -61,18 +66,19 @@ function buildRows(day: PlanDay, routines: boolean, showDone: boolean): Row[] {
     label: string,
     items: PlanItem[],
     context?: "routine" | "open" | "done",
+    key = label,
   ) {
     if (!items.length) return;
     rows.push({
       kind: "heading",
-      key: "heading:" + label,
+      key: "heading:" + key,
       label,
       count: items.length,
     });
-    addPlans(sorted(items), label, context);
+    addPlans(items, key, context);
   }
   if (routines) {
-    section("Repeating plans", day.routines, "routine");
+    section("Repeating plans", promiseFirst(day.routines), "routine");
     if (!day.routines.length)
       rows.push({
         kind: "empty",
@@ -82,20 +88,17 @@ function buildRows(day: PlanDay, routines: boolean, showDone: boolean): Row[] {
     return rows;
   }
 
-  const open = day.items.filter((item) => item.outcome === null);
-  const times = [...new Set(open.map((item) => item.time))].sort((a, b) =>
-    a === null ? 1 : b === null ? -1 : a - b,
-  );
-  for (const time of times) {
-    section(
-      time === null ? "Anytime" : formatTime(time),
-      open.filter((item) => item.time === time),
-    );
+  const groups = groupPlanDay(day.items);
+  const earlier = groupPlanDay(day.earlierOpen).flatMap((group) => group.items);
+  const addEarlier = () => section("Still open", earlier, "open");
+  if (openFirst) addEarlier();
+  for (const group of groups) {
+    section(groupTimeLabel(group), group.items, undefined, group.key);
   }
-  section("Still open", day.earlierOpen, "open");
+  if (!openFirst) addEarlier();
   section(
     "Later",
-    day.later.filter((item) => item.outcome === null),
+    promiseFirst(day.later.filter((item) => item.outcome === null)),
   );
   const done = [...day.items, ...day.later].filter(
     (item) => item.outcome !== null,
@@ -109,7 +112,7 @@ function buildRows(day: PlanDay, routines: boolean, showDone: boolean): Row[] {
     });
     if (showDone) addPlans(done, "Done", "done");
   }
-  if (!open.length && !day.earlierOpen.length && !done.length) {
+  if (!groups.length && !earlier.length && !done.length) {
     rows.unshift({
       kind: "empty",
       key: "empty",
@@ -183,10 +186,24 @@ export function outcomeLabel(outcome: PlanItem["outcome"]): string {
   }
 }
 
-export function PlansScreen({
+export function PlansScreen(props: PlansScreenProps) {
+  // Explicit navigation resets the date and scroll position. Returning from
+  // a detail keeps this list instance and its position.
+  const navigation = JSON.stringify([
+    props.requestKey,
+    props.initialDay,
+    props.focusSection,
+  ]);
+  return <PlansContent key={navigation} {...props} />;
+}
+
+function PlansContent({
   today,
+  calendarKey = today,
   initialDay,
+  focusSection,
   refreshKey,
+  enabled = true,
   readDay,
   openPlan,
   createPlan,
@@ -198,39 +215,55 @@ export function PlansScreen({
       return today;
     }
   });
+  const [openFirst, setOpenFirst] = useState(focusSection === "open");
   const [routines, setRoutines] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const [result, setResult] = useState<{ day: string; value: PlanDay } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    day: string;
+    calendarKey: string;
+    value: PlanDay;
+  } | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const requestKey = JSON.stringify([day, refreshKey, attempt]);
-  const error = errorKey === requestKey;
+  const requestKey = JSON.stringify([day, calendarKey, refreshKey, attempt]);
+  const error = enabled && errorKey === requestKey;
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
-    void readDay(day).then(
-      (value) => {
-        if (active) setResult({ day, value });
-      },
-      () => {
+    void (async () => {
+      try {
+        const value = await readDay(day);
+        if (active) setResult({ day, calendarKey, value });
+      } catch {
         if (active) setErrorKey(requestKey);
-      },
-    );
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [day, readDay, requestKey]);
-  const value = result?.day === day ? result.value : null;
+  }, [day, enabled, readDay, requestKey, calendarKey]);
+  // Keep the last committed rows during same-day focus refreshes so returning
+  // from a detail preserves the list position. Ignore all results for other days.
+  const value =
+    result?.day === day && result.calendarKey === calendarKey
+      ? result.value
+      : null;
   const rows = useMemo(
-    () => (value ? buildRows(value, routines, showDone) : []),
-    [value, routines, showDone],
+    () => (value ? buildRows(value, routines, showDone, openFirst) : []),
+    [value, routines, showDone, openFirst],
   );
-  const changeDay = useCallback((next: string) => {
-    setDay(next);
-    setShowDone(false);
-    setErrorKey(null);
-  }, []);
+  const changeDay = useCallback(
+    (next: string) => {
+      if (next !== day) {
+        setDay(next);
+        setErrorKey(null);
+        setResult(null);
+      }
+      setShowDone(false);
+      setOpenFirst(false);
+    },
+    [day],
+  );
   function renderRow({ item: row }: { item: Row }) {
     if (row.kind === "plan")
       return (
@@ -281,7 +314,10 @@ export function PlansScreen({
             <Heading>{routines ? "Routines" : "Plans"}</Heading>
             <TextAction
               label={routines ? "Plans" : "Routines"}
-              onPress={() => setRoutines(!routines)}
+              onPress={() => {
+                setRoutines(!routines);
+                setOpenFirst(false);
+              }}
             />
           </View>
           {!routines ? (
@@ -315,7 +351,9 @@ export function PlansScreen({
           {error ? (
             <Card>
               <Body accessibilityLiveRegion="polite">
-                Plans could not be loaded.
+                {value
+                  ? "Plans could not be refreshed."
+                  : "Plans could not be loaded."}
               </Body>
               <ActionButton
                 label="Retry"
@@ -323,7 +361,7 @@ export function PlansScreen({
               />
             </Card>
           ) : null}
-          {!value && !error ? <Body>Loading plans…</Body> : null}
+          {enabled && !value && !error ? <Body>Loading plans…</Body> : null}
           {value?.catchUpPending ? (
             <TextAction
               label="Load earlier promises"

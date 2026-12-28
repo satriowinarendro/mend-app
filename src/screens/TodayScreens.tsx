@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Image } from "expo-image";
 import {
   M1ScreenProps,
@@ -21,7 +21,11 @@ import {
   windowsForDay,
   remainingWindows,
 } from "../features/today/rules";
-import { View, Text } from "react-native";
+import { View, Text, ScrollView, StyleSheet } from "react-native";
+import { colors, fonts, spacing } from "../theme";
+import type { TodayPlans } from "../features/plans/types";
+import { projectTodayPlans } from "../features/plans/projection";
+import { TodayPlanHero, TodayPlanSummary } from "./plans/TodayPlans";
 
 export function WelcomeScreen({
   dispatch,
@@ -81,12 +85,33 @@ const landscapes = {
   evening: require("../../docs/design/landscapes/night.svg"),
 };
 
-export function TodayScreen({ state, navigate }: M1ScreenProps) {
-  const now = useNow();
+export interface TodayScreenProps extends M1ScreenProps {
+  now?: Date;
+  readPlans?: (day: string) => Promise<TodayPlans>;
+  refreshKey?: number;
+  enabled?: boolean;
+  openPlan?: (ref: string) => void;
+  openPlans?: (day: string, section?: "open") => void;
+}
+
+const noPlanAction = () => undefined;
+
+export function TodayScreen({
+  state,
+  navigate,
+  now: fixedNow,
+  readPlans,
+  refreshKey,
+  enabled = true,
+  openPlan = noPlanAction,
+  openPlans = noPlanAction,
+}: TodayScreenProps) {
+  const clockNow = useNow();
+  const now = fixedNow ?? clockNow;
+  const clock = localClock(now);
   const safety = safetyFor(state, now);
   const cue = todayCue(state, now);
   const paused = safety.contactPaused || safety.fullPaused || safety.rest;
-  const clock = localClock(now);
   const window =
     windowAt(clock.minute, windowsForDay(now, state.dayChoice)) ?? "morning";
   const windowLabels = {
@@ -95,9 +120,92 @@ export function TodayScreen({ state, navigate }: M1ScreenProps) {
     afterWork: "After work",
     evening: "Evening",
   };
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([
+    clock.day,
+    clock.zone,
+    clock.offsetMinutes,
+    refreshKey,
+    attempt,
+  ]);
+  const [result, setResult] = useState<{
+    key: string;
+    value: TodayPlans;
+  } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled || !readPlans) return;
+    let active = true;
+    void (async () => {
+      try {
+        const value = await readPlans(clock.day);
+        if (active) setResult({ key: requestKey, value });
+      } catch {
+        if (active) setFailedKey(requestKey);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [enabled, readPlans, clock.day, requestKey]);
+  const value = enabled && result?.key === requestKey ? result.value : null;
+  const projection = value ? projectTodayPlans(value, clock.day, now) : null;
+  const hero = projection?.hero;
+  const failed = enabled && failedKey === requestKey;
+
+  const summary =
+    projection &&
+    (projection.dayTotal > 0 ||
+      projection.earlierPromises.length > 0 ||
+      projection.catchUpPending) ? (
+      <TodayPlanSummary
+        projection={projection}
+        now={now}
+        day={clock.day}
+        openPlan={openPlan}
+        openPlans={openPlans}
+      />
+    ) : null;
   return (
-    <Page title="Today">
+    <ScrollView
+      style={todayStyles.page}
+      contentContainerStyle={todayStyles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <View style={todayStyles.titleRow}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Today
+        </Text>
+        <Text style={todayStyles.date}>
+          {now.toLocaleDateString(undefined, {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          })}
+        </Text>
+      </View>
       <Text style={styles.label}>{windowLabels[window]}</Text>
+      {readPlans && enabled && !value && !failed ? (
+        <Copy>Loading plans…</Copy>
+      ) : null}
+      {failed ? (
+        <View style={styles.card}>
+          <Text accessibilityLiveRegion="polite" style={styles.copy}>
+            Plans could not be loaded.
+          </Text>
+          <Action label="Retry" onPress={() => setAttempt((n) => n + 1)} />
+        </View>
+      ) : null}
+      {hero ? (
+        <TodayPlanHero
+          group={hero}
+          day={clock.day}
+          art={landscapes[window]}
+          openPlan={openPlan}
+          openPlans={openPlans}
+        />
+      ) : null}
+      {hero ? summary : null}
       {state.calendarDay !== clock.day ? (
         <Section title="My practices">
           <Copy>
@@ -123,23 +231,36 @@ export function TodayScreen({ state, navigate }: M1ScreenProps) {
           </Section>
         </View>
       ) : cue ? (
-        <View style={styles.card}>
-          <Section title={cue.practice.label}>
-            <Text style={styles.cue}>{cue.text}</Text>
+        hero ? (
+          <View style={todayStyles.compactCue}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              My practices
+            </Text>
+            <Text style={styles.copy}>{cue.text}</Text>
             <Action
-              primary
-              label="My practices"
+              label="Open my practices"
               onPress={() => navigate("practices")}
             />
-          </Section>
-          <Image
-            source={landscapes[window]}
-            contentFit="cover"
-            accessible={false}
-            importantForAccessibility="no"
-            style={styles.landscape}
-          />
-        </View>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <Section title={cue.practice.label}>
+              <Text style={styles.cue}>{cue.text}</Text>
+              <Action
+                primary
+                label="My practices"
+                onPress={() => navigate("practices")}
+              />
+            </Section>
+            <Image
+              source={landscapes[window]}
+              contentFit="cover"
+              accessible={false}
+              importantForAccessibility="no"
+              style={styles.landscape}
+            />
+          </View>
+        )
       ) : (
         <View style={styles.card}>
           <Section title="Choose a practice">
@@ -163,26 +284,50 @@ export function TodayScreen({ state, navigate }: M1ScreenProps) {
           </Section>
         </View>
       )}
+      {!hero ? summary : null}
       <Section title="Your day">
         <Copy>
           {dayTypeFor(now, state.dayChoice) === "office"
             ? "Office day"
             : "Home day"}
         </Copy>
-        {remainingWindows(now, state.dayChoice).length > 0 && (
+        {remainingWindows(now, state.dayChoice).length > 0 ? (
           <Copy>
             Later windows:{" "}
             {remainingWindows(now, state.dayChoice)
               .map((item) => windowLabels[item.name])
               .join(", ")}
           </Copy>
-        )}
+        ) : null}
         <Action label="Change today’s day" onPress={() => navigate("day")} />
         <Action label="Pause reminders" onPress={() => navigate("pause")} />
       </Section>
-    </Page>
+    </ScrollView>
   );
 }
+
+const todayStyles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.canvas },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+    gap: spacing.base,
+  },
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  date: { color: colors.muted, fontFamily: fonts.strong, fontSize: 16 },
+  compactCue: {
+    gap: spacing.md,
+    padding: spacing.base,
+    backgroundColor: colors.mint,
+    borderRadius: 16,
+  },
+});
 
 export function PauseScreen({ state, dispatch, back }: M1ScreenProps) {
   const now = useNow();

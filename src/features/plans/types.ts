@@ -12,6 +12,8 @@ export type PlanOutcome = "kept" | "changed" | "missed" | "cancelled";
 
 export interface PlanItem extends PlanDraft {
   planId: string;
+  /** Stable repository order assigned when the plan was created. */
+  creationOrder: number;
   /** Opaque occurrence identifier. It survives moves. */
   ref: string;
   /** Original local series slot, or null for an undated one-time plan. */
@@ -23,6 +25,13 @@ export interface PlanItem extends PlanDraft {
   /** Explicit one-time deadline, captured in the zone where it was set. */
   fixedInstant?: number;
   fixedZone?: string;
+}
+
+export interface TodayPlans {
+  items: PlanItem[];
+  earlierOpen: PlanItem[];
+  /** More bounded promise catch-up batches remain. Read again to continue. */
+  catchUpPending?: boolean;
 }
 
 export interface PlanDay {

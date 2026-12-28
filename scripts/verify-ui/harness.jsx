@@ -2,7 +2,7 @@
 // It has no database, credentials, device APIs, or network integrations.
 import React, { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { View } from "react-native-web";
+import { Pressable, Text, View } from "react-native-web";
 import {
   WelcomeScreen,
   TodayScreen,
@@ -19,10 +19,12 @@ import { PlanEditor } from "../../src/screens/plans/PlanEditor";
 import { PlanDetail } from "../../src/screens/plans/PlanDetail";
 import { PRACTICES } from "../../src/features/practices/catalog";
 import { localClock } from "../../src/features/today/rules";
+import { colors, fonts } from "../../src/theme";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "welcome";
 const today = localClock(new Date()).day;
+const now = new Date();
 
 function offsetDay(day, offset) {
   const date = new Date(day + "T12:00:00");
@@ -42,26 +44,28 @@ function examplePlan(ref, title, day, time, extra = {}) {
     promise: false,
     reminderTime: null,
     revision: 1,
+    creationOrder: Number(ref.replace(/\D/g, "")) || 100,
     outcome: null,
     ...extra,
   };
 }
 
 const examplePlans = [
-  examplePlan("p1", "Prepare the meeting notes", today, 1140, {
+  examplePlan("p1", "Ask about the appointment", today, 1140, {
     promise: true,
   }),
-  examplePlan("p2", "Pick up the parcel", today, 1140),
+  examplePlan("p2", "Prep tomorrow’s lunch", today, 1140, { promise: true }),
   examplePlan("p3", "Check the library hours", today, 1140),
   examplePlan("p4", "Water the plants", today, 1140),
-  examplePlan("p5", "Read the handout", today, null),
+  examplePlan("p5", "Choose a weekend walk", today, 1230),
   examplePlan("p6", "Send the draft", today, 900, { outcome: "kept" }),
-  examplePlan("p7", "Choose a book", null, null),
-  examplePlan("p8", "Finish the outline", offsetDay(today, -1), 960, {
+  examplePlan("p7", "Write a thank-you note", today, null),
+  examplePlan("p8", "Pick a book", null, null),
+  examplePlan("p9", "Finish the outline", offsetDay(today, -1), 960, {
     promise: true,
   }),
-  examplePlan("p9", "Review the week", today, 600, {
-    weekdays: [new Date(today + "T12:00:00").getDay()],
+  examplePlan("p10", "Review the week", offsetDay(today, 1), 600, {
+    weekdays: [new Date(offsetDay(today, 1) + "T12:00:00").getDay()],
   }),
 ];
 const privateIds = PRACTICES.filter(
@@ -69,18 +73,33 @@ const privateIds = PRACTICES.filter(
     practice.scope === "private" &&
     practice.checkIn.selection !== "manual_only",
 ).map((practice) => practice.id);
+const contactPractice = PRACTICES.find(
+  (practice) =>
+    practice.scope === "connection" &&
+    practice.checkIn.selection !== "manual_only",
+);
+const contactCue = "Ask before making a shared plan.";
 
 const initial = {
   calendarDay: localClock(new Date()).day,
   setupComplete: screen !== "welcome",
   discovery: [],
-  activeIds: screen === "welcome" ? [] : privateIds.slice(0, 3),
+  activeIds:
+    screen === "welcome"
+      ? []
+      : ["busy", "pausedBusy"].includes(screen)
+        ? [contactPractice.id]
+        : privateIds.slice(0, 3),
   savedIds: [],
-  contexts: {},
+  contexts: ["busy", "pausedBusy"].includes(screen)
+    ? { [contactPractice.id]: { cue: contactCue } }
+    : {},
   pauses:
-    screen === "paused"
-      ? { full: { scope: "full", startedAt: Date.now(), endsAt: null } }
-      : {},
+    screen === "pausedBusy"
+      ? { contact: { scope: "contact", startedAt: Date.now(), endsAt: null } }
+      : screen === "paused"
+        ? { full: { scope: "full", startedAt: Date.now(), endsAt: null } }
+        : {},
   dayChoice: null,
 };
 
@@ -88,12 +107,146 @@ const screens = {
   welcome: WelcomeScreen,
   today: TodayScreen,
   paused: TodayScreen,
+  pausedBusy: TodayScreen,
+  busy: TodayScreen,
   practices: PracticesScreen,
   catalog: CatalogScreen,
   replace: PracticeDetailScreen,
   detail: PracticeDetailScreen,
   discover: DiscoveryScreen,
 };
+
+// Native tabs are unavailable in the browser. This visual adapter keeps the
+// real screen components mounted while switching tabs, including their date.
+function EvidenceTabBar({ selected, onSelect }) {
+  const icons = {
+    Today: <path d="M3 10 12 3l9 7v10h-6v-7H9v7H3z" />,
+    Plans: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 6v6l4 3" />
+      </>
+    ),
+    Notes: (
+      <>
+        <path d="M6 3h8l5 5v13H6z" />
+        <path d="M14 3v6h5M9 13h7M9 17h7" />
+      </>
+    ),
+  };
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        borderTopWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        paddingVertical: 6,
+      }}
+    >
+      {Object.keys(icons).map((label) => (
+        <Pressable
+          key={label}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => onSelect(label)}
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: 54,
+            gap: 2,
+          }}
+        >
+          <View
+            style={{
+              borderRadius: 20,
+              backgroundColor: selected === label ? colors.mint : "transparent",
+              paddingHorizontal: 12,
+              paddingVertical: 3,
+            }}
+          >
+            <svg
+              width="23"
+              height="23"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={selected === label ? colors.action : colors.muted}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              {icons[label]}
+            </svg>
+          </View>
+          <Text
+            style={{
+              fontFamily: fonts.strong,
+              fontSize: 12,
+              color: selected === label ? colors.action : colors.muted,
+            }}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function EvidenceTabs({
+  state,
+  dispatch,
+  navigate,
+  back,
+  readDay,
+  readPlans,
+  openPlan,
+}) {
+  const [tab, setTab] = useState("Today");
+  const [request, setRequest] = useState(null);
+  function openPlans(day, section) {
+    setRequest({ day, section, key: String(Number(request?.key || 0) + 1) });
+    setTab("Plans");
+  }
+  return (
+    <TabFrame>
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, display: tab === "Today" ? "flex" : "none" }}>
+          <TodayScreen
+            state={state}
+            dispatch={dispatch}
+            navigate={navigate}
+            back={back}
+            now={now}
+            readPlans={readPlans}
+            openPlan={openPlan}
+            openPlans={openPlans}
+          />
+        </View>
+        <View style={{ flex: 1, display: tab === "Plans" ? "flex" : "none" }}>
+          <PlansScreen
+            today={today}
+            initialDay={request?.day}
+            focusSection={request?.section}
+            requestKey={request?.key}
+            readDay={readDay}
+            openPlan={openPlan}
+            createPlan={(day) => navigate("planEditor", { day })}
+          />
+        </View>
+        {tab === "Notes" ? (
+          <View style={{ flex: 1, padding: 24 }}>
+            <Text>Notes</Text>
+            <Text>Notes will be available in a later update.</Text>
+          </View>
+        ) : null}
+        <EvidenceTabBar selected={tab} onSelect={setTab} />
+      </View>
+    </TabFrame>
+  );
+}
 
 function Harness() {
   const [state, setState] = useState(initial);
@@ -139,6 +292,17 @@ function Harness() {
     }),
     [plans],
   );
+  const readPlans = useCallback(
+    async (day) => ({
+      items: plans.filter((plan) => plan.day === day),
+      earlierOpen: plans.filter(
+        (plan) =>
+          plan.day && plan.day < day && plan.promise && plan.outcome === null,
+      ),
+    }),
+    [plans],
+  );
+  const openPlan = (ref) => navigate("planDetail", { ref });
   const readOccurrence = useCallback(
     async (ref) => plans.find((plan) => plan.ref === ref) || null,
     [plans],
@@ -192,13 +356,23 @@ function Harness() {
         {stack.map((entry, index) => {
           const Screen = screens[entry.screen] || WelcomeScreen;
           const body =
-            entry.screen === "add" ? (
+            query.get("evidence") === "1" && index === 0 ? (
+              <EvidenceTabs
+                state={state}
+                dispatch={dispatch}
+                navigate={navigate}
+                back={back}
+                readDay={readDay}
+                readPlans={readPlans}
+                openPlan={openPlan}
+              />
+            ) : entry.screen === "add" ? (
               <AddRoute />
             ) : entry.screen === "plans" ? (
               <PlansScreen
                 today={today}
                 readDay={readDay}
-                openPlan={(ref) => navigate("planDetail", { ref })}
+                openPlan={openPlan}
                 createPlan={(day) => navigate("planEditor", { day })}
               />
             ) : entry.screen === "planEditor" ? (
@@ -238,6 +412,16 @@ function Harness() {
                 params={entry.params}
                 setupDiscovery={[]}
                 setSetupDiscovery={() => {}}
+                now={now}
+                readPlans={
+                  ["busy", "pausedBusy"].includes(entry.screen)
+                    ? readPlans
+                    : undefined
+                }
+                openPlan={openPlan}
+                openPlans={(day, section) =>
+                  navigate("plans", { day, section })
+                }
               />
             );
           // Keep prior screens mounted so Back preserves their local state.
@@ -251,7 +435,8 @@ function Harness() {
                 flexDirection: "column",
               }}
             >
-              {["today", "paused", "plans"].includes(entry.screen) ? (
+              {query.get("evidence") !== "1" &&
+              ["today", "paused", "plans"].includes(entry.screen) ? (
                 <TabFrame>{body}</TabFrame>
               ) : (
                 body

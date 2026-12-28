@@ -59,6 +59,21 @@ git ls-files -coz --exclude-standard -- src scripts/verify-ui app.config.js app.
 
 The Android export used `npx --no-install expo export --platform android --output-dir /tmp/mend-e3a-android-export`. It produced a JavaScript bundle only. E3a does not verify notification delivery, snoozing or native reminder reconciliation. E5a is next for Today grouping and stable ordering, including ties, Anytime, Later and unresolved promises across midnight. D11 and the full busy-day journey still require that work and the later reminder and Android checks.
 
+## E5a · Today plan groups and Plans navigation · 26 December 2026
+
+The checks below used synthetic records. The working tree was based on `3cd2381a31054ca5e9146cb09755300b9d81371be1b45c4210b84732f4034f96`. Its source fingerprint was `b0d46b059f5808ab87691a5509c46d8ea3d801c1ccb23a1ffddf08a02d8d171d`, using the E3a command above. The browser run manifest records the base revision and whether the working tree was changed.
+
+| Scope | Observed evidence | Remaining evidence |
+|---|---|---|
+| Projection and storage | F04, F07 and D10/D11 host cases cover stable promise-first ties, distinct occurrences, Anytime, Later, explicit outcomes, earlier unresolved promises and bounded catch-up. Fixed instants in different zones retain their original date and wall-time labels. Tests cover the inclusive 60-minute provisional lookahead and a daylight-saving gap requiring review. | Verify SQLCipher migration, restart and actual time-zone changes on Android. The 60-minute lookahead remains a design assumption for usability review. |
+| Route and screen state | Host Expo Router tests cover Today to Plans, selecting another date, switching to Today and reopening the original day. Screen tests reject a stale prior-day read. The browser checks direct plan details and Back, the earlier-open route, completed items and editing. | Verify native tab state, system Back, focus and scroll restoration on an installed device. |
+| Browser review | Chromium `158.0.8127.0` passed 16 scenarios plus interactions at 390 × 844 with text scale 1 and 320 × 640 with scale 1.4. The busy fixture has four same-time plans, two promises, a later timed preview, Anytime, Later, Done and an earlier open promise. The contact-pause fixture hides the active contact cue while keeping plans available. Enlarged text requires scrolling to reach the day and earlier-open links. The After work hero heading has 10.42:1 contrast against its solid surface and the artwork sits below it. | Browser tabs and image rendering use host adapters. Verify Android system font scaling, TalkBack, safe areas, native tabs and artwork on a device. |
+| Host and export | A disposable copy passed `npm ci`, `npx --no-install expo install --check`, typecheck, lint, formatting and Jest with 13 suites and 76 tests. `npx --no-install expo export --platform android --output-dir /tmp/mend-e5a-android-export` produced a Hermes bundle and assets. | No APK was built, audited or installed for this check. Release and native privacy checks remain open under [M0](M0_FOUNDATION.md#23-december-2026-decision). |
+
+The browser screenshots and manifest are in the ignored `test-output/ui/` directory. The four evidence images are `evidence-today.png`, `evidence-plans.png`, `evidence-today-large-text.png` and `evidence-today-practice.png`. The Plans image shows the top of the day opened from Today. The practice image is scrolled to show the earlier-open link and compact cue together.
+
+The [Expo guidance](REQUIRED_SKILLS.md) informed the native route wrappers, virtualized Plans list and shared theme tokens. The [Vercel navigation rule](https://github.com/vercel-labs/agent-skills/blob/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-native-skills/rules/navigation-native-navigators.md) supports the existing native tabs and stack. The [native UI checklist](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/.claude/skills/ui-ux-pro-max/references/pro-rules.md) informed the contrast, touch target and accessibility review. Browser checks leave native accessibility verification pending.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |
