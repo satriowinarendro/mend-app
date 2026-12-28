@@ -1,5 +1,15 @@
 import { renderRouter, fireEvent, waitFor } from "expo-router/testing-library";
+import { router } from "expo-router";
+import { act } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { readM1State, applyM1Command } from "../../storage/m1Repository";
+import {
+  createPlan,
+  readPlanDay,
+  readPlanOccurrence,
+  recordPlanOutcome,
+} from "../../storage/planRepository";
+import type { PlanItem } from "../../features/plans/types";
 import { localClock } from "../../features/today/rules";
 import { PRACTICES } from "../../features/practices/catalog";
 import type { M1State } from "../../features/practices/types";
@@ -7,6 +17,18 @@ import type { M1State } from "../../features/practices/types";
 jest.mock("../../storage/m1Repository", () => ({
   readM1State: jest.fn(),
   applyM1Command: jest.fn(),
+}));
+
+jest.mock("../../storage/planRepository", () => ({
+  readPlanDay: jest.fn(),
+  readPlanOccurrence: jest.fn(),
+  createPlan: jest.fn(),
+  editPlan: jest.fn(),
+  recordPlanOutcome: jest.fn(),
+}));
+
+jest.mock("expo-crypto", () => ({
+  randomUUID: () => "00000000-0000-4000-8000-000000000002",
 }));
 
 jest.mock(
@@ -74,6 +96,24 @@ function state(setupComplete: boolean): M1State {
 beforeEach(() => {
   jest.mocked(readM1State).mockReset();
   jest.mocked(applyM1Command).mockReset();
+  jest.mocked(readPlanDay).mockReset();
+  jest.mocked(readPlanDay).mockResolvedValue({
+    items: [],
+    later: [],
+    earlierOpen: [],
+    routines: [],
+  });
+  jest.mocked(createPlan).mockReset();
+  jest.mocked(createPlan).mockImplementation(async (draft) => ({
+    ...draft,
+    planId: "synthetic-plan",
+    ref: "synthetic-occurrence",
+    sourceDay: draft.day,
+    revision: 1,
+    outcome: null,
+  }));
+  jest.mocked(readPlanOccurrence).mockReset();
+  jest.mocked(recordPlanOutcome).mockReset();
 });
 
 afterEach(() => {
@@ -134,6 +174,127 @@ it.each(["/today", "/plans", "/notes"])(
     await press(app, "Help");
     await expectPath(app, "/help");
     await press(app, "Back");
+    await expectPath(app, origin);
+    await app.unmount();
+  },
+);
+
+it("saves a plan from Add and returns to the originating tab", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app", { initialUrl: "/notes" });
+  await expectPath(app, "/notes");
+  await press(app, "Add");
+  await press(app, "Plan something");
+  await expectPath(app, "/capture/plan");
+  await fireEvent.changeText(
+    app.getByLabelText("Plan title"),
+    "Bring the library book",
+  );
+  await press(app, "Save plan");
+  await expectPath(app, "/notes");
+  expect(createPlan).toHaveBeenCalledTimes(1);
+  expect(jest.mocked(createPlan).mock.calls[0][0]).toMatchObject({
+    title: "Bring the library book",
+  });
+  await app.unmount();
+});
+
+it("guards a dirty plan when navigation tries to remove the editor", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Add");
+    await press(app, "Plan something");
+    await expectPath(app, "/capture/plan");
+    await fireEvent.changeText(
+      app.getByLabelText("Plan title"),
+      "Unsaved plan",
+    );
+    await act(async () => router.back());
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    await expectPath(app, "/capture/plan");
+    const buttons = alert.mock.calls[0][2];
+    const discard = buttons?.find(
+      (button) => button.text === "Discard changes",
+    );
+    expect(discard?.onPress).toBeDefined();
+    await act(async () => discard?.onPress?.());
+    await expectPath(app, "/today");
+    expect(createPlan).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+    alert.mockRestore();
+  }
+});
+
+it("opens a plan from Plans, records its occurrence and returns to Plans", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const day = localClock(new Date()).day;
+  const planId = "00000000-0000-4000-8000-000000000001";
+  const ref = planId + "~" + day;
+  let item: PlanItem = {
+    planId,
+    ref,
+    sourceDay: day,
+    revision: 7,
+    title: "Read the handout",
+    day,
+    time: null,
+    weekdays: [],
+    promise: false,
+    reminderTime: null,
+    outcome: null,
+  };
+  jest.mocked(readPlanDay).mockImplementation(async () => ({
+    items: [item],
+    later: [],
+    earlierOpen: [],
+    routines: [],
+  }));
+  jest.mocked(readPlanOccurrence).mockImplementation(async () => item);
+  jest.mocked(recordPlanOutcome).mockImplementation(async () => {
+    item = { ...item, outcome: "kept", revision: 8 };
+    return item;
+  });
+  const app = await renderRouter("./src/app", { initialUrl: "/plans" });
+  try {
+    await expectPath(app, "/plans");
+    await waitFor(() =>
+      expect(
+        app.getByRole("button", { name: "Read the handout" }),
+      ).toBeTruthy(),
+    );
+    await press(app, "Read the handout");
+    await expectPath(app, "/plan/" + ref);
+    expect(JSON.stringify(app.getSearchParams())).not.toContain(item.title);
+    await press(app, "Mark kept");
+    await waitFor(() => expect(app.getByText("Outcome: Kept")).toBeTruthy());
+    expect(recordPlanOutcome).toHaveBeenCalledWith(
+      ref,
+      "kept",
+      7,
+      "00000000-0000-4000-8000-000000000002",
+    );
+    await press(app, "Back");
+    await expectPath(app, "/plans");
+  } finally {
+    await app.unmount();
+  }
+});
+
+it.each(["/today", "/plans", "/notes"])(
+  "opens a plan editor from Add and returns to %s on cancel",
+  async (origin) => {
+    jest.mocked(readM1State).mockResolvedValue(state(true));
+    const app = await renderRouter("./src/app", { initialUrl: origin });
+    await expectPath(app, origin);
+    await press(app, "Add");
+    await expectPath(app, "/add");
+    await press(app, "Plan something");
+    await expectPath(app, "/capture/plan");
+    await press(app, "Cancel");
     await expectPath(app, origin);
     await app.unmount();
   },

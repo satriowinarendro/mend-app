@@ -40,6 +40,25 @@ The owner deferred Android evidence to begin M1 with synthetic data. [M0 remains
 
 These tests use host SQLite and mocks. SQLCipher, Android storage, privacy and release checks remain pending. No device acceptance or pilot readiness is established.
 
+## E3a · Plans and routines · 26 December 2026
+
+Host and browser checks passed with synthetic records. The tested working tree was based on `7a59f660330dfa18fabbeb02d4cb8161f27bf52894a2e79ace35188f86cbfb2e` and contained uncommitted changes. The source fingerprint was `267189478181803ab17b308c7957b80ea5eb41862d07da67513479c9e9246fc6`. The same fingerprint was checked in the clean-install snapshot and the browser checkout. It covers tracked and non-ignored new files under `src` and `scripts/verify-ui`, plus the app and dependency configuration files listed below.
+
+| Scope | Observed evidence | Remaining evidence |
+|---|---|---|
+| Repository and migration | Host SQLite tests cover explicit outcomes, retry receipts, stale edits, rollback, moved occurrences, future edits and bounded promise catch-up. The 11 plan repository tests also passed with `TZ=America/New_York`. | Installed SQLCipher migration, restart and catch-up remain unverified. Repeat D10 with a recurring promise moved across midnight, future edits and interrupted catch-up on Android. |
+| Navigation and editing | Host Expo Router tests cover Add to Plan and return to the originating tab, dirty-editor removal, and Plans to a plan detail, marking kept and returning to Plans. The outcome call uses the opaque occurrence reference and revision. | Check native navigation, system Back, keyboard, focus and accessibility on Android. |
+| Browser review | Chromium `158.0.8127.0` passed 13 scenarios, including the nine M1 cases. Plans and editor were reviewed at 390 × 844 with scale 1 and 320 × 640 with scale 1.4. Interactions covered date navigation, title validation, an occupied time, discard, save and marking kept. Screenshots and the run manifest are in the ignored `test-output/ui/` directory. | Browser adapters and synthetic data do not establish native tabs, safe areas, system text scaling, TalkBack or persistence on a device. |
+| Build checks | A clean `npm ci`, `npx --no-install expo install --check`, typecheck, lint, formatting and Jest passed. Jest reported 11 suites and 64 tests. Android Expo export produced a Hermes JavaScript bundle and assets. | No APK was built or installed for this check. Native encryption, privacy audit, offline launch and release readiness remain open under [M0](M0_FOUNDATION.md#23-december-2026-decision). |
+
+The source fingerprint used the following command from the repository root.
+
+```sh
+git ls-files -coz --exclude-standard -- src scripts/verify-ui app.config.js app.json package.json package-lock.json tsconfig.json | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum
+```
+
+The Android export used `npx --no-install expo export --platform android --output-dir /tmp/mend-e3a-android-export`. It produced a JavaScript bundle only. E3a does not verify notification delivery, snoozing or native reminder reconciliation. E5a is next for Today grouping and stable ordering, including ties, Anytime, Later and unresolved promises across midnight. D11 and the full busy-day journey still require that work and the later reminder and Android checks.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |

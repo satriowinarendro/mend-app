@@ -1,0 +1,35 @@
+export interface PlanDraft {
+  title: string;
+  day: string | null;
+  time: number | null;
+  /** Local weekdays, Sunday = 0. Empty means a one-time plan. */
+  weekdays: number[];
+  promise: boolean;
+  reminderTime: number | null;
+}
+
+export type PlanOutcome = "kept" | "changed" | "missed" | "cancelled";
+
+export interface PlanItem extends PlanDraft {
+  planId: string;
+  /** Opaque occurrence identifier. It survives moves. */
+  ref: string;
+  /** Original local series slot, or null for an undated one-time plan. */
+  sourceDay: string | null;
+  revision: number;
+  outcome: PlanOutcome | null;
+  /** A recurring deadline falls in a local daylight-saving gap. */
+  timeNeedsReview?: boolean;
+  /** Explicit one-time deadline, captured in the zone where it was set. */
+  fixedInstant?: number;
+  fixedZone?: string;
+}
+
+export interface PlanDay {
+  items: PlanItem[];
+  later: PlanItem[];
+  earlierOpen: PlanItem[];
+  routines: PlanItem[];
+  /** More bounded promise catch-up batches remain. Read again to continue. */
+  catchUpPending?: boolean;
+}

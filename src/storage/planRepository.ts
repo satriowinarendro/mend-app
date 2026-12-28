@@ -1,0 +1,699 @@
+import type { SQLiteDatabase } from "expo-sqlite";
+import * as Crypto from "expo-crypto";
+import { localClock } from "../features/today/rules";
+import {
+  addPlanDays,
+  cleanPlanDraft,
+  localPlanInstant,
+  planDayDistance,
+  planWeekday,
+  requirePlanDay,
+  weekdayMask,
+  weekdaysFromMask,
+} from "../features/plans/rules";
+import type {
+  PlanDay,
+  PlanDraft,
+  PlanItem,
+  PlanOutcome,
+} from "../features/plans/types";
+import { withProtectedDatabase } from "./database";
+
+interface VersionRow {
+  id: string;
+  plan_id: string;
+  source_start: string | null;
+  source_end: string | null;
+  active: number;
+  skip_first: number;
+  include_start: number;
+  anchor_day: string | null;
+  title: string;
+  due_minute: number | null;
+  weekdays: number;
+  promise: number;
+  reminder_minute: number | null;
+  fixed_ms: number | null;
+  zone: string | null;
+  next_source_day: string | null;
+}
+
+interface ItemRow {
+  id: string;
+  plan_id: string;
+  source_day: string | null;
+  source_key: string;
+  due_day: string | null;
+  due_minute: number | null;
+  outcome: PlanOutcome | null;
+  revision: number;
+  creation_order: number;
+  title: string;
+  weekdays: number;
+  promise: number;
+  reminder_minute: number | null;
+  recurring: number;
+  overridden: number;
+  fixed_ms: number | null;
+  zone: string | null;
+}
+
+const ITEM_SELECT = `
+  SELECT o.id, o.plan_id, o.source_day, o.source_key, o.due_day, o.due_minute,
+    o.outcome, p.revision, p.creation_order,
+    CASE WHEN x.occurrence_id IS NULL THEN v.title ELSE x.title END AS title,
+    CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays,
+    CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END AS promise,
+    CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
+    v.weekdays AS recurring, CASE WHEN x.occurrence_id IS NULL THEN 0 ELSE 1 END AS overridden,
+    CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
+    CASE WHEN x.occurrence_id IS NULL THEN v.zone ELSE x.zone END AS zone
+  FROM plan_occurrences o
+  JOIN plans p ON p.id = o.plan_id
+  JOIN plan_versions v ON v.id = o.version_id AND v.plan_id = o.plan_id
+  LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+`;
+
+function toItem(row: ItemRow): PlanItem {
+  const item: PlanItem = {
+    planId: row.plan_id,
+    ref: row.id,
+    sourceDay: row.source_day,
+    revision: row.revision,
+    outcome: row.outcome,
+    title: row.title,
+    day: row.due_day,
+    time: row.due_minute,
+    weekdays: weekdaysFromMask(row.weekdays),
+    promise: row.promise === 1,
+    reminderTime: row.reminder_minute,
+  };
+  if (row.fixed_ms !== null && row.zone !== null) {
+    item.fixedInstant = row.fixed_ms;
+    item.fixedZone = row.zone;
+  }
+  if (
+    row.recurring &&
+    !row.overridden &&
+    item.day &&
+    item.time !== null &&
+    localPlanInstant(item.day, item.time) === null
+  )
+    item.timeNeedsReview = true;
+  return item;
+}
+
+async function getRow(
+  db: SQLiteDatabase,
+  ref: string,
+): Promise<ItemRow | null> {
+  return db.getFirstAsync<ItemRow>(ITEM_SELECT + " WHERE o.id = ?", ref);
+}
+
+async function requireItem(db: SQLiteDatabase, ref: string): Promise<PlanItem> {
+  const row = await getRow(db, ref);
+  if (!row) throw new Error("Plan occurrence not found");
+  return toItem(row);
+}
+
+function effectiveDay(version: VersionRow, source: string): string {
+  if (!version.source_start || !version.anchor_day)
+    throw new Error("Invalid plan version");
+  return addPlanDays(
+    version.anchor_day,
+    planDayDistance(version.source_start, source),
+  );
+}
+
+function sourceForDay(version: VersionRow, day: string): string | null {
+  if (!version.source_start || !version.anchor_day) return null;
+  if (day < version.anchor_day) return null;
+  const distance = planDayDistance(version.anchor_day, day);
+  if (distance > planDayDistance(version.source_start, "9998-12-31"))
+    return null;
+  const source = addPlanDays(version.source_start, distance);
+  if (
+    source < version.source_start ||
+    (version.source_end && source >= version.source_end)
+  )
+    return null;
+  if (source === version.source_start) {
+    if (version.skip_first) return null;
+    if (!version.weekdays || version.include_start) return source;
+  } else if (!version.weekdays) return null;
+  if (!(version.weekdays & (1 << planWeekday(day)))) return null;
+  return source;
+}
+
+function occurrenceRef(planId: string, source: string | null): string {
+  return planId + "~" + (source ?? "later");
+}
+
+async function materialize(
+  db: SQLiteDatabase,
+  version: VersionRow,
+  source: string,
+): Promise<void> {
+  const day = effectiveDay(version, source);
+  await db.runAsync(
+    `INSERT OR IGNORE INTO plan_occurrences
+     (id, plan_id, version_id, source_day, source_key, due_day, due_minute)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    occurrenceRef(version.plan_id, source),
+    version.plan_id,
+    version.id,
+    source,
+    source,
+    day,
+    version.due_minute,
+  );
+}
+
+async function addVersion(
+  db: SQLiteDatabase,
+  planId: string,
+  draft: PlanDraft,
+  sourceStart: string | null,
+  skipFirst: boolean,
+  includeStart = false,
+  fixedDeadline?: { instant: number; zone: string },
+): Promise<VersionRow> {
+  const id = Crypto.randomUUID();
+  const fixed =
+    !draft.weekdays.length && draft.day && draft.time !== null
+      ? (fixedDeadline?.instant ?? localPlanInstant(draft.day, draft.time))
+      : null;
+  const zone =
+    fixed === null
+      ? null
+      : (fixedDeadline?.zone ?? localClock(new Date(fixed)).zone);
+  let cursor: string | null = null;
+  if (draft.promise && draft.weekdays.length && sourceStart)
+    cursor = skipFirst ? addPlanDays(sourceStart, 1) : sourceStart;
+  await db.runAsync(
+    `INSERT INTO plan_versions
+     (id, plan_id, source_start, active, skip_first, include_start, anchor_day, title,
+      due_minute, weekdays, promise, reminder_minute, fixed_ms, zone, next_source_day)
+     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    planId,
+    sourceStart,
+    skipFirst ? 1 : 0,
+    includeStart ? 1 : 0,
+    draft.day,
+    draft.title,
+    draft.time,
+    weekdayMask(draft.weekdays),
+    draft.promise ? 1 : 0,
+    draft.reminderTime,
+    fixed,
+    zone,
+    cursor,
+  );
+  const row = await db.getFirstAsync<VersionRow>(
+    "SELECT * FROM plan_versions WHERE id = ?",
+    id,
+  );
+  if (!row) throw new Error("Plan version unavailable");
+  return row;
+}
+
+async function saveOverride(
+  db: SQLiteDatabase,
+  ref: string,
+  draft: PlanDraft,
+  fixedDeadline?: { instant: number; zone: string },
+): Promise<void> {
+  const fixed =
+    draft.day && draft.time !== null
+      ? (fixedDeadline?.instant ?? localPlanInstant(draft.day, draft.time))
+      : null;
+  const zone =
+    fixed === null
+      ? null
+      : (fixedDeadline?.zone ?? localClock(new Date(fixed)).zone);
+  await db.runAsync(
+    `INSERT OR REPLACE INTO plan_occurrence_overrides
+     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, fixed_ms, zone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ref,
+    draft.day,
+    draft.title,
+    draft.time,
+    weekdayMask(draft.weekdays),
+    draft.promise ? 1 : 0,
+    draft.reminderTime,
+    fixed,
+    zone,
+  );
+  await db.runAsync(
+    "UPDATE plan_occurrences SET due_day = ?, due_minute = ?, addressed = 1 WHERE id = ?",
+    draft.day,
+    draft.time,
+    ref,
+  );
+}
+
+type CommandKind = "create" | "edit" | "outcome";
+
+async function fingerprint(value: unknown): Promise<string> {
+  return Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    JSON.stringify(value),
+  );
+}
+
+async function priorCommand(
+  db: SQLiteDatabase,
+  intentId: string,
+  kind: CommandKind,
+  signature: string,
+): Promise<string | null> {
+  if (typeof intentId !== "string" || !intentId.length || intentId.length > 200)
+    throw new Error("Invalid plan intent");
+  const prior = await db.getFirstAsync<{
+    kind: CommandKind;
+    fingerprint: string;
+    result_ref: string;
+  }>(
+    "SELECT kind, fingerprint, result_ref FROM applied_plan_commands WHERE id = ?",
+    intentId,
+  );
+  if (!prior) return null;
+  if (prior.kind !== kind || prior.fingerprint !== signature)
+    throw new Error("Plan intent already used");
+  return prior.result_ref;
+}
+
+async function receipt(
+  db: SQLiteDatabase,
+  intentId: string,
+  kind: CommandKind,
+  signature: string,
+  ref: string,
+): Promise<void> {
+  await db.runAsync(
+    "INSERT INTO applied_plan_commands (id, kind, fingerprint, result_ref, committed_ms) VALUES (?, ?, ?, ?, ?)",
+    intentId,
+    kind,
+    signature,
+    ref,
+    Date.now(),
+  );
+}
+
+async function transaction<T>(
+  db: SQLiteDatabase,
+  operation: () => Promise<T>,
+): Promise<T> {
+  let result: T | undefined;
+  await db.withTransactionAsync(async () => {
+    result = await operation();
+  });
+  if (result === undefined) throw new Error("Plan transaction unavailable");
+  return result;
+}
+
+async function checkRevision(
+  db: SQLiteDatabase,
+  ref: string,
+  revision: number,
+): Promise<PlanItem> {
+  const item = await requireItem(db, ref);
+  if (!Number.isSafeInteger(revision) || item.revision !== revision)
+    throw new Error("Plan changed. Reload before editing.");
+  if (item.outcome !== null) throw new Error("Plan outcome already recorded");
+  return item;
+}
+
+async function bump(db: SQLiteDatabase, planId: string): Promise<void> {
+  await db.runAsync(
+    "UPDATE plans SET revision = revision + 1, updated_ms = ? WHERE id = ?",
+    Date.now(),
+    planId,
+  );
+}
+
+export function createPlan(
+  draft: PlanDraft,
+  intentId: string,
+): Promise<PlanItem> {
+  return withProtectedDatabase(async (db) => {
+    const clean = cleanPlanDraft(draft);
+    const signature = await fingerprint(clean);
+    return transaction(db, async () => {
+      const prior = await priorCommand(db, intentId, "create", signature);
+      if (prior) return requireItem(db, prior);
+      const planId = Crypto.randomUUID();
+      const now = Date.now();
+      await db.runAsync(
+        `INSERT INTO plans (id, creation_order, created_ms, updated_ms, revision)
+         SELECT ?, COALESCE(MAX(creation_order), 0) + 1, ?, ?, 1 FROM plans`,
+        planId,
+        now,
+        now,
+      );
+      const version = await addVersion(db, planId, clean, clean.day, false);
+      let firstDay = clean.day;
+      if (firstDay && clean.weekdays.length) {
+        while (!clean.weekdays.includes(planWeekday(firstDay)))
+          firstDay = addPlanDays(firstDay, 1);
+      }
+      const ref = occurrenceRef(planId, firstDay);
+      if (firstDay) {
+        await materialize(db, version, firstDay);
+      } else {
+        await db.runAsync(
+          `INSERT INTO plan_occurrences
+           (id, plan_id, version_id, source_day, source_key, due_day, due_minute)
+           VALUES (?, ?, ?, NULL, 'later', NULL, NULL)`,
+          ref,
+          planId,
+          version.id,
+        );
+      }
+      await receipt(db, intentId, "create", signature, ref);
+      return requireItem(db, ref);
+    });
+  });
+}
+
+export function editPlan(
+  ref: string,
+  draft: PlanDraft,
+  scope: "this" | "future",
+  expectedRevision: number,
+  intentId: string,
+): Promise<PlanItem> {
+  return withProtectedDatabase(async (db) => {
+    const clean = cleanPlanDraft(draft, true);
+    if (scope !== "this" && scope !== "future")
+      throw new Error("Invalid edit scope");
+    const signature = await fingerprint([ref, clean, scope, expectedRevision]);
+    return transaction(db, async () => {
+      const prior = await priorCommand(db, intentId, "edit", signature);
+      if (prior) return requireItem(db, prior);
+      const item = await checkRevision(db, ref, expectedRevision);
+      const fixedDeadline =
+        item.fixedInstant !== undefined &&
+        item.fixedZone &&
+        clean.day === item.day &&
+        clean.time === item.time &&
+        (!clean.weekdays.length || scope === "this")
+          ? { instant: item.fixedInstant, zone: item.fixedZone }
+          : undefined;
+      cleanPlanDraft(clean, !!fixedDeadline);
+      const sameDays =
+        weekdayMask(item.weekdays) === weekdayMask(clean.weekdays);
+      // A one-time plan can be converted to a series in a single edit.
+      const future =
+        scope === "future" ||
+        (!item.weekdays.length && clean.weekdays.length > 0);
+      if (!future) {
+        if (!sameDays && clean.day !== null)
+          throw new Error("Repeat days require a future edit");
+        await saveOverride(
+          db,
+          ref,
+          {
+            ...clean,
+            weekdays: clean.day ? item.weekdays : [],
+          },
+          fixedDeadline,
+        );
+      } else {
+        // A formerly undated plan keeps its original Later reference even after
+        // becoming a series. Its version retains the series-order boundary.
+        const original = await db.getFirstAsync<{
+          source_start: string | null;
+        }>(
+          "SELECT v.source_start FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id WHERE o.id = ?",
+          ref,
+        );
+        const boundary = item.sourceDay ?? original?.source_start ?? clean.day;
+        // Inactive versions remain available to addressed occurrences.
+        const versions = await db.getAllAsync<VersionRow>(
+          "SELECT * FROM plan_versions WHERE plan_id = ? AND active = 1 ORDER BY source_start",
+          item.planId,
+        );
+        for (const v of versions) {
+          if (
+            boundary === null ||
+            v.source_start === null ||
+            v.source_start >= boundary
+          ) {
+            await db.runAsync(
+              "UPDATE plan_versions SET active = 0, next_source_day = NULL WHERE id = ?",
+              v.id,
+            );
+          } else if (v.source_end === null || v.source_end > boundary) {
+            await db.runAsync(
+              `UPDATE plan_versions SET source_end = ?,
+               next_source_day = CASE WHEN next_source_day >= ? THEN NULL ELSE next_source_day END
+               WHERE id = ?`,
+              boundary,
+              boundary,
+              v.id,
+            );
+          }
+        }
+        // Preserve explicit exceptions and outcomes, including ones beyond this pivot.
+        if (boundary) {
+          await db.runAsync(
+            `DELETE FROM plan_occurrences WHERE plan_id = ? AND source_day >= ?
+             AND id <> ? AND outcome IS NULL AND addressed = 0
+             AND id NOT IN (SELECT result_ref FROM applied_plan_commands)`,
+            item.planId,
+            boundary,
+            ref,
+          );
+        }
+        const version = await addVersion(
+          db,
+          item.planId,
+          clean,
+          boundary,
+          item.sourceDay === null && boundary !== null,
+          true,
+          fixedDeadline,
+        );
+        await db.runAsync(
+          "DELETE FROM plan_occurrence_overrides WHERE occurrence_id = ?",
+          ref,
+        );
+        await db.runAsync(
+          `UPDATE plan_occurrences SET version_id = ?, due_day = ?, due_minute = ?, addressed = 1 WHERE id = ?`,
+          version.id,
+          clean.day,
+          clean.time,
+          ref,
+        );
+      }
+      await bump(db, item.planId);
+      await receipt(db, intentId, "edit", signature, ref);
+      return requireItem(db, ref);
+    });
+  });
+}
+
+export function recordPlanOutcome(
+  ref: string,
+  outcome: PlanOutcome,
+  expectedRevision: number,
+  intentId: string,
+): Promise<PlanItem> {
+  return withProtectedDatabase(async (db) => {
+    if (!["kept", "changed", "missed", "cancelled"].includes(outcome))
+      throw new Error("Invalid plan outcome");
+    const signature = await fingerprint([ref, outcome, expectedRevision]);
+    return transaction(db, async () => {
+      const prior = await priorCommand(db, intentId, "outcome", signature);
+      if (prior) return requireItem(db, prior);
+      const item = await checkRevision(db, ref, expectedRevision);
+      await db.runAsync(
+        "UPDATE plan_occurrences SET outcome = ?, outcome_ms = ?, addressed = 1 WHERE id = ?",
+        outcome,
+        Date.now(),
+        ref,
+      );
+      await bump(db, item.planId);
+      await receipt(db, intentId, "outcome", signature, ref);
+      return requireItem(db, ref);
+    });
+  });
+}
+
+const CATCH_UP_DAYS_PER_BATCH = 90;
+const CATCH_UP_BATCHES_PER_READ = 12;
+
+async function activeVersions(db: SQLiteDatabase): Promise<VersionRow[]> {
+  return db.getAllAsync<VersionRow>(
+    "SELECT * FROM plan_versions WHERE active = 1 ORDER BY plan_id, source_start, id",
+  );
+}
+
+function cursorIsDue(version: VersionRow, today: string): boolean {
+  const cursor = version.next_source_day;
+  return !!(
+    cursor &&
+    version.source_start &&
+    version.anchor_day &&
+    (!version.source_end || cursor < version.source_end) &&
+    effectiveDay(version, cursor) <= today
+  );
+}
+
+async function catchUpPromises(
+  db: SQLiteDatabase,
+  today: string,
+): Promise<boolean> {
+  for (let batch = 0; batch < CATCH_UP_BATCHES_PER_READ; batch++) {
+    const versions = (await activeVersions(db)).filter((v) =>
+      cursorIsDue(v, today),
+    );
+    if (!versions.length) return false;
+    await transaction(db, async () => {
+      let remaining = CATCH_UP_DAYS_PER_BATCH;
+      for (const version of versions) {
+        let cursor = version.next_source_day;
+        while (
+          cursor &&
+          remaining > 0 &&
+          (!version.source_end || cursor < version.source_end) &&
+          effectiveDay(version, cursor) <= today
+        ) {
+          const day = effectiveDay(version, cursor);
+          if (sourceForDay(version, day) === cursor)
+            await materialize(db, version, cursor);
+          cursor = addPlanDays(cursor, 1);
+          remaining--;
+        }
+        if (cursor && version.source_end && cursor >= version.source_end)
+          cursor = null;
+        await db.runAsync(
+          "UPDATE plan_versions SET next_source_day = ? WHERE id = ?",
+          cursor,
+          version.id,
+        );
+        if (!remaining) break;
+      }
+      return true;
+    });
+  }
+  return (await activeVersions(db)).some((v) => cursorIsDue(v, today));
+}
+
+async function materializeDay(
+  db: SQLiteDatabase,
+  versions: VersionRow[],
+  day: string,
+  today: string,
+): Promise<void> {
+  for (const version of versions) {
+    // Ordinary repeating actions have no automatic historical backlog.
+    if (version.weekdays && !version.promise && day < today) continue;
+    const source = sourceForDay(version, day);
+    if (source) await materialize(db, version, source);
+  }
+}
+
+function sortItems(rows: ItemRow[]): PlanItem[] {
+  return rows
+    .sort(
+      (a, b) =>
+        (a.due_day ?? "").localeCompare(b.due_day ?? "") ||
+        (a.due_minute ?? 1440) - (b.due_minute ?? 1440) ||
+        b.promise - a.promise ||
+        a.creation_order - b.creation_order ||
+        a.id.localeCompare(b.id),
+    )
+    .map(toItem);
+}
+
+async function routineItems(
+  db: SQLiteDatabase,
+  versions: VersionRow[],
+  today: string,
+): Promise<PlanItem[]> {
+  const best = new Map<string, PlanItem>();
+  for (const version of versions) {
+    if (!version.weekdays || !version.anchor_day || !version.source_start)
+      continue;
+    const start = version.anchor_day > today ? version.anchor_day : today;
+    // A completed or moved slot can require searching the following week.
+    // Each skipped candidate must already be an explicit, materialized occurrence.
+    let day = start;
+    for (let scanned = 0; scanned < 366; scanned++, day = addPlanDays(day, 1)) {
+      const nearest = best.get(version.plan_id);
+      if (nearest?.day && day > nearest.day) break;
+      const source = sourceForDay(version, day);
+      if (!source) {
+        if (
+          version.source_end &&
+          day >= effectiveDay(version, version.source_end)
+        )
+          break;
+        continue;
+      }
+      await materialize(db, version, source);
+      const row = await getRow(db, occurrenceRef(version.plan_id, source));
+      if (!row) throw new Error("Plan occurrence unavailable");
+      const item = toItem(row);
+      if (item.outcome || !item.day || item.day < today) continue;
+      const previous = best.get(item.planId);
+      if (
+        !previous ||
+        item.day < (previous.day ?? "9999") ||
+        (item.day === previous.day && item.ref < previous.ref)
+      )
+        best.set(item.planId, item);
+      // A moved occurrence may be farther away than the next regular slot.
+      if (item.day <= day) break;
+    }
+  }
+  return [...best.values()].sort(
+    (a, b) =>
+      (a.day ?? "").localeCompare(b.day ?? "") || a.ref.localeCompare(b.ref),
+  );
+}
+
+export function readPlanOccurrence(ref: string): Promise<PlanItem | null> {
+  return withProtectedDatabase(async (db) => {
+    const row = await getRow(db, ref);
+    return row ? toItem(row) : null;
+  });
+}
+
+export function readPlanDay(day: string): Promise<PlanDay> {
+  return withProtectedDatabase(async (db) => {
+    requirePlanDay(day);
+    const today = localClock(new Date()).day;
+    const catchUpPending = await catchUpPromises(db, today);
+    return transaction(db, async () => {
+      const versions = await activeVersions(db);
+      await materializeDay(db, versions, day, today);
+      const routines = await routineItems(db, versions, today);
+      const items = await db.getAllAsync<ItemRow>(
+        ITEM_SELECT + " WHERE o.due_day = ?",
+        day,
+      );
+      const later = await db.getAllAsync<ItemRow>(
+        ITEM_SELECT + " WHERE o.due_day IS NULL",
+      );
+      const cutoff = day < today ? day : today;
+      const earlier = await db.getAllAsync<ItemRow>(
+        ITEM_SELECT +
+          ` WHERE o.due_day < ? AND o.outcome IS NULL AND
+          (CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END = 1 OR v.weekdays = 0)`,
+        cutoff,
+      );
+      return {
+        items: sortItems(items),
+        later: sortItems(later),
+        earlierOpen: sortItems(earlier),
+        routines,
+        ...(catchUpPending ? { catchUpPending: true } : {}),
+      };
+    });
+  });
+}

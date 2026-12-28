@@ -42,6 +42,75 @@ CREATE TABLE day_choices (
   rest INTEGER NOT NULL CHECK (rest IN (0, 1))
 );`;
 
+const V3 = `
+CREATE TABLE plans (
+  id TEXT PRIMARY KEY,
+  creation_order INTEGER NOT NULL UNIQUE,
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0)
+);
+CREATE TABLE plan_versions (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES plans(id),
+  source_start TEXT,
+  source_end TEXT,
+  active INTEGER NOT NULL CHECK (active IN (0, 1)),
+  skip_first INTEGER NOT NULL DEFAULT 0 CHECK (skip_first IN (0, 1)),
+  include_start INTEGER NOT NULL DEFAULT 0 CHECK (include_start IN (0, 1)),
+  anchor_day TEXT,
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+  due_minute INTEGER CHECK (due_minute BETWEEN 0 AND 1439),
+  weekdays INTEGER NOT NULL CHECK (weekdays BETWEEN 0 AND 127),
+  promise INTEGER NOT NULL CHECK (promise IN (0, 1)),
+  reminder_minute INTEGER CHECK (reminder_minute BETWEEN 0 AND 1439),
+  fixed_ms INTEGER,
+  zone TEXT,
+  next_source_day TEXT,
+  UNIQUE (id, plan_id),
+  CHECK (source_end IS NULL OR (source_start IS NOT NULL AND source_end > source_start)),
+  CHECK (anchor_day IS NOT NULL OR (due_minute IS NULL AND weekdays = 0 AND reminder_minute IS NULL)),
+  CHECK ((fixed_ms IS NULL AND zone IS NULL) OR (fixed_ms IS NOT NULL AND zone IS NOT NULL))
+);
+CREATE INDEX active_plan_versions ON plan_versions(plan_id, active, source_start);
+CREATE TABLE plan_occurrences (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES plans(id),
+  version_id TEXT NOT NULL,
+  source_day TEXT,
+  source_key TEXT NOT NULL,
+  due_day TEXT,
+  due_minute INTEGER CHECK (due_minute BETWEEN 0 AND 1439),
+  addressed INTEGER NOT NULL DEFAULT 0 CHECK (addressed IN (0, 1)),
+  outcome TEXT CHECK (outcome IN ('kept', 'changed', 'missed', 'cancelled')),
+  outcome_ms INTEGER,
+  FOREIGN KEY (version_id, plan_id) REFERENCES plan_versions(id, plan_id),
+  UNIQUE (plan_id, source_key),
+  CHECK ((outcome IS NULL AND outcome_ms IS NULL) OR (outcome IS NOT NULL AND outcome_ms IS NOT NULL))
+);
+CREATE INDEX plan_occurrence_source ON plan_occurrences(plan_id, source_day);
+CREATE INDEX plan_occurrence_due ON plan_occurrences(due_day, outcome, due_minute);
+CREATE TABLE plan_occurrence_overrides (
+  occurrence_id TEXT PRIMARY KEY REFERENCES plan_occurrences(id) ON DELETE CASCADE,
+  day TEXT,
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+  due_minute INTEGER CHECK (due_minute BETWEEN 0 AND 1439),
+  weekdays INTEGER NOT NULL CHECK (weekdays BETWEEN 0 AND 127),
+  promise INTEGER NOT NULL CHECK (promise IN (0, 1)),
+  reminder_minute INTEGER CHECK (reminder_minute BETWEEN 0 AND 1439),
+  fixed_ms INTEGER,
+  zone TEXT,
+  CHECK (day IS NOT NULL OR (due_minute IS NULL AND weekdays = 0 AND reminder_minute IS NULL)),
+  CHECK ((fixed_ms IS NULL AND zone IS NULL) OR (fixed_ms IS NOT NULL AND zone IS NOT NULL))
+);
+CREATE TABLE applied_plan_commands (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('create', 'edit', 'outcome')),
+  fingerprint TEXT NOT NULL,
+  result_ref TEXT NOT NULL REFERENCES plan_occurrences(id),
+  committed_ms INTEGER NOT NULL
+);`;
+
 export async function migrateDatabase(
   db: SQLiteDatabase,
   initialize: boolean,
@@ -49,8 +118,8 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 2) return;
-  if (version !== 1 && !(version === 0 && initialize)) {
+  if (version === 3) return;
+  if (version !== 2 && version !== 1 && !(version === 0 && initialize)) {
     throw new Error("Storage recovery required");
   }
   await db.withTransactionAsync(async () => {
@@ -60,8 +129,24 @@ export async function migrateDatabase(
     }
     // Verify the existing foundation before advancing its schema version.
     await db.getFirstAsync("SELECT count(*) FROM fixture");
-    await db.execAsync(V2);
-    await db.execAsync("PRAGMA user_version = 2");
+    if (version === 2) {
+      const preferences = await db.getFirstAsync<{ setup_complete: number }>(
+        "SELECT setup_complete FROM preferences WHERE id = 1",
+      );
+      if (!preferences || ![0, 1].includes(preferences.setup_complete))
+        throw new Error("Storage recovery required");
+      await db.getFirstAsync("SELECT count(*) FROM practice_periods");
+      await db.getFirstAsync("SELECT count(*) FROM day_choices");
+      await db.getFirstAsync("SELECT count(*) FROM pauses");
+      await db.getFirstAsync("SELECT count(*) FROM discovery_preferences");
+      await db.getFirstAsync("SELECT count(*) FROM practice_selections");
+    }
+    if (version !== 2) {
+      await db.execAsync(V2);
+      await db.execAsync("PRAGMA user_version = 2");
+    }
+    await db.execAsync(V3);
+    await db.execAsync("PRAGMA user_version = 3");
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

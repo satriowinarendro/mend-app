@@ -1,4 +1,11 @@
-// TabFrame needs a router. Native navigation is covered by separate route tests.
+// Browser-only navigation adapter. Real route state is covered by host Router tests.
+import { createContext, useContext } from "react";
+
+const RouterContext = createContext(null);
+export const RouterProvider = RouterContext.Provider;
+
 export function useRouter() {
-  return { push: () => {} };
+  const router = useContext(RouterContext);
+  if (!router) throw new Error("Browser router is required");
+  return router;
 }

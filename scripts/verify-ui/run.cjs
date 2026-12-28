@@ -104,6 +104,10 @@ const scenarios = [
   ["replace", 390, 844, 1, "Review change"],
   ["replace", 320, 640, 1.4, "Review change"],
   ["discover", 390, 844, 1, "Continue without changing preferences"],
+  ["plans", 390, 844, 1, "Plan something"],
+  ["plans", 320, 640, 1.4, "Plan something"],
+  ["planEditor", 390, 844, 1, "Save plan"],
+  ["planEditor", 320, 640, 1.4, "Save plan"],
 ];
 
 function primaryControl(page, label) {
@@ -200,6 +204,65 @@ async function checkInteractions(page, origin) {
     await page.getByText("New request? Check the calendar first.").count(),
     0,
   );
+
+  await page.goto(origin + "/?screen=plans&scale=1.4");
+  await page.getByRole("button", { name: "Next day", exact: true }).click();
+  await page.getByRole("button", { name: "Previous day", exact: true }).click();
+  await page.getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("button", { name: /Review the week/ }).waitFor();
+  await page.getByRole("button", { name: "Plans", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Prepare the meeting notes/ })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "Plan something", exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: /Show Done/ }).click();
+  await page.getByRole("button", { name: /Send the draft/ }).waitFor();
+  await page.getByRole("button", { name: /Hide Done/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Plan something", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Save plan", exact: true }).click();
+  const titleError = page.getByText("Enter a plan title.", { exact: true });
+  await titleError.waitFor();
+  const title = page.getByRole("textbox", { name: "Plan title", exact: true });
+  await titleError.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: path.join(output, "plan-title-error-320x640-1.4.png"),
+  });
+  await title.fill("Bring the library book");
+  await page
+    .getByRole("textbox", { name: "Due time (optional)" })
+    .fill("19:00");
+  await page.getByRole("button", { name: "Save plan", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Choose another time", exact: true })
+    .click();
+  await page.getByRole("textbox", { name: "Due time (optional)" }).fill("");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
+  assert.equal(await page.getByText("Bring the library book").count(), 0);
+
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Plan something", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Plan title", exact: true })
+    .fill("Bring the library book");
+  await page.getByRole("button", { name: "Save plan", exact: true }).click();
+  await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
+  await page.getByRole("button", { name: /Bring the library book/ }).waitFor();
+  await page.getByRole("button", { name: /Bring the library book/ }).click();
+  await page.getByRole("button", { name: "Mark kept", exact: true }).click();
+  await page.getByText("Outcome: Kept", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
 }
 
 async function main() {
@@ -268,10 +331,15 @@ async function main() {
               `${screen}-${width}x${height}-${scale}.png`,
           ),
           interactionScreenshot: "replace-confirm-320x640-1.4.png",
+          planValidationScreenshot: "plan-title-error-320x640-1.4.png",
           interactions: [
             "replacement cancel",
             "search, detail and Back with search preserved",
             "pause visibility",
+            "Plans date navigation, routines and completed items",
+            "Add, plan title validation, occupied time, discard and return to Plans",
+            "Add, save a synthetic plan and return to Plans",
+            "Open the saved plan, mark kept and return to Plans",
           ],
         },
         null,
@@ -279,7 +347,7 @@ async function main() {
       ) + "\n",
     );
     console.log(
-      "PASS replacement cancel, search → detail → back, pause visibility",
+      "PASS replacement cancel, search → detail → back, pause visibility, Plans navigation and editor validation, discard and save",
     );
     console.log("Screenshots:", path.relative(root, output));
     console.log(

@@ -8,6 +8,7 @@ export function createTestDatabase() {
   native.exec("PRAGMA foreign_keys = ON");
   let failOn: string | undefined;
   let failRead: string | undefined;
+  let failRun: string | undefined;
   const api = {
     async execAsync(sql: string) {
       native.exec(sql);
@@ -22,7 +23,10 @@ export function createTestDatabase() {
       return native.prepare(sql).all(...params) as T[];
     },
     async runAsync(sql: string, ...params: SQLInputValue[]) {
-      return native.prepare(sql).run(...params);
+      const result = native.prepare(sql).run(...params);
+      if (failRun && sql.includes(failRun))
+        throw new Error("Injected write failure");
+      return result;
     },
     async withTransactionAsync(operation: () => Promise<void>) {
       native.exec("BEGIN");
@@ -38,11 +42,14 @@ export function createTestDatabase() {
   return {
     db: api as unknown as SQLiteDatabase,
     native,
-    failAfter(sql: string) {
+    failAfter(sql?: string) {
       failOn = sql;
     },
     failRead(sql: string) {
       failRead = sql;
+    },
+    failAfterRun(sql?: string) {
+      failRun = sql;
     },
     close() {
       native.close();

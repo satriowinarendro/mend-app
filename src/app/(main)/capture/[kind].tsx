@@ -1,32 +1,33 @@
 import React from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActionButton, Body, Heading, Screen } from "../../../components/ui";
+import { PlanCaptureView } from "../../../screens/plans/PlanRouteViews";
 
 export default function CaptureRoute() {
-  const { kind } = useLocalSearchParams<{ kind: string }>();
+  const { kind, day } = useLocalSearchParams<{ kind?: string; day?: string }>();
   const router = useRouter();
-  const isPlan = kind === "plan";
-  const title = isPlan
-    ? "Plan something"
-    : kind === "note"
-      ? "Save a note"
-      : "Page unavailable";
-  function back() {
-    if (router.canGoBack()) router.back();
-    else router.replace("/today");
-  }
+  if (kind === "plan")
+    return (
+      <PlanCaptureView
+        requestedDay={typeof day === "string" ? day : undefined}
+      />
+    );
+  const title = kind === "note" ? "Save a note" : "Page unavailable";
   return (
     <Screen>
       <Stack.Screen options={{ title }} />
       <Heading>{title}</Heading>
       <Body>
-        {kind === "plan" || kind === "note"
-          ? isPlan
-            ? "Creating plans will be available in a later update."
-            : "Saving notes will be available in a later update."
+        {kind === "note"
+          ? "Saving notes will be available in a later update."
           : "This page is unavailable."}
       </Body>
-      <ActionButton label="Back" onPress={back} />
+      <ActionButton
+        label="Back"
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace("/today")
+        }
+      />
     </Screen>
   );
 }
