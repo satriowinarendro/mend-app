@@ -31,11 +31,17 @@ Choose a bundled practice. Defer creating a practice from scratch, duplicating o
 
 See [Journal and My week](DAILY_JOURNAL.md) and [all optional questions](../content/CHECK_INS.md).
 
+## First launch
+
+The approved [onboarding screens](Mend-Onboarding-Designs.png) open directly on Find a practice. Skip to Today is available on each step. Preferences and situations are optional, and Back preserves selections. Browse all practices and Import JSON backup are available on the first screen. Suggestions lead to practice details. Only Start this practice activates a practice and saves the selected preferences. Skipping to Today leaves the draft preferences unsaved. If no suggestions match, offer Browse all practices. Personalize suggestions remains available from My practices.
+
+The setup steps use the native stack for system Back and safe-area insets around the header and scrollable content. The approved card layout uses labeled pressable controls with a selected accessibility state. The [required engineering guidance](../development/REQUIRED_SKILLS.md) informed the stack, safe-area, press feedback and theme choices. Installed Android checks remain pending.
+
 ## Proposed walkthrough
 
 [Start](Mend-First-Steps.png) · [Choose a practice](Mend-First-Practice.png) · [Return on a busy day](Mend-My-Practices.png)
 
-1. After welcome and restore options, choose Rebuild trust and Feel more connected. Select “I say yes to plans before checking how they affect us.” Offer “Check in before I say yes”, plus two alternatives and Browse all practices. Do not assign any practice until the person chooses it.
+1. On Find a practice, choose Rebuild trust and Feel more connected. Select “I say yes to plans before checking how they affect us.” Offer “Check in before I say yes”, plus two alternatives and Browse all practices. Do not assign any practice until the person chooses it.
 2. Start this practice returns to Today. “Affects us both? Check with my partner before I say yes.” Details explain how to keep the decision open. Deferring a reply alone does not complete the practice. See [Q250 to Q252](CAPACITY.md).
 3. With no plans, show the practice and leave the remaining tools optional. On another day, if two plans are due at 6:30 pm, lead with that time group and show a compact My practices row beneath. Keep plans accessible in all modes. While paused, show a neutral management link without an unsolicited interaction suggestion.
 4. Tap the main card or compact row to see the same My practices page. Open View or edit for details. Choose Change practice to browse. The populated illustration shows two additional choices the person made later. Never enroll anyone automatically in the two alternatives.

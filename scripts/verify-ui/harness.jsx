@@ -10,7 +10,6 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { View } from "react-native-web";
 import {
-  WelcomeScreen,
   TodayScreen,
   PauseScreen,
   PracticesScreen,
@@ -18,6 +17,11 @@ import {
   PracticeDetailScreen,
   DiscoveryScreen,
 } from "../../src/screens/M1Screens";
+import {
+  SetupPreferencesScreen,
+  SetupSituationsScreen,
+  SetupSuggestionsScreen,
+} from "../../src/screens/SetupDiscoveryScreen";
 import { TabFrame, MendTabBarView } from "../../src/components/TabFrame";
 import AddRoute from "../../src/app/(main)/add";
 import { RouterProvider, RouteProvider } from "./router";
@@ -49,7 +53,7 @@ import { BrowserM1Provider } from "./m1-fixture";
 import { BrowserPrivacy, BrowserRestore } from "./privacy-harness";
 
 const query = new URLSearchParams(location.search);
-const screen = query.get("screen") || "welcome";
+const screen = query.get("screen") || "setupFind";
 const today = localClock(new Date()).day;
 const now = new Date();
 
@@ -109,16 +113,15 @@ const contactCue = "Ask before making a shared plan.";
 
 const initial = {
   calendarDay: localClock(new Date()).day,
-  setupComplete: screen !== "welcome",
+  setupComplete: !["setupFind", "situations", "suggestions"].includes(screen),
   discovery: [],
-  activeIds:
-    screen === "welcome"
-      ? []
-      : query.get("journal") === "1" || query.get("review") === "1"
-        ? ["decisions.01", "listen.01"]
-        : ["busy", "pausedBusy"].includes(screen)
-          ? [contactPractice.id]
-          : privateIds.slice(0, 3),
+  activeIds: ["setupFind", "situations", "suggestions"].includes(screen)
+    ? []
+    : query.get("journal") === "1" || query.get("review") === "1"
+      ? ["decisions.01", "listen.01"]
+      : ["busy", "pausedBusy"].includes(screen)
+        ? [contactPractice.id]
+        : privateIds.slice(0, 3),
   savedIds: [],
   contexts: ["busy", "pausedBusy"].includes(screen)
     ? { [contactPractice.id]: { cue: contactCue } }
@@ -143,7 +146,9 @@ const initial = {
 };
 
 const screens = {
-  welcome: WelcomeScreen,
+  setupFind: SetupPreferencesScreen,
+  situations: SetupSituationsScreen,
+  suggestions: SetupSuggestionsScreen,
   today: TodayScreen,
   paused: TodayScreen,
   pausedBusy: TodayScreen,
@@ -280,6 +285,12 @@ function BrowserAlert() {
 
 function Harness() {
   const [state, setState] = useState(initial);
+  const [setupDiscovery, setSetupDiscovery] = useState(
+    screen === "suggestions" ? ["trust", "connection"] : [],
+  );
+  const [setupSituations, setSetupSituations] = useState(
+    screen === "suggestions" ? ["invitation"] : [],
+  );
   const [plans, setPlans] = useState(examplePlans);
   const [journal] = useState(() => {
     const fixture = createJournalFixture({
@@ -463,7 +474,12 @@ function Harness() {
         case "completeSetup":
           return { ...previous, setupComplete: true };
         case "setPractices":
-          return { ...previous, setupComplete: true, activeIds: command.ids };
+          return {
+            ...previous,
+            setupComplete: true,
+            activeIds: command.ids,
+            discovery: command.discovery ?? previous.discovery,
+          };
         case "setDiscovery":
           return { ...previous, discovery: command.keys };
         case "setPause":
@@ -496,7 +512,7 @@ function Harness() {
       <RouterProvider value={router}>
         <View style={{ flex: 1, height: "100%" }}>
           {stack.map((entry, index) => {
-            const Screen = screens[entry.screen] || WelcomeScreen;
+            const Screen = screens[entry.screen] || SetupPreferencesScreen;
             const body =
               query.get("evidence") === "1" && index === 0 ? (
                 <EvidenceTabs
@@ -627,8 +643,10 @@ function Harness() {
                   navigate={navigate}
                   back={back}
                   params={entry.params}
-                  setupDiscovery={[]}
-                  setSetupDiscovery={() => {}}
+                  setupDiscovery={setupDiscovery}
+                  setSetupDiscovery={setSetupDiscovery}
+                  setupSituations={setupSituations}
+                  setSetupSituations={setSetupSituations}
                   now={now}
                   capacityServices={capacityServices}
                   capacityMakeId={journal.makeId}

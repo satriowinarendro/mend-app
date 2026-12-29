@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { DiscoveryKey, M1Command, M1State } from "../features/practices/types";
+import type { SituationKey } from "../features/practices/catalog";
 import { safetyForState } from "../features/today/rules";
 import { colors, fonts } from "../theme";
 import { ActionButton } from "../components/ui";
@@ -16,6 +17,8 @@ export type M1Route =
   | "today"
   | "practices"
   | "discover"
+  | "situations"
+  | "suggestions"
   | "catalog"
   | "detail"
   | "pause"
@@ -37,6 +40,8 @@ export interface M1ScreenProps {
   params?: M1Params;
   setupDiscovery?: DiscoveryKey[];
   setSetupDiscovery?: (keys: DiscoveryKey[]) => void;
+  setupSituations?: SituationKey[];
+  setSetupSituations?: (keys: SituationKey[]) => void;
 }
 
 export const groupLabels: Record<DiscoveryKey, string> = {

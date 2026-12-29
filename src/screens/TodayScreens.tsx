@@ -31,57 +31,6 @@ import type { NotePreview } from "../features/notes/types";
 import { TodayCapacity } from "./capacity/TodayCapacity";
 import type { CapacityServices } from "./capacity/capacityServices";
 
-export function WelcomeScreen({
-  dispatch,
-  navigate,
-  setSetupDiscovery,
-}: M1ScreenProps) {
-  const { busy, error, write } = useWrite(dispatch);
-  function open(route: "discover" | "catalog" | "restore") {
-    setSetupDiscovery?.([]);
-    navigate(route);
-  }
-  async function enter() {
-    if (await write({ type: "completeSetup" })) navigate("today");
-  }
-  return (
-    <Page title="Welcome to Mend">
-      <Copy>
-        A private space to practice everyday actions. You can start without
-        answering questions or enabling reminders.
-      </Copy>
-      <Section title="Your privacy">
-        <Copy>
-          Your information stays on this device. A backup file is readable by
-          anyone who has it. Help is always available.
-        </Copy>
-      </Section>
-      <Action
-        primary
-        label="Skip to Today"
-        disabled={busy}
-        onPress={() => void enter()}
-      />
-      <Action
-        label="Find a practice"
-        disabled={busy}
-        onPress={() => open("discover")}
-      />
-      <Action
-        label="Browse all practices"
-        disabled={busy}
-        onPress={() => open("catalog")}
-      />
-      <Action
-        label="Import JSON backup"
-        disabled={busy}
-        onPress={() => open("restore")}
-      />
-      <ErrorText error={error} />
-    </Page>
-  );
-}
-
 const landscapes = {
   morning: require("../../docs/design/landscapes/morning.svg"),
   lunch: require("../../docs/design/landscapes/afternoon.svg"),
