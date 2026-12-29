@@ -387,6 +387,7 @@ function planItem(plan) {
     weekdays: plan.weekdays ?? [],
     promise: plan.promise ?? false,
     reminderTime: plan.reminderTime ?? null,
+    practiceId: plan.practiceId ?? null,
     ...(plan.reminderOffsetMinutes === undefined
       ? {}
       : { reminderOffsetMinutes: plan.reminderOffsetMinutes }),
@@ -418,6 +419,7 @@ export async function editPlan(ref, draft) {
   const plan = [...plans.values()].find((item) => item.ref === ref);
   if (!plan) throw new Error("Plan unavailable");
   delete plan.reminderOffsetMinutes;
+  delete plan.practiceId;
   Object.assign(plan, draft, { revision: (plan.revision ?? 1) + 1 });
   return planItem(plan);
 }

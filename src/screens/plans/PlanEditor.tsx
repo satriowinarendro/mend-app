@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import type { TextInputInstance } from "react-native";
+import { SymbolView } from "expo-symbols";
 import {
   ActionButton,
   Body,
@@ -24,7 +25,13 @@ import {
   requirePlanDay,
 } from "../../features/plans/rules";
 import type { PlanDay, PlanDraft, PlanItem } from "../../features/plans/types";
+import type { Safety } from "../../features/practices/catalog";
 import { colors, fonts, radius, spacing } from "../../theme";
+import { PlanPickerDialog } from "./PlanPickerDialog";
+import {
+  PlanPracticePicker,
+  restrictedPracticeSafety,
+} from "./PlanPracticePicker";
 import {
   ReminderPicker,
   reminderChoiceLabel,
@@ -50,6 +57,7 @@ interface FormValue {
   repeat: boolean;
   weekdays: number[];
   promise: boolean;
+  practiceId: string | null;
   reminder: ReminderChoice;
 }
 
@@ -62,6 +70,7 @@ export interface PlanEditorProps {
   title?: string;
   move?: boolean;
   sourceLinked?: boolean;
+  safety?: Safety;
   readDay?: (day: string) => Promise<PlanDay>;
   excludeRef?: string;
   save: (draft: PlanDraft, activateReminder: boolean) => Promise<void>;
@@ -78,6 +87,7 @@ function formFrom(today: string, initial?: PlanDraft): FormValue {
     repeat: !!initial?.weekdays.length,
     weekdays: [...(initial?.weekdays ?? [])].sort((a, b) => a - b),
     promise: initial?.promise ?? false,
+    practiceId: initial?.practiceId ?? null,
     reminder:
       initial?.reminderOffsetMinutes !== undefined
         ? { kind: "relative", minutes: initial.reminderOffsetMinutes }
@@ -152,6 +162,60 @@ function FieldError({ message }: { message: string }) {
   );
 }
 
+function PickerField({
+  label,
+  value,
+  mode,
+  disabled,
+  error,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  mode: "date" | "time";
+  disabled: boolean;
+  error?: string;
+  onPress: () => void;
+}) {
+  const icon =
+    mode === "date"
+      ? ({
+          ios: "calendar",
+          android: "calendar_today",
+          web: "calendar_today",
+        } as const)
+      : ({ ios: "clock", android: "schedule", web: "schedule" } as const);
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: value }}
+        accessibilityHint={error || `Choose a ${mode}`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.input,
+          styles.pickerField,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={styles.pickerValue}>{value}</Text>
+        <SymbolView
+          name={icon}
+          size={22}
+          tintColor={colors.action}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+      </Pressable>
+      {error ? <FieldError message={error} /> : null}
+    </View>
+  );
+}
+
 function Toggle({
   label,
   value,
@@ -195,6 +259,7 @@ export function PlanEditor({
   title = "Plan something",
   move = false,
   sourceLinked = false,
+  safety = restrictedPracticeSafety,
   readDay,
   excludeRef,
   save,
@@ -208,14 +273,13 @@ export function PlanEditor({
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [relativeSelected, setRelativeSelected] = useState(false);
+  const [picker, setPicker] = useState<"date" | "time" | null>(null);
   const [conflict, setConflict] = useState<{
     draft: PlanDraft;
     day: string;
   } | null>(null);
   const inFlight = useRef(false);
   const titleRef = useRef<TextInputInstance>(null);
-  const dayRef = useRef<TextInputInstance>(null);
-  const timeRef = useRef<TextInputInstance>(null);
   const dirty =
     JSON.stringify(form) !== JSON.stringify(baseline) || relativeSelected;
   const fixedRepeat = scope === "this" && !!initial?.weekdays.length;
@@ -238,13 +302,7 @@ export function PlanEditor({
   function fail(message: string, field: FieldName) {
     setError(message);
     setErrorField(field);
-    const inputs = {
-      title: titleRef,
-      day: dayRef,
-      time: timeRef,
-    };
-    if (field !== "repeat" && field !== "reminder")
-      inputs[field].current?.focus();
+    if (field === "title") titleRef.current?.focus();
   }
   function makeDraft(): PlanDraft | null {
     if (!form.title.trim()) {
@@ -256,11 +314,9 @@ export function PlanEditor({
       return null;
     }
     const time = form.dated ? parseTime(form.time) : null;
-    // A move can remove its date or due time. Keep the selection while typing,
-    // then remove the reminder in the saved draft if its anchor is gone.
+    // Keep the choice while editing, then remove it on save if its anchor is gone.
     const choice =
-      move &&
-      (!form.dated || (form.reminder.kind === "relative" && time === null))
+      !form.dated || (form.reminder.kind === "relative" && time === null)
         ? { kind: "none" as const }
         : form.reminder;
     const reminder = choice.kind === "legacy" ? choice.time : null;
@@ -298,7 +354,6 @@ export function PlanEditor({
       }
     }
     const preserveFixed =
-      !move &&
       initial?.fixedInstant !== undefined &&
       !!initial.fixedZone &&
       day === initial.day &&
@@ -364,11 +419,13 @@ export function PlanEditor({
           time,
           weekdays: form.repeat ? form.weekdays : [],
           promise: form.promise,
+          ...(form.practiceId === null ? {} : { practiceId: form.practiceId }),
           reminderTime: reminder,
           ...(offset !== undefined ? { reminderOffsetMinutes: offset } : {}),
         },
         preserveFixed,
         preserveLegacy,
+        true,
       );
     } catch {
       setError("Check the plan details and try again.");
@@ -409,9 +466,7 @@ export function PlanEditor({
       }
       await save(
         draft,
-        relativeSelected &&
-          draft.reminderOffsetMinutes !== undefined &&
-          !draft.weekdays.length,
+        relativeSelected && draft.reminderOffsetMinutes !== undefined,
       );
       setConflict(null);
     } catch {
@@ -522,28 +577,33 @@ export function PlanEditor({
       ) : null}
       {form.dated ? (
         <>
-          <Field
+          <PickerField
             label={form.repeat ? "Start date" : "Date"}
-            value={form.day}
-            onChange={(day) => patch({ day })}
-            placeholder="YYYY-MM-DD"
-            maxLength={10}
+            value={formatDay(form.day)}
+            mode="date"
             disabled={busy}
-            inputRef={dayRef}
+            onPress={() => setPicker("date")}
             error={errorField === "day" ? error : undefined}
           />
-          <Body>Use YYYY-MM-DD.</Body>
-          <Field
+          <PickerField
             label="Due time (optional)"
-            value={form.time}
-            onChange={(time) => patch({ time })}
-            placeholder="HH:MM"
-            maxLength={5}
+            value={
+              typeof parseTime(form.time) === "number"
+                ? formatTime(parseTime(form.time)!)
+                : "Anytime"
+            }
+            mode="time"
             disabled={busy}
-            inputRef={timeRef}
+            onPress={() => setPicker("time")}
             error={errorField === "time" ? error : undefined}
           />
-          <Body>Leave blank for Anytime. Use 24-hour time.</Body>
+          {form.time ? (
+            <TextAction
+              label="Set to Anytime"
+              onPress={() => patch({ time: "" })}
+              disabled={busy}
+            />
+          ) : null}
           {initial?.fixedZone &&
           initial.fixedZone !==
             Intl.DateTimeFormat().resolvedOptions().timeZone ? (
@@ -556,12 +616,31 @@ export function PlanEditor({
       ) : (
         <Body>Undated plans appear in Later.</Body>
       )}
+      {picker && form.dated ? (
+        <PlanPickerDialog
+          mode={picker}
+          value={picker === "date" ? form.day : form.time || "09:00"}
+          onDismiss={() => setPicker(null)}
+          onConfirm={(value) => {
+            patch(picker === "date" ? { day: value } : { time: value });
+            setPicker(null);
+          }}
+        />
+      ) : null}
       {!move ? (
         <Toggle
           label="Promise"
           value={form.promise}
           onChange={(promise) => patch({ promise })}
           disabled={busy}
+        />
+      ) : null}
+      {!move ? (
+        <PlanPracticePicker
+          value={form.practiceId}
+          safety={safety}
+          disabled={busy}
+          onSelect={(practiceId) => patch({ practiceId })}
         />
       ) : null}
       {!move ? (
@@ -579,7 +658,7 @@ export function PlanEditor({
           }}
         />
       ) : null}
-      {move && form.reminder.kind !== "none" ? (
+      {(move || !form.dated || !form.time) && form.reminder.kind !== "none" ? (
         <Body>
           {form.reminder.kind === "relative"
             ? "Removing the date or due time will remove the reminder."
@@ -589,13 +668,26 @@ export function PlanEditor({
       {form.reminder.kind === "relative"
         ? (() => {
             const time = form.dated ? parseTime(form.time) : null;
+            let previewDay = form.dated ? form.day : null;
+            if (
+              previewDay &&
+              form.repeat &&
+              scope === undefined &&
+              form.weekdays.length
+            ) {
+              try {
+                previewDay = firstRepeatDay(previewDay, form.weekdays);
+              } catch {
+                previewDay = null;
+              }
+            }
             const fixed =
-              !move && form.day === initial?.day && time === initial?.time
+              form.day === initial?.day && time === initial?.time
                 ? initial?.fixedInstant
                 : undefined;
             const preview = reminderPreview(
               form.reminder,
-              form.dated ? form.day.trim() : null,
+              previewDay,
               time,
               fixed,
             );
@@ -609,12 +701,7 @@ export function PlanEditor({
         </Body>
       ) : null}
       {errorField === "reminder" ? <FieldError message={error} /> : null}
-      {!move && form.repeat ? (
-        <Body>
-          Repeating reminder times are saved as preferences. Notifications are
-          not scheduled for repeats.
-        </Body>
-      ) : !move ? (
+      {!move ? (
         <Body>Optional local reminders require Android permission.</Body>
       ) : null}
       {sourceLinked ? (
@@ -673,6 +760,18 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 16,
     backgroundColor: colors.surface,
+  },
+  pickerField: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  pickerValue: {
+    flexShrink: 1,
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 16,
   },
   toggle: {
     minHeight: 48,

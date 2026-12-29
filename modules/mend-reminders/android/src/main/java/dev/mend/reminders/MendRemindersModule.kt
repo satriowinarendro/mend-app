@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import expo.modules.interfaces.permissions.PermissionsResponseListener
 import expo.modules.kotlin.Promise
@@ -12,8 +13,49 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class MendRemindersModule : Module() {
+  private val openLock = Any()
+  private var pendingOpen: String? = null
+
   override fun definition() = ModuleDefinition {
     Name("MendReminders")
+    Events("onReminderOpen")
+
+    OnNewIntent { intent ->
+      val group = ReminderGroup.fromAction(intent.action)
+      if (group != null) {
+        synchronized(openLock) { pendingOpen = group }
+        // The event carries no token or private data. The protected app gate
+        // consumes the pending intent when it is ready.
+        sendEvent("onReminderOpen", Bundle())
+      }
+    }
+
+    AsyncFunction("consumeOpenGroup") {
+      val context = appContext.reactContext?.applicationContext
+      val activity = appContext.currentActivity
+      val group = synchronized(openLock) {
+        val value = pendingOpen ?: ReminderGroup.fromAction(activity?.intent?.action)
+        pendingOpen = null
+        value
+      }
+      if (activity != null && group != null) {
+        activity.runOnUiThread {
+          if (ReminderGroup.fromAction(activity.intent?.action) == group) {
+            activity.intent?.action = Intent.ACTION_MAIN
+          }
+        }
+      }
+      if (context == null || group == null) null
+      else {
+        val members = ReminderDelivery.resolveGroup(context, group, true)
+        if (members.isEmpty()) null else mapOf("generation" to group, "members" to members)
+      }
+    }
+
+    AsyncFunction("resolveOpenGroup") { generation: String ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) emptyList() else ReminderDelivery.resolveGroup(context, generation, false)
+    }
 
     AsyncFunction("getCapabilities") {
       val context = appContext.reactContext?.applicationContext

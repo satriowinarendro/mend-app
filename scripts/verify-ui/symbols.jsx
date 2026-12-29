@@ -2,6 +2,12 @@
 import React from "react";
 
 const shapes = {
+  tune: <path d="M3 7h5m4 0h9M3 17h9m4 0h5M8 4v6m8 4v6" />,
+  calendar_today: (
+    <>
+      <path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5" />
+    </>
+  ),
   home: <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z" />,
   description: (
     <>

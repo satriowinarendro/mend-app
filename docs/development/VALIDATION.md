@@ -225,7 +225,13 @@ The private preview build used artifact revision `9b267cac6ae12a07f795988d5c1b46
 
 The owner reported “Works” after being asked to test reminder rescheduling on the private preview APK. This report covers the requested reschedule check only. Other installed Android checks remain pending.
 
-## Open validation questions
+## M5 review and responsive navigation
+
+The preview attempt logged as `34293f0` stopped during browser verification at `today-320x640-1.4` because header elements overflowed horizontally. Android generation did not run and the attempt produced no APK. The shared header now wraps its actions at narrow widths. The baseline browser rerun passed the existing scenarios and interactions at 390 × 844 with normal text and 320 × 640 with 1.4× text. The local log is `/tmp/mend-m5-baseline-ui2.log`. Native text scaling and navigation remain unverified.
+
+The M5 working tree passed TypeScript, ESLint and formatting. Jest passed 34 suites and 249 tests. The reminder host checks passed 67 Java checks and 21 Python tests. The review tests cover migration rollback, original answer corrections, explicit plan unlinking, dated impression context, command retries and historical pagination. These are host results. Android packaging is deliberately deferred at the owner's request.
+
+The final browser run passed 16 scenarios and 20 interaction groups using Chromium `158.0.8127.0`. At 390 × 844 with normal text and 320 × 640 with 1.4× text, the review covered source correction, linked plans, impressions, history, practice selection, empty states and suppressed contact suggestions during a pause. Screenshots and the working-tree manifest are in `/tmp/mend-m5-safety-final`. Native accessibility, storage and device behavior remain unverified for M5. The timing-adjustment preview and acceptance workflow remains pending.
 
 ## Open validation questions
 

@@ -1,11 +1,11 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import { localClock } from "../features/today/rules";
+import { getPractice } from "../features/practices/catalog";
 import {
   addPlanDays,
   cleanPlanDraft,
   localPlanInstant,
-  planDayDistance,
   planWeekday,
   requirePlanDay,
   weekdayMask,
@@ -19,33 +19,22 @@ import type {
   TodayPlans,
 } from "../features/plans/types";
 import { withProtectedDatabase } from "./database";
+import {
+  effectiveDay,
+  materialize,
+  occurrenceRef,
+  sourceForDay,
+  type VersionRow,
+} from "./planSeries";
 import { planReminderIntent } from "../features/reminders/planReminder";
 import {
+  eligiblePlanSnooze,
+  isReminderPaused,
   reminderRefsForPlan,
   reminderSafeMutation,
   writeReminderIntent,
 } from "../runtime/reminders/reminderCoordinator";
 import { linkNotePlanInTransaction, requireLinkableNote } from "./noteLinks";
-
-interface VersionRow {
-  id: string;
-  plan_id: string;
-  source_start: string | null;
-  source_end: string | null;
-  active: number;
-  skip_first: number;
-  include_start: number;
-  anchor_day: string | null;
-  title: string;
-  due_minute: number | null;
-  weekdays: number;
-  promise: number;
-  reminder_minute: number | null;
-  reminder_offset_minutes: number | null;
-  fixed_ms: number | null;
-  zone: string | null;
-  next_source_day: string | null;
-}
 
 interface ItemRow {
   id: string;
@@ -60,12 +49,15 @@ interface ItemRow {
   title: string;
   weekdays: number;
   promise: number;
+  practice_id: string | null;
   reminder_minute: number | null;
   reminder_offset_minutes: number | null;
   recurring: number;
   overridden: number;
   fixed_ms: number | null;
   zone: string | null;
+  reminder_active: number;
+  snooze_ms: number | null;
 }
 
 const ITEM_SELECT = `
@@ -74,15 +66,19 @@ const ITEM_SELECT = `
     CASE WHEN x.occurrence_id IS NULL THEN v.title ELSE x.title END AS title,
     CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays,
     CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END AS promise,
+    CASE WHEN x.occurrence_id IS NULL THEN v.practice_id ELSE x.practice_id END AS practice_id,
     CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
     CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
     v.weekdays AS recurring, CASE WHEN x.occurrence_id IS NULL THEN 0 ELSE 1 END AS overridden,
     CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
-    CASE WHEN x.occurrence_id IS NULL THEN v.zone ELSE x.zone END AS zone
+    CASE WHEN x.occurrence_id IS NULL THEN v.zone ELSE x.zone END AS zone,
+    CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS reminder_active,
+    r.snooze_ms
   FROM plan_occurrences o
   JOIN plans p ON p.id = o.plan_id
   JOIN plan_versions v ON v.id = o.version_id AND v.plan_id = o.plan_id
   LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+  LEFT JOIN plan_reminder_intents r ON r.ref = o.id
 `;
 
 function toItem(row: ItemRow): PlanItem {
@@ -98,6 +94,7 @@ function toItem(row: ItemRow): PlanItem {
     time: row.due_minute,
     weekdays: weekdaysFromMask(row.weekdays),
     promise: row.promise === 1,
+    ...(row.practice_id == null ? {} : { practiceId: row.practice_id }),
     reminderTime: row.reminder_minute,
     ...(row.reminder_offset_minutes === null
       ? {}
@@ -107,6 +104,7 @@ function toItem(row: ItemRow): PlanItem {
     item.fixedInstant = row.fixed_ms;
     item.fixedZone = row.zone;
   }
+  if (row.snooze_ms !== null) item.reminderSnoozeInstant = row.snooze_ms;
   if (
     row.recurring &&
     !row.overridden &&
@@ -131,57 +129,21 @@ async function requireItem(db: SQLiteDatabase, ref: string): Promise<PlanItem> {
   return toItem(row);
 }
 
-function effectiveDay(version: VersionRow, source: string): string {
-  if (!version.source_start || !version.anchor_day)
-    throw new Error("Invalid plan version");
-  return addPlanDays(
-    version.anchor_day,
-    planDayDistance(version.source_start, source),
-  );
-}
-
-function sourceForDay(version: VersionRow, day: string): string | null {
-  if (!version.source_start || !version.anchor_day) return null;
-  if (day < version.anchor_day) return null;
-  const distance = planDayDistance(version.anchor_day, day);
-  if (distance > planDayDistance(version.source_start, "9998-12-31"))
-    return null;
-  const source = addPlanDays(version.source_start, distance);
-  if (
-    source < version.source_start ||
-    (version.source_end && source >= version.source_end)
-  )
-    return null;
-  if (source === version.source_start) {
-    if (version.skip_first) return null;
-    if (!version.weekdays || version.include_start) return source;
-  } else if (!version.weekdays) return null;
-  if (!(version.weekdays & (1 << planWeekday(day)))) return null;
-  return source;
-}
-
-function occurrenceRef(planId: string, source: string | null): string {
-  return planId + "~" + (source ?? "later");
-}
-
-async function materialize(
+// Linking never activates a practice or changes a reminder. Existing links
+// may be preserved while paused, but a new connection link requires access.
+async function requireAvailablePracticeLink(
   db: SQLiteDatabase,
-  version: VersionRow,
-  source: string,
+  practiceId: string | null | undefined,
+  previousId: string | null | undefined,
 ): Promise<void> {
-  const day = effectiveDay(version, source);
-  await db.runAsync(
-    `INSERT OR IGNORE INTO plan_occurrences
-     (id, plan_id, version_id, source_day, source_key, due_day, due_minute)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    occurrenceRef(version.plan_id, source),
-    version.plan_id,
-    version.id,
-    source,
-    source,
-    day,
-    version.due_minute,
-  );
+  if (!practiceId || practiceId === previousId) return;
+  const practice = getPractice(practiceId);
+  if (!practice) throw new Error("Practice unavailable");
+  if (
+    practice.scope === "connection" &&
+    (await isReminderPaused(db, Date.now(), "contact"))
+  )
+    throw new Error("Practice unavailable during pause");
 }
 
 async function addVersion(
@@ -192,6 +154,7 @@ async function addVersion(
   skipFirst: boolean,
   includeStart = false,
   fixedDeadline?: { instant: number; zone: string },
+  reminderActive = false,
 ): Promise<VersionRow> {
   const id = Crypto.randomUUID();
   const fixed =
@@ -208,8 +171,8 @@ async function addVersion(
   await db.runAsync(
     `INSERT INTO plan_versions
      (id, plan_id, source_start, active, skip_first, include_start, anchor_day, title,
-      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day)
-     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day, reminder_active, practice_id)
+     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     planId,
     sourceStart,
@@ -225,6 +188,8 @@ async function addVersion(
     fixed,
     zone,
     cursor,
+    reminderActive ? 1 : 0,
+    draft.practiceId ?? null,
   );
   const row = await db.getFirstAsync<VersionRow>(
     "SELECT * FROM plan_versions WHERE id = ?",
@@ -239,6 +204,7 @@ async function saveOverride(
   ref: string,
   draft: PlanDraft,
   fixedDeadline?: { instant: number; zone: string },
+  reminderActive = false,
 ): Promise<void> {
   const fixed =
     draft.day && draft.time !== null
@@ -250,8 +216,8 @@ async function saveOverride(
       : (fixedDeadline?.zone ?? localClock(new Date(fixed)).zone);
   await db.runAsync(
     `INSERT OR REPLACE INTO plan_occurrence_overrides
-     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, reminder_active, practice_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ref,
     draft.day,
     draft.title,
@@ -262,6 +228,8 @@ async function saveOverride(
     draft.reminderOffsetMinutes ?? null,
     fixed,
     zone,
+    reminderActive ? 1 : 0,
+    draft.practiceId ?? null,
   );
   await db.runAsync(
     "UPDATE plan_occurrences SET due_day = ?, due_minute = ?, addressed = 1 WHERE id = ?",
@@ -381,6 +349,7 @@ export function createPlan(
     return save(async () => {
       const prior = await priorCommand(db, intentId, "create", signature);
       if (prior) return requireItem(db, prior);
+      await requireAvailablePracticeLink(db, clean.practiceId, null);
       if (sourceNoteId !== undefined)
         await requireLinkableNote(db, sourceNoteId);
       const planId = Crypto.randomUUID();
@@ -392,7 +361,18 @@ export function createPlan(
         now,
         now,
       );
-      const version = await addVersion(db, planId, clean, clean.day, false);
+      const version = await addVersion(
+        db,
+        planId,
+        clean,
+        clean.day,
+        false,
+        false,
+        undefined,
+        activateReminder &&
+          (clean.reminderTime !== null ||
+            clean.reminderOffsetMinutes !== undefined),
+      );
       let firstDay = clean.day;
       if (firstDay && clean.weekdays.length) {
         while (!clean.weekdays.includes(planWeekday(firstDay)))
@@ -435,7 +415,9 @@ export function editPlan(
   activateReminder = false,
 ): Promise<PlanItem> {
   return withProtectedDatabase(async (db) => {
-    const clean = cleanPlanDraft(draft, true, true);
+    // Historical IDs may be retained on edit. The transaction below checks
+    // them against the existing snapshot before accepting an unknown ID.
+    const clean = cleanPlanDraft(draft, true, true, true);
     if (scope !== "this" && scope !== "future")
       throw new Error("Invalid edit scope");
     const signature = await fingerprint(
@@ -472,13 +454,49 @@ export function editPlan(
         clean,
         !!fixedDeadline,
         clean.day === item.day && clean.reminderTime === item.reminderTime,
+        true,
       );
+      const currentRow = await getRow(db, ref);
+      const seriesFlag = await db.getFirstAsync<{
+        reminder_active: number;
+        practice_id: string | null;
+      }>(
+        "SELECT v.reminder_active, v.practice_id FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id WHERE o.id = ?",
+        ref,
+      );
+      const hasPreference =
+        clean.reminderTime !== null ||
+        clean.reminderOffsetMinutes !== undefined;
+      const thisActive =
+        hasPreference &&
+        (activateReminder ||
+          currentRow?.reminder_active === 1 ||
+          !!previousIntent);
+      const futureActive =
+        hasPreference &&
+        (activateReminder ||
+          (item.weekdays.length
+            ? seriesFlag?.reminder_active === 1
+            : !!previousIntent || currentRow?.reminder_active === 1));
       const sameDays =
         weekdayMask(item.weekdays) === weekdayMask(clean.weekdays);
       // A one-time plan can be converted to a series in a single edit.
       const future =
         scope === "future" ||
         (!item.weekdays.length && clean.weekdays.length > 0);
+      const retainedHistoricalId =
+        clean.practiceId === currentRow?.practice_id &&
+        !!clean.practiceId &&
+        !getPractice(clean.practiceId);
+      await requireAvailablePracticeLink(
+        db,
+        clean.practiceId,
+        retainedHistoricalId
+          ? currentRow?.practice_id
+          : future
+            ? seriesFlag?.practice_id
+            : currentRow?.practice_id,
+      );
       if (!future) {
         if (!sameDays && clean.day !== null)
           throw new Error("Repeat days require a future edit");
@@ -490,6 +508,7 @@ export function editPlan(
             weekdays: clean.day ? item.weekdays : [],
           },
           fixedDeadline,
+          thisActive,
         );
       } else {
         // A formerly undated plan keeps its original Later reference even after
@@ -546,6 +565,7 @@ export function editPlan(
           item.sourceDay === null && boundary !== null,
           true,
           fixedDeadline,
+          futureActive,
         );
         await db.runAsync(
           "DELETE FROM plan_occurrence_overrides WHERE occurrence_id = ?",
@@ -561,39 +581,23 @@ export function editPlan(
       }
       await bump(db, item.planId);
       const updated = await requireItem(db, ref);
-      // Future edits can retire or replace other occurrences in the same series.
-      if (future) {
-        await db.runAsync(
-          "DELETE FROM plan_reminder_intents WHERE ref IN (SELECT id FROM plan_occurrences WHERE plan_id = ?)",
-          item.planId,
-        );
-      }
-      if (
-        updated.weekdays.length ||
-        !updated.day ||
-        (updated.reminderTime === null &&
-          updated.reminderOffsetMinutes === undefined)
-      ) {
+      // Deleted untouched occurrences cascade their intents. Explicit exceptions
+      // retain their own alerts and snoozes across a series edit.
+      const active = future ? futureActive : thisActive;
+      const unchanged =
+        !!previousIntent &&
+        !activateReminder &&
+        updated.day === item.day &&
+        updated.reminderTime === item.reminderTime &&
+        updated.reminderOffsetMinutes === item.reminderOffsetMinutes &&
+        (updated.reminderOffsetMinutes === undefined ||
+          updated.time === item.time);
+      if (!active || !updated.day || !hasPreference) {
         await writeReminderIntent(db, null, ref);
-      } else if (previousIntent || activateReminder) {
-        const unchanged =
-          previousIntent &&
-          !activateReminder &&
-          updated.day === item.day &&
-          updated.reminderTime === item.reminderTime &&
-          updated.reminderOffsetMinutes === item.reminderOffsetMinutes &&
-          (updated.reminderOffsetMinutes === undefined ||
-            updated.time === item.time);
+      } else if (!unchanged) {
         await writeReminderIntent(
           db,
-          unchanged
-            ? {
-                ref,
-                trigger: previousIntent.trigger_ms,
-                expires: previousIntent.expires_ms,
-                zone: previousIntent.zone,
-              }
-            : planReminderIntent(updated),
+          updated.weekdays.length ? null : planReminderIntent(updated),
           ref,
         );
       }
@@ -627,6 +631,82 @@ export function recordPlanOutcome(
       await bump(db, item.planId);
       await writeReminderIntent(db, null, ref);
       await receipt(db, intentId, "outcome", signature, ref);
+      return requireItem(db, ref);
+    });
+  });
+}
+
+export function canSnoozePlanReminder(ref: string): Promise<boolean> {
+  return withProtectedDatabase(
+    async (db) => (await eligiblePlanSnooze(db, ref)) !== null,
+  );
+}
+
+/**
+ * Move just this occurrence's alert. The command receipt makes retries
+ * idempotent and the plan revision rejects an obsolete detail view.
+ */
+export function snoozePlanReminder(
+  ref: string,
+  expectedRevision: number,
+  intentId: string,
+): Promise<PlanItem> {
+  return withProtectedDatabase(async (db) => {
+    if (
+      typeof intentId !== "string" ||
+      !intentId.length ||
+      intentId.length > 200
+    )
+      throw new Error("Invalid snooze intent");
+    const prior = await db.getFirstAsync<{
+      ref: string;
+      expected_revision: number;
+    }>(
+      "SELECT ref, expected_revision FROM applied_reminder_snoozes WHERE id = ?",
+      intentId,
+    );
+    if (prior) {
+      if (prior.ref !== ref || prior.expected_revision !== expectedRevision)
+        throw new Error("Snooze intent already used");
+      return requireItem(db, ref);
+    }
+    const other = await db.getFirstAsync(
+      "SELECT id FROM applied_plan_commands WHERE id = ?",
+      intentId,
+    );
+    if (other) throw new Error("Plan intent already used");
+    await checkRevision(db, ref, expectedRevision);
+    const next = await eligiblePlanSnooze(db, ref);
+    if (next === null) throw new Error("Reminder cannot be snoozed");
+    const save = reminderTransaction(db, [ref]);
+    return save(async () => {
+      const item = await checkRevision(db, ref, expectedRevision);
+      const intent = await db.getFirstAsync<{ expires_ms: number }>(
+        "SELECT expires_ms FROM plan_reminder_intents WHERE ref = ?",
+        ref,
+      );
+      if (
+        !intent ||
+        next >= intent.expires_ms ||
+        Date.now() >= next ||
+        (await isReminderPaused(db, Date.now())) ||
+        (await isReminderPaused(db, next))
+      )
+        throw new Error("Reminder cannot be snoozed");
+      await db.runAsync(
+        "UPDATE plan_reminder_intents SET snooze_ms = ? WHERE ref = ?",
+        next,
+        ref,
+      );
+      await bump(db, item.planId);
+      await db.runAsync(
+        "INSERT INTO applied_reminder_snoozes (id, ref, expected_revision, snooze_ms, committed_ms) VALUES (?, ?, ?, ?, ?)",
+        intentId,
+        ref,
+        expectedRevision,
+        next,
+        Date.now(),
+      );
       return requireItem(db, ref);
     });
   });

@@ -10,6 +10,12 @@ const { checkJournal } = require("./journal-checks.cjs");
 const { checkCapacity } = require("./capacity-checks.cjs");
 const { checkBrowse } = require("./browse-checks.cjs");
 const { checkReminders } = require("./reminder-checks.cjs");
+const { checkReview } = require("./review-checks.cjs");
+const { checkSettings } = require("./settings-checks.cjs");
+const {
+  checkReminderDestinations,
+} = require("./reminder-destination-checks.cjs");
+const { choosePlanTime, checkPlanPickers } = require("./picker-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = process.env.MEND_UI_OUTPUT_DIR
@@ -71,11 +77,17 @@ async function buildHarness() {
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve({ filter: /\/PlanPickerDialog$/ }, () => ({
+            path: path.join(root, "src/screens/plans/PlanPickerDialog.web.tsx"),
+          }));
           build.onResolve({ filter: /\/storage\/noteRepository$/ }, () => ({
             path: path.join(__dirname, "note-fixture.js"),
           }));
           build.onResolve({ filter: /\/storage\/planRepository$/ }, () => ({
             path: path.join(__dirname, "plan-note-fixture.js"),
+          }));
+          build.onResolve({ filter: /\/runtime\/M1Provider$/ }, () => ({
+            path: path.join(__dirname, "m1-fixture.js"),
           }));
           build.onResolve(
             { filter: /\/runtime\/reminders\/reminderUi$/ },
@@ -190,9 +202,15 @@ async function checkLayout(page, name, label) {
     });
     return {
       document: document.documentElement.scrollWidth > width,
-      elements: outside
-        .slice(0, 4)
-        .map((element) => element.tagName + "." + element.className),
+      elements: outside.slice(0, 4).map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          text: element.textContent?.slice(0, 70),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+        };
+      }),
     };
   });
   assert.equal(
@@ -283,14 +301,12 @@ async function checkInteractions(page, origin) {
     path: path.join(output, "plan-title-error-320x640-1.4.png"),
   });
   await title.fill("Bring the library book");
-  await page
-    .getByRole("textbox", { name: "Due time (optional)" })
-    .fill("19:00");
+  await choosePlanTime(page, "19:00");
   await page.getByRole("button", { name: "Save plan", exact: true }).click();
   await page
     .getByRole("button", { name: "Choose another time", exact: true })
     .click();
-  await page.getByRole("textbox", { name: "Due time (optional)" }).fill("");
+  await page.getByRole("button", { name: "Set to Anytime" }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("button", { name: "Discard changes", exact: true })
@@ -531,7 +547,15 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--review")) {
+      await checkReview(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--reminder")) {
+      await checkPlanPickers(page, origin, output);
+      await checkSettings(page, origin, output);
+      await checkReminderDestinations(page, origin, output);
       await checkReminders(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
       return;
@@ -560,7 +584,11 @@ async function main() {
     await checkJournal(page, origin, output);
     await checkBrowse(page, origin, output);
     await checkCapacity(page, origin, output);
+    await checkPlanPickers(page, origin, output);
+    await checkSettings(page, origin, output);
+    await checkReminderDestinations(page, origin, output);
     await checkReminders(page, origin, output);
+    await checkReview(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(
       manifest,
@@ -602,6 +630,10 @@ async function main() {
             "evidence-reminder-picker-320-1.4.png",
             "evidence-reminder-custom-390-1.png",
             "evidence-reminder-custom-320-1.4.png",
+            "evidence-review-390-1.png",
+            "evidence-review-320-1.4.png",
+            "evidence-review-days-390-1.png",
+            "evidence-review-days-320-1.4.png",
           ],
           interactions: [
             "replacement cancel",
@@ -623,6 +655,7 @@ async function main() {
             "Reminder presets, custom units, validation, cancellation, date rollover, move and removal",
             "Capacity picker, repeated logs and Undo, pause, thought, retry, historical correction, removal and chart list and scrolling",
             "500 synthetic notes, search, date and tag filters, paging, scroll return, archive and restore, journal, Add capture, pin opt-in and plan linking and unlinking",
+            "My week, seven journal days, corrected answers, linked plans, optional impressions, history, practice confirmation and explicit plan-practice links",
           ],
         },
         null,

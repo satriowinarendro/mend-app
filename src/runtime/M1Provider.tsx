@@ -43,7 +43,8 @@ export function M1Provider({
   useEffect(() => {
     const dayAndOffset = () => {
       const now = new Date();
-      return localClock(now).day + "/" + now.getTimezoneOffset();
+      const clock = localClock(now);
+      return clock.day + "/" + clock.zone + "/" + now.getTimezoneOffset();
     };
     let calendar = dayAndOffset();
     const checkCalendar = () => {
@@ -51,6 +52,11 @@ export function M1Provider({
       if (next !== calendar) {
         calendar = next;
         void store.refresh();
+        if (
+          AppState.currentState !== "background" &&
+          AppState.currentState !== "inactive"
+        )
+          void reconcileReminders();
       }
     };
     const subscription = AppState.addEventListener("change", (state) => {

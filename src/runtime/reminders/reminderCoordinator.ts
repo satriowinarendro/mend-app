@@ -1,7 +1,17 @@
 import type { SQLiteDatabase } from "expo-sqlite";
-import type { PlanReminderIntent } from "../../features/reminders/planReminder";
+import {
+  nextPlanSnooze,
+  occurrenceReminderIntent,
+  type PlanReminderIntent,
+} from "../../features/reminders/planReminder";
+import { addPlanDays } from "../../features/plans/rules";
 import { localClock } from "../../features/today/rules";
 import { withProtectedDatabase } from "../../storage/database";
+import {
+  expandPlanReminders,
+  PLAN_REMINDER_COVERAGE_DAYS,
+} from "../../storage/planReminderExpansion";
+import { expandTransitionReminders } from "../../storage/transitionReminderExpansion";
 import { reminders, type ScheduleResult } from "./nativeReminders";
 
 interface IntentRow {
@@ -10,6 +20,8 @@ interface IntentRow {
   expires_ms: number;
   zone: string;
   outcome: string | null;
+  snooze_ms: number | null;
+  kind: "plan" | "transition";
 }
 interface PauseRow {
   scope: "contact" | "full";
@@ -21,6 +33,7 @@ export type DeliveryState =
   | "expired"
   | "paused"
   | "zone_changed"
+  | "outside_horizon"
   | "needs_attention"
   | "scheduled";
 
@@ -29,41 +42,112 @@ const results = new Map<string, ScheduleResult>();
 async function intents(
   db: SQLiteDatabase,
   targets: "all" | readonly string[] = "all",
+  liveAfter?: number,
 ): Promise<IntentRow[]> {
-  if (targets !== "all" && !targets.length) return [];
-  const single = targets !== "all" && targets.length === 1 ? targets[0] : null;
-  return db
-    .getAllAsync<IntentRow>(
-      `SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, o.outcome
-     FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
-     ${single === null ? "" : "WHERE r.ref = ?"}
-     ORDER BY r.trigger_ms, r.ref`,
-      ...(single === null ? [] : [single]),
-    )
-    .then((rows) =>
-      targets === "all"
-        ? rows
-        : rows.filter((row) => targets.includes(row.ref)),
+  const select = `SELECT * FROM (
+    SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, r.snooze_ms, o.outcome, 'plan' AS kind
+    FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
+    UNION ALL
+    SELECT ref, trigger_ms, expires_ms, zone, NULL AS snooze_ms, NULL AS outcome, 'transition' AS kind
+    FROM transition_reminder_intents
+  )`;
+  if (targets === "all")
+    return liveAfter === undefined
+      ? db.getAllAsync<IntentRow>(select + " ORDER BY trigger_ms, ref")
+      : db.getAllAsync<IntentRow>(
+          select + " WHERE expires_ms > ? ORDER BY trigger_ms, ref",
+          liveAfter,
+        );
+  const rows: IntentRow[] = [];
+  const unique = [...new Set(targets)];
+  for (let i = 0; i < unique.length; i += 200) {
+    const batch = unique.slice(i, i + 200);
+    rows.push(
+      ...(await db.getAllAsync<IntentRow>(
+        select +
+          ` WHERE ref IN (${batch.map(() => "?").join(",")}) ORDER BY trigger_ms, ref`,
+        ...batch,
+      )),
     );
+  }
+  return rows;
 }
 
-async function isPaused(db: SQLiteDatabase, instant: number): Promise<boolean> {
-  // Personal plans have no explicit scope. Apply contact protection.
+async function planIdsForTargets(
+  db: SQLiteDatabase,
+  refs: readonly string[],
+): Promise<string[]> {
+  const plans = new Set<string>();
+  const unique = [...new Set(refs)];
+  for (let i = 0; i < unique.length; i += 200) {
+    const batch = unique.slice(i, i + 200);
+    const rows = await db.getAllAsync<{ plan_id: string }>(
+      `SELECT DISTINCT plan_id FROM plan_occurrences WHERE id IN (${batch.map(() => "?").join(",")})`,
+      ...batch,
+    );
+    for (const row of rows) plans.add(row.plan_id);
+  }
+  return [...plans];
+}
+
+export async function readReminderPausePolicy(
+  db: SQLiteDatabase,
+): Promise<(instant: number, scope?: "contact" | "private") => boolean> {
+  // Read once per reconciliation, including future pauses and rest dates.
   const pauses = await db.getAllAsync<PauseRow>(
     "SELECT scope, start_ms, end_ms FROM pauses",
   );
-  if (
-    pauses.some(
-      (p) => p.start_ms <= instant && (p.end_ms === null || instant < p.end_ms),
-    )
-  )
-    return true;
-  const day = localClock(new Date(instant)).day;
-  const choice = await db.getFirstAsync<{ rest: number }>(
-    "SELECT rest FROM day_choices WHERE day = ?",
-    day,
+  const days = await db.getAllAsync<{ day: string }>(
+    "SELECT day FROM day_choices WHERE rest = 1",
   );
-  return choice?.rest === 1;
+  const rest = new Set(days.map((d) => d.day));
+  return (instant, scope = "contact") =>
+    pauses.some(
+      (p) =>
+        (p.scope === "full" || scope === "contact") &&
+        p.start_ms <= instant &&
+        (p.end_ms === null || instant < p.end_ms),
+    ) ||
+    (scope === "contact" && rest.has(localClock(new Date(instant)).day));
+}
+
+export async function isReminderPaused(
+  db: SQLiteDatabase,
+  instant: number,
+  scope: "contact" | "private" = "contact",
+): Promise<boolean> {
+  return (await readReminderPausePolicy(db))(instant, scope);
+}
+
+/** Read on the protected queue, outside a transaction when checking OS access. */
+export async function eligiblePlanSnooze(
+  db: SQLiteDatabase,
+  ref: string,
+): Promise<number | null> {
+  const row = await db.getFirstAsync<IntentRow>(
+    `SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, r.snooze_ms, o.outcome
+     FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
+     WHERE r.ref = ?`,
+    ref,
+  );
+  const now = Date.now();
+  if (
+    !row ||
+    row.outcome !== null ||
+    row.zone !== Intl.DateTimeFormat().resolvedOptions().timeZone
+  )
+    return null;
+  const next = nextPlanSnooze(
+    now,
+    row.trigger_ms,
+    row.snooze_ms,
+    row.expires_ms,
+  );
+  if (next === null) return null;
+  const paused = await readReminderPausePolicy(db);
+  if (paused(now) || paused(next)) return null;
+  const caps = await reminders.capabilities();
+  return caps.exactAlarms && caps.notifications === "available" ? next : null;
 }
 
 export async function writeReminderIntent(
@@ -90,30 +174,68 @@ async function reconcileInQueue(
   db: SQLiteDatabase,
   targets: "all" | readonly string[],
 ): Promise<void> {
-  const rows = await intents(db, targets);
+  const plans =
+    targets === "all" ? "all" : await planIdsForTargets(db, targets);
+  const now = Date.now();
+  const added = [
+    ...(await expandPlanReminders(db, now, plans)),
+    ...(await expandTransitionReminders(db, now)),
+  ];
+  if (targets === "all") {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const stale = await db.getFirstAsync<{ stale: number }>(
+      `SELECT 1 AS stale FROM plan_reminder_intents r
+       JOIN plan_occurrences o ON o.id = r.ref JOIN plan_versions v ON v.id = o.version_id
+       WHERE v.weekdays <> 0 AND COALESCE(r.snooze_ms, r.trigger_ms) > ? AND r.zone <> ?
+       UNION ALL
+       SELECT 1 AS stale FROM transition_reminder_intents r
+       JOIN transition_reminders s ON s.id = r.schedule_id
+       WHERE s.enabled = 1 AND r.trigger_ms > ? AND r.zone <> ? LIMIT 1`,
+      now,
+      zone,
+      now,
+      zone,
+    );
+    if (stale) await db.runAsync("DELETE FROM reminder_coverage WHERE id = 1");
+    else {
+      const through = addPlanDays(
+        localClock(new Date(now)).day,
+        PLAN_REMINDER_COVERAGE_DAYS - 1,
+      );
+      await db.runAsync(
+        "INSERT OR REPLACE INTO reminder_coverage (id, through_day, zone, prepared_ms) VALUES (1, ?, ?, ?)",
+        through,
+        zone,
+        now,
+      );
+    }
+  }
+  const rows = await intents(
+    db,
+    targets === "all" ? "all" : [...targets, ...added],
+    targets === "all" ? now : undefined,
+  );
   if (!rows.length) return;
   const caps = await reminders.capabilities();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const paused = await readReminderPausePolicy(db);
   for (const row of rows) {
     results.delete(row.ref);
     // Elapsed requests may already have posted. Never clear or replay them here.
-    if (row.trigger_ms <= Date.now()) continue;
+    const trigger = row.snooze_ms ?? row.trigger_ms;
+    if (trigger <= Date.now()) continue;
     if (
       row.outcome !== null ||
       row.zone !== zone ||
       row.expires_ms <= row.trigger_ms ||
       !caps.exactAlarms ||
       caps.notifications !== "available" ||
-      (await isPaused(db, row.trigger_ms))
+      paused(trigger, row.kind === "transition" ? "private" : "contact")
     ) {
       await reminders.cancel(row.ref);
       continue;
     }
-    const result = await reminders.schedule(
-      row.ref,
-      row.trigger_ms,
-      row.expires_ms,
-    );
+    const result = await reminders.schedule(row.ref, trigger, row.expires_ms);
     results.set(row.ref, result);
   }
 }
@@ -142,19 +264,37 @@ export async function reminderSafeMutation<T>(
   targets: "all" | readonly string[],
   created?: (result: T) => readonly string[],
 ): Promise<T> {
-  const affected = (await intents(db, targets)).map((row) => row.ref);
-  if (affected.length) {
-    if (targets === "all") {
-      if (!(await reminders.cancelAll()))
-        throw new Error("Could not safely update reminders");
-    } else {
-      for (const ref of affected) {
-        if (!(await reminders.cancel(ref)))
+  const affected =
+    targets === "all" ? [] : (await intents(db, targets)).map((row) => row.ref);
+  const any =
+    targets === "all"
+      ? await db.getFirstAsync<{ found: number }>(
+          "SELECT EXISTS(SELECT 1 FROM plan_reminder_intents UNION ALL SELECT 1 FROM transition_reminder_intents) AS found",
+        )
+      : null;
+  if (affected.length || any?.found) {
+    try {
+      if (targets === "all") {
+        if (!(await reminders.cancelAll()))
           throw new Error("Could not safely update reminders");
+      } else {
+        for (const ref of affected) {
+          if (!(await reminders.cancel(ref)))
+            throw new Error("Could not safely update reminders");
+        }
       }
+    } catch (error) {
+      // A partial cancellation must not strand the unchanged committed schedule.
+      try {
+        await reconcileInQueue(db, targets);
+      } catch {
+        /* retry on foreground */
+      }
+      throw error;
     }
   }
-  for (const ref of affected) results.delete(ref);
+  if (targets === "all") results.clear();
+  else for (const ref of affected) results.delete(ref);
   let repair: "all" | readonly string[] = targets;
   try {
     const result = await operation();
@@ -186,17 +326,119 @@ export function reconcileReminders(): Promise<void> {
 export function readReminderState(ref: string): Promise<DeliveryState> {
   return withProtectedDatabase(async (db) => {
     const row = await db.getFirstAsync<IntentRow>(
-      `SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, o.outcome
+      `SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, r.snooze_ms, o.outcome
        FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
        WHERE r.ref = ?`,
       ref,
     );
-    if (!row || row.outcome !== null) return "dormant";
-    if (row.trigger_ms <= Date.now()) return "expired";
+    if (!row) {
+      // An explicitly activated series can begin beyond the prepared window.
+      // Its preference remains active even without a materialized alert.
+      const occurrence = await db.getFirstAsync<{
+        day: string | null;
+        time: number | null;
+        reminder_minute: number | null;
+        reminder_offset_minutes: number | null;
+        fixed_ms: number | null;
+        weekdays: number;
+        enabled: number;
+        outcome: string | null;
+      }>(
+        `SELECT o.due_day AS day, o.due_minute AS time, o.outcome,
+         CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays,
+         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS enabled,
+         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
+         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
+         CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms
+         FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id
+         LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id WHERE o.id = ?`,
+        ref,
+      );
+      if (
+        !occurrence?.enabled ||
+        !occurrence.weekdays ||
+        occurrence.outcome !== null
+      )
+        return "dormant";
+      const intent = occurrenceReminderIntent({
+        ref,
+        day: occurrence.day,
+        time: occurrence.time,
+        reminderTime: occurrence.reminder_minute,
+        ...(occurrence.reminder_offset_minutes === null
+          ? {}
+          : {
+              reminderOffsetMinutes: occurrence.reminder_offset_minutes,
+            }),
+        ...(occurrence.fixed_ms === null
+          ? {}
+          : { fixedInstant: occurrence.fixed_ms }),
+      });
+      if (!intent) return "needs_attention";
+      if (intent.trigger <= Date.now()) return "expired";
+      const endDay = addPlanDays(
+        localClock(new Date()).day,
+        PLAN_REMINDER_COVERAGE_DAYS,
+      );
+      return intent.trigger >= new Date(endDay + "T00:00:00").getTime()
+        ? "outside_horizon"
+        : "needs_attention";
+    }
+    if (row.outcome !== null) return "dormant";
+    if ((row.snooze_ms ?? row.trigger_ms) <= Date.now()) return "expired";
     if (row.zone !== Intl.DateTimeFormat().resolvedOptions().timeZone)
       return "zone_changed";
-    if (await isPaused(db, row.trigger_ms)) return "paused";
+    if (await isReminderPaused(db, row.snooze_ms ?? row.trigger_ms))
+      return "paused";
     if (results.get(ref) === "consumed") return "expired";
     return results.get(ref) === "scheduled" ? "scheduled" : "needs_attention";
+  });
+}
+
+/** Aggregate status for an explicitly saved private transition schedule. */
+export function readTransitionReminderState(
+  id: string,
+): Promise<DeliveryState> {
+  return withProtectedDatabase(async (db) => {
+    const schedule = await db.getFirstAsync<{ enabled: number }>(
+      "SELECT enabled FROM transition_reminders WHERE id = ?",
+      id,
+    );
+    if (!schedule?.enabled) return "dormant";
+    const now = Date.now();
+    const rows = await db.getAllAsync<IntentRow>(
+      `SELECT ref, trigger_ms, expires_ms, zone, NULL AS snooze_ms,
+       NULL AS outcome, 'transition' AS kind
+       FROM transition_reminder_intents WHERE schedule_id = ? AND trigger_ms > ?
+       ORDER BY trigger_ms`,
+      id,
+      now,
+    );
+    if (!rows.length) return "needs_attention";
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const paused = await readReminderPausePolicy(db);
+    const eligible = rows.filter(
+      (row) => row.zone === zone && !paused(row.trigger_ms, "private"),
+    );
+    if (!eligible.length)
+      return rows.some((row) => row.zone !== zone) ? "zone_changed" : "paused";
+    return eligible.every((row) => results.get(row.ref) === "scheduled")
+      ? "scheduled"
+      : "needs_attention";
+  });
+}
+
+/** Last fully expanded local date, independent of OS delivery permission. */
+export function readReminderCoverage(): Promise<{ throughDay: string } | null> {
+  return withProtectedDatabase(async (db) => {
+    const row = await db.getFirstAsync<{ through_day: string; zone: string }>(
+      `SELECT c.through_day, c.zone FROM reminder_coverage c WHERE c.id = 1 AND (
+        EXISTS (SELECT 1 FROM plan_versions WHERE active = 1 AND reminder_active = 1 AND weekdays <> 0)
+        OR EXISTS (SELECT 1 FROM transition_reminders WHERE enabled = 1)
+      )`,
+    );
+    return row && row.zone === Intl.DateTimeFormat().resolvedOptions().timeZone
+      ? { throughDay: row.through_day }
+      : null;
   });
 }

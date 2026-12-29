@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { choosePlanDate, choosePlanTime } = require("./picker-checks.cjs");
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const input = (page, name) => page.getByRole("textbox", { name, exact: true });
@@ -116,6 +117,8 @@ async function checkBrowse(page, origin, output) {
   await button(page, "Discard changes").click();
   await button(page, "Plan from this note").click();
   await input(page, "Plan title").fill("Check the dinner plan");
+  await choosePlanDate(page, "2026-12-24");
+  await choosePlanTime(page, "18:45");
   await button(page, "Save plan").click();
   await heading(page, "Linked plans").waitFor();
   await button(page, "Check the dinner plan").waitFor();

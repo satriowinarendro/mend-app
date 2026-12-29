@@ -360,6 +360,10 @@ export function PracticeDetailScreen({
           )}
         </Section>
       )}
+      <Action
+        label="History"
+        onPress={() => navigate("history", { id: practice.id })}
+      />
       <Action label="Back" onPress={back} />
       <ErrorText error={error} />
     </Page>

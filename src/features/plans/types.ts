@@ -5,6 +5,8 @@ export interface PlanDraft {
   /** Local weekdays, Sunday = 0. Empty means a one-time plan. */
   weekdays: number[];
   promise: boolean;
+  /** Explicit catalog link. Omitted or null means no practice is linked. */
+  practiceId?: string | null;
   /** Legacy absolute local time, in minutes after midnight. */
   reminderTime: number | null;
   /** Elapsed minutes before the due instant. Zero means at the due time. */
@@ -28,6 +30,8 @@ export interface PlanItem extends PlanDraft {
   /** Explicit one-time deadline, captured in the zone where it was set. */
   fixedInstant?: number;
   fixedZone?: string;
+  /** An explicit snooze changes the alert only, never the deadline. */
+  reminderSnoozeInstant?: number;
 }
 
 export interface TodayPlans {

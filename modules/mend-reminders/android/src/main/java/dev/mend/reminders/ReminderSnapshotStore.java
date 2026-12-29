@@ -39,9 +39,27 @@ final class ReminderSnapshotStore {
     final long wallMillis;
     final long elapsedMillis;
     final long[] consumedTriggers;
+    final String group;
+    final boolean opened;
+    final int bootCount;
+    final long originalWallMillis;
+    final long originalElapsedMillis;
 
     Snapshot(String token, String state, long triggerMillis, long expiresMillis,
         String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers) {
+      this(token, state, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
+          consumedTriggers, null, false, -1, wallMillis, elapsedMillis);
+    }
+
+    Snapshot(String token, String state, long triggerMillis, long expiresMillis,
+        String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers, int bootCount) {
+      this(token, state, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
+          consumedTriggers, null, false, bootCount, wallMillis, elapsedMillis);
+    }
+
+    Snapshot(String token, String state, long triggerMillis, long expiresMillis,
+        String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers,
+        String group, boolean opened, int bootCount, long originalWallMillis, long originalElapsedMillis) {
       this.token = token;
       this.state = state;
       this.triggerMillis = triggerMillis;
@@ -50,11 +68,16 @@ final class ReminderSnapshotStore {
       this.wallMillis = wallMillis;
       this.elapsedMillis = elapsedMillis;
       this.consumedTriggers = consumedTriggers.clone();
+      this.group = group;
+      this.opened = opened;
+      this.bootCount = bootCount;
+      this.originalWallMillis = originalWallMillis;
+      this.originalElapsedMillis = originalElapsedMillis;
     }
 
     Snapshot withState(String newState) {
       return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          consumedTriggers);
+          consumedTriggers, group, opened, bootCount, originalWallMillis, originalElapsedMillis);
     }
 
     boolean consumed(long trigger) {
@@ -63,7 +86,25 @@ final class ReminderSnapshotStore {
 
     Snapshot consume(String newState) {
       long[] next = ReminderHistory.consume(consumedTriggers, triggerMillis);
-      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis, next);
+      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
+          next, group, opened, bootCount, originalWallMillis, originalElapsedMillis);
+    }
+
+    Snapshot claimGroup(String generation) {
+      if (!ReminderGroup.valid(generation)) throw new IllegalArgumentException("Invalid group");
+      long[] next = ReminderHistory.consume(consumedTriggers, triggerMillis);
+      return new Snapshot(token, "CLAIMED", triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
+          next, generation, false, bootCount, originalWallMillis, originalElapsedMillis);
+    }
+
+    Snapshot markOpened() {
+      return new Snapshot(token, state, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
+          consumedTriggers, group, true, bootCount, originalWallMillis, originalElapsedMillis);
+    }
+
+    Snapshot rebase(long wall, long elapsed, int boot) {
+      return new Snapshot(token, state, triggerMillis, expiresMillis, zoneId, wall, elapsed,
+          consumedTriggers, group, opened, boot, originalWallMillis, originalElapsedMillis);
     }
   }
 
@@ -122,7 +163,7 @@ final class ReminderSnapshotStore {
   private static byte[] encode(Snapshot snapshot) throws IOException {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (DataOutputStream out = new DataOutputStream(bytes)) {
-      out.writeInt(2);
+      out.writeInt(4);
       out.writeUTF(snapshot.token);
       out.writeUTF(snapshot.state);
       out.writeLong(snapshot.triggerMillis);
@@ -132,6 +173,15 @@ final class ReminderSnapshotStore {
       out.writeLong(snapshot.elapsedMillis);
       out.writeInt(snapshot.consumedTriggers.length);
       for (long trigger : snapshot.consumedTriggers) out.writeLong(trigger);
+      out.writeBoolean(snapshot.group != null);
+      if (snapshot.group != null) {
+        if (!ReminderGroup.valid(snapshot.group)) throw new IOException("Invalid reminder group");
+        out.writeUTF(snapshot.group);
+        out.writeBoolean(snapshot.opened);
+      }
+      out.writeInt(snapshot.bootCount);
+      out.writeLong(snapshot.originalWallMillis);
+      out.writeLong(snapshot.originalElapsedMillis);
     }
     return bytes.toByteArray();
   }
@@ -156,7 +206,8 @@ final class ReminderSnapshotStore {
     cipher.updateAAD(AAD);
     byte[] plaintext = cipher.doFinal(encrypted, IV_BYTES, encrypted.length - IV_BYTES);
     try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(plaintext))) {
-      if (in.readInt() != 2) throw new IOException("Unknown snapshot version");
+      int version = in.readInt();
+      if (version != 2 && version != 3 && version != 4) throw new IOException("Unknown snapshot version");
       String token = in.readUTF(), state = in.readUTF();
       long trigger = in.readLong(), expires = in.readLong();
       String zone = in.readUTF();
@@ -168,7 +219,18 @@ final class ReminderSnapshotStore {
         consumed[i] = in.readLong();
         if (consumed[i] < 0) throw new IOException("Invalid consumed trigger");
       }
-      Snapshot snapshot = new Snapshot(token, state, trigger, expires, zone, wall, elapsed, consumed);
+      String group = null;
+      boolean opened = false;
+      if (version >= 3 && in.readBoolean()) {
+        group = in.readUTF();
+        if (!ReminderGroup.valid(group)) throw new IOException("Invalid reminder group");
+        opened = in.readBoolean();
+      }
+      int boot = version >= 4 ? in.readInt() : -1;
+      long originalWall = version >= 4 ? in.readLong() : wall;
+      long originalElapsed = version >= 4 ? in.readLong() : elapsed;
+      Snapshot snapshot = new Snapshot(token, state, trigger, expires, zone, wall, elapsed, consumed,
+          group, opened, boot, originalWall, originalElapsed);
       if (in.read() != -1) throw new IOException("Trailing snapshot data");
       return snapshot;
     }
@@ -181,9 +243,19 @@ final class ReminderSnapshotStore {
   }
 
   void write(Snapshot snapshot) throws GeneralSecurityException, IOException {
+    write(snapshot, true);
+  }
+
+  void writeExisting(Snapshot snapshot) throws GeneralSecurityException, IOException {
+    write(snapshot, false);
+  }
+
+  private void write(Snapshot snapshot, boolean createKey) throws GeneralSecurityException, IOException {
     byte[] plaintext = encode(snapshot);
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-    cipher.init(Cipher.ENCRYPT_MODE, key(true));
+    SecretKey secret = key(createKey);
+    if (secret == null) throw new IOException("Snapshot key unavailable");
+    cipher.init(Cipher.ENCRYPT_MODE, secret);
     cipher.updateAAD(AAD);
     byte[] iv = cipher.getIV();
     if (iv == null || iv.length != IV_BYTES) throw new IOException("Unexpected IV");

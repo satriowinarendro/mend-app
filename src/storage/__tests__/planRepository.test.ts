@@ -16,6 +16,7 @@ import {
   planWeekday,
 } from "../../features/plans/rules";
 import { createTestDatabase } from "./sqliteTestAdapter";
+import { readNoteDetail, readPlanNotes, saveNote } from "../noteRepository";
 
 jest.mock("../database", () => ({ withProtectedDatabase: jest.fn() }));
 jest.mock("expo-crypto", () => {
@@ -52,6 +53,171 @@ beforeEach(async () => {
 afterEach(() => {
   fixture.close();
   jest.useRealTimers();
+});
+
+it("links only a deliberately selected practice and preserves reminder and note data", async () => {
+  const note = await saveNote(
+    {
+      day: base.day!,
+      zone: "UTC",
+      body: "Fictional private source text",
+      title: null,
+      category: "Preference",
+      tags: [],
+      pinned: false,
+      showOnToday: false,
+    },
+    "note",
+  );
+  const draft = {
+    ...base,
+    title: "Check my calendar first",
+    time: 18 * 60,
+    reminderTime: null,
+    reminderOffsetMinutes: 15,
+  };
+  const unlinked = await createPlan(draft, "unlinked", note.id, true);
+  const linkedNote = await readNoteDetail(note.id);
+  expect(unlinked.practiceId).toBeUndefined();
+  const originalIntent = fixture.native
+    .prepare("SELECT * FROM plan_reminder_intents WHERE ref = ?")
+    .get(unlinked.ref);
+  const linked = await editPlan(
+    unlinked.ref,
+    { ...draft, practiceId: "reliable.02" },
+    "this",
+    unlinked.revision,
+    "link",
+  );
+  expect(linked.practiceId).toBe("reliable.02");
+  expect(
+    fixture.native
+      .prepare("SELECT * FROM plan_reminder_intents WHERE ref = ?")
+      .get(unlinked.ref),
+  ).toEqual(originalIntent);
+  expect(linkedNote).toMatchObject({
+    id: note.id,
+    linked: true,
+    excerpt: note.excerpt,
+  });
+  expect(await readNoteDetail(note.id)).toEqual(linkedNote);
+  expect((await readPlanNotes(linked.planId)).map((n) => n.id)).toEqual([
+    note.id,
+  ]);
+  expect(
+    fixture.native.prepare("SELECT count(*) n FROM practice_periods").get(),
+  ).toMatchObject({ n: 0 });
+  expect(
+    fixture.native.prepare("SELECT count(*) n FROM practice_selections").get(),
+  ).toMatchObject({ n: 0 });
+  const moved = await editPlan(
+    linked.ref,
+    { ...draft, practiceId: linked.practiceId, day: "2026-12-22" },
+    "this",
+    linked.revision,
+    "move",
+  );
+  expect(moved.practiceId).toBe("reliable.02");
+  expect(await readNoteDetail(note.id)).toEqual(linkedNote);
+});
+
+it("keeps explicit occurrence unlinking and historical series links across future edits", async () => {
+  const daily = {
+    ...base,
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    practiceId: "reliable.02",
+  };
+  const first = await createPlan(daily, "linked-series");
+  const second = (await readPlanDay("2026-12-22")).items[0];
+  const third = (await readPlanDay("2026-12-23")).items[0];
+  const unlinked = await editPlan(
+    second.ref,
+    { ...daily, day: second.day, practiceId: null },
+    "this",
+    first.revision,
+    "unlink-one",
+  );
+  expect(unlinked.practiceId).toBeUndefined();
+  expect((await readPlanOccurrence(second.ref))?.practiceId).toBeUndefined();
+  const done = await recordPlanOutcome(
+    third.ref,
+    "kept",
+    unlinked.revision,
+    "done",
+  );
+  const changed = await editPlan(
+    first.ref,
+    { ...daily, practiceId: "reliable.03" },
+    "future",
+    done.revision,
+    "new-series",
+  );
+  expect(changed.practiceId).toBe("reliable.03");
+  expect((await readPlanOccurrence(second.ref))?.practiceId).toBeUndefined();
+  expect(await readPlanOccurrence(third.ref)).toMatchObject({
+    practiceId: "reliable.02",
+    outcome: "kept",
+  });
+  expect((await readPlanDay("2026-12-24")).items[0].practiceId).toBe(
+    "reliable.03",
+  );
+});
+
+it("rejects new unavailable or paused connection links and retains historical links on edits", async () => {
+  await expect(
+    createPlan({ ...base, practiceId: "missing.99" }, "bad"),
+  ).rejects.toThrow("Invalid plan");
+  const first = await createPlan({ ...base, practiceId: "presence.01" }, "one");
+  await fixture.db.runAsync(
+    "INSERT INTO pauses (scope, start_ms, end_ms) VALUES ('contact', ?, NULL)",
+    Date.now() - 1000,
+  );
+  await expect(
+    createPlan({ ...base, practiceId: "listen.01" }, "paused"),
+  ).rejects.toThrow("unavailable during pause");
+  const retained = await editPlan(
+    first.ref,
+    { ...base, practiceId: "presence.01", title: "Changed title" },
+    "this",
+    first.revision,
+    "retain",
+  );
+  expect(retained.practiceId).toBe("presence.01");
+  await fixture.db.runAsync(
+    "UPDATE plan_occurrence_overrides SET practice_id = ? WHERE occurrence_id = ?",
+    "retired.01",
+    first.ref,
+  );
+  const historical = await readPlanOccurrence(first.ref);
+  expect(historical?.practiceId).toBe("retired.01");
+  const edited = await editPlan(
+    first.ref,
+    { ...base, practiceId: "retired.01", title: "Retain history" },
+    "this",
+    retained.revision,
+    "historical",
+  );
+  expect(edited.practiceId).toBe("retired.01");
+  await expect(
+    editPlan(
+      first.ref,
+      { ...base, practiceId: "invented.01" },
+      "this",
+      edited.revision,
+      "invent",
+    ),
+  ).rejects.toThrow("Practice unavailable");
+  expect(
+    (
+      await editPlan(
+        first.ref,
+        { ...base, practiceId: "reliable.02" },
+        "this",
+        edited.revision,
+        "private",
+      )
+    ).practiceId,
+  ).toBe("reliable.02");
 });
 
 it("D11 / F03 distinguishes midnight, Anytime and Later, and preserves simultaneous creation order", async () => {
@@ -424,6 +590,22 @@ it("F11: V7 legacy command retries and exact intent survive the V8 upgrade", asy
     .prepare("SELECT * FROM applied_plan_commands ORDER BY id")
     .all();
   fixture.native.exec(`
+    DROP TABLE applied_assessment_commands;
+    DROP TABLE assessment_revisions;
+    DROP TABLE assessments;
+    DROP INDEX plan_version_practice;
+    DROP INDEX plan_override_practice;
+    ALTER TABLE plan_versions DROP COLUMN practice_id;
+    ALTER TABLE plan_occurrence_overrides DROP COLUMN practice_id;
+    DROP TABLE reminder_coverage;
+    DROP INDEX plan_reminder_expiry;
+    DROP TABLE applied_transition_commands;
+    DROP TABLE transition_reminder_intents;
+    DROP TABLE transition_reminders;
+    DROP TABLE applied_reminder_snoozes;
+    ALTER TABLE plan_versions DROP COLUMN reminder_active;
+    ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_active;
+    ALTER TABLE plan_reminder_intents DROP COLUMN snooze_ms;
     ALTER TABLE plan_versions DROP COLUMN reminder_offset_minutes;
     ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_offset_minutes;
     PRAGMA user_version = 7;

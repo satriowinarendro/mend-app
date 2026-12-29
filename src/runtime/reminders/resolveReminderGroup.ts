@@ -1,0 +1,225 @@
+import * as Crypto from "expo-crypto";
+import type { SQLiteDatabase } from "expo-sqlite";
+import { localPlanInstant, planWeekday } from "../../features/plans/rules";
+import { occurrenceReminderIntent } from "../../features/reminders/planReminder";
+import { withProtectedDatabase } from "../../storage/database";
+import { reminders } from "./nativeReminders";
+import { readReminderPausePolicy } from "./reminderCoordinator";
+
+/** Opaque values obtained from the native bridge after the access gate opens. */
+export interface OpenReminderMember {
+  slot: string;
+  trigger: number;
+}
+
+export type ReminderGroupTarget =
+  | {
+      kind: "plan";
+      ref: string;
+      title: string;
+      promise: boolean;
+      revision: number;
+      trigger: number;
+    }
+  | {
+      kind: "transition";
+      id: string;
+      label: string;
+      revision: number;
+      trigger: number;
+    };
+
+interface PlanRow {
+  ref: string;
+  title: string;
+  promise: number;
+  revision: number;
+  creation_order: number;
+  day: string | null;
+  time: number | null;
+  reminder_minute: number | null;
+  reminder_offset_minutes: number | null;
+  fixed_ms: number | null;
+  trigger_ms: number;
+  snooze_ms: number | null;
+  expires_ms: number;
+  zone: string;
+  authorized: number;
+}
+interface TransitionRow {
+  ref: string;
+  id: string;
+  label: string;
+  revision: number;
+  minute: number;
+  weekdays: number;
+  source_day: string;
+  trigger_ms: number;
+  expires_ms: number;
+  zone: string;
+}
+
+async function slotFor(ref: string): Promise<string> {
+  // Matches ReminderSlot.fromReference, which hashes the UTF-8 occurrence ref.
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, ref);
+}
+
+/**
+ * Resolve only after setup and the protected access gate have succeeded.
+ * This function is read-only. A stale or unavailable member is discarded.
+ * Re-run it before navigating from a displayed group and compare revisions.
+ */
+export function resolveReminderGroup(
+  resolveNativeMembers: () => Promise<readonly OpenReminderMember[] | null>,
+): Promise<ReminderGroupTarget[]> {
+  // All reminder edits cancel their native slots on this same queue. Resolve
+  // the native token while holding the queue so an edit cannot intervene.
+  return withProtectedDatabase(async (db) => {
+    const members = await resolveNativeMembers();
+    return members ? resolveReminderGroupInQueue(db, members) : [];
+  });
+}
+
+/** Resolve while the caller holds the protected database queue. */
+export async function resolveReminderGroupInQueue(
+  db: SQLiteDatabase,
+  members: readonly OpenReminderMember[],
+): Promise<ReminderGroupTarget[]> {
+  if (!Array.isArray(members) || !members.length || members.length > 2000)
+    return [];
+  const now = Date.now();
+  const slots = new Map<string, number>();
+  for (const member of members) {
+    if (
+      !member ||
+      typeof member.slot !== "string" ||
+      !/^[0-9a-f]{64}$/.test(member.slot) ||
+      !Number.isSafeInteger(member.trigger) ||
+      member.trigger < 0 ||
+      member.trigger > now
+    )
+      return [];
+    const prior = slots.get(member.slot);
+    if (prior !== undefined && prior !== member.trigger) return [];
+    slots.set(member.slot, member.trigger);
+  }
+  const caps = await reminders.capabilities();
+  if (!caps.exactAlarms || caps.notifications !== "available") return [];
+  const triggers = [...new Set(slots.values())];
+  const paused = await readReminderPausePolicy(db);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const plans = new Map<string, PlanRow>();
+  const transitions = new Map<string, TransitionRow>();
+  for (let i = 0; i < triggers.length; i += 100) {
+    const batch = triggers.slice(i, i + 100);
+    const marks = batch.map(() => "?").join(",");
+    const planRows = await db.getAllAsync<PlanRow>(
+      `SELECT r.ref, r.trigger_ms, r.snooze_ms, r.expires_ms, r.zone,
+         o.due_day AS day, o.due_minute AS time, p.revision, p.creation_order,
+         CASE WHEN x.occurrence_id IS NULL THEN v.title ELSE x.title END AS title,
+         CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END AS promise,
+         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
+         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
+         CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
+         CASE WHEN v.weekdays = 0 AND (x.occurrence_id IS NULL OR x.weekdays = 0) THEN 1
+           WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS authorized
+         FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
+         JOIN plans p ON p.id = o.plan_id
+         JOIN plan_versions v ON v.id = o.version_id AND v.plan_id = o.plan_id
+         LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+         WHERE (r.trigger_ms IN (${marks}) OR r.snooze_ms IN (${marks}))
+           AND o.outcome IS NULL AND r.expires_ms > ?`,
+      ...batch,
+      ...batch,
+      now,
+    );
+    for (const row of planRows) plans.set(row.ref, row);
+    const transitionRows = await db.getAllAsync<TransitionRow>(
+      `SELECT r.ref, r.schedule_id AS id, r.source_day, r.trigger_ms, r.expires_ms, r.zone,
+         s.label, s.revision, s.minute, s.weekdays
+         FROM transition_reminder_intents r JOIN transition_reminders s ON s.id = r.schedule_id
+         WHERE r.trigger_ms IN (${marks}) AND r.expires_ms > ? AND s.enabled = 1`,
+      ...batch,
+      now,
+    );
+    for (const row of transitionRows) transitions.set(row.ref, row);
+  }
+  const found: { target: ReminderGroupTarget; order: number }[] = [];
+  for (const row of plans.values()) {
+    const trigger = row.snooze_ms ?? row.trigger_ms;
+    if (
+      !row.authorized ||
+      row.zone !== zone ||
+      trigger > now ||
+      paused(now) ||
+      paused(trigger)
+    )
+      continue;
+    const expected = occurrenceReminderIntent({
+      ref: row.ref,
+      day: row.day,
+      time: row.time,
+      reminderTime: row.reminder_minute,
+      ...(row.reminder_offset_minutes === null
+        ? {}
+        : { reminderOffsetMinutes: row.reminder_offset_minutes }),
+      ...(row.fixed_ms === null ? {} : { fixedInstant: row.fixed_ms }),
+    });
+    if (
+      !expected ||
+      expected.trigger !== row.trigger_ms ||
+      slots.get(await slotFor(row.ref)) !== trigger
+    )
+      continue;
+    if (Date.now() >= row.expires_ms) continue;
+    found.push({
+      target: {
+        kind: "plan",
+        ref: row.ref,
+        title: row.title,
+        promise: row.promise === 1,
+        revision: row.revision,
+        trigger,
+      },
+      order: row.creation_order,
+    });
+  }
+  for (const row of transitions.values()) {
+    const trigger = row.trigger_ms;
+    if (
+      row.zone !== zone ||
+      trigger > now ||
+      paused(now, "private") ||
+      paused(trigger, "private")
+    )
+      continue;
+    if (
+      !(row.weekdays & (1 << planWeekday(row.source_day))) ||
+      localPlanInstant(row.source_day, row.minute) !== trigger ||
+      slots.get(await slotFor(row.ref)) !== trigger
+    )
+      continue;
+    if (Date.now() >= row.expires_ms) continue;
+    found.push({
+      target: {
+        kind: "transition",
+        id: row.id,
+        label: row.label,
+        revision: row.revision,
+        trigger,
+      },
+      order: Number.MAX_SAFE_INTEGER,
+    });
+  }
+  return found
+    .sort(
+      (a, b) =>
+        Number(b.target.kind === "plan" && b.target.promise) -
+          Number(a.target.kind === "plan" && a.target.promise) ||
+        a.order - b.order ||
+        (a.target.kind === "plan" ? a.target.ref : a.target.id).localeCompare(
+          b.target.kind === "plan" ? b.target.ref : b.target.id,
+        ),
+    )
+    .map(({ target }) => target);
+}

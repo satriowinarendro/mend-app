@@ -1,7 +1,35 @@
 import { migrateDatabase } from "../migrations";
 import { createTestDatabase } from "./sqliteTestAdapter";
 
+function removeV10(test: ReturnType<typeof createTestDatabase>): void {
+  test.native.exec(`
+    DROP TABLE applied_assessment_commands;
+    DROP TABLE assessment_revisions;
+    DROP TABLE assessments;
+    DROP INDEX plan_version_practice;
+    DROP INDEX plan_override_practice;
+    ALTER TABLE plan_versions DROP COLUMN practice_id;
+    ALTER TABLE plan_occurrence_overrides DROP COLUMN practice_id;
+  `);
+}
+
+function removeV9(test: ReturnType<typeof createTestDatabase>): void {
+  removeV10(test);
+  test.native.exec(`
+    DROP TABLE reminder_coverage;
+    DROP INDEX plan_reminder_expiry;
+    DROP TABLE applied_transition_commands;
+    DROP TABLE transition_reminder_intents;
+    DROP TABLE transition_reminders;
+    DROP TABLE applied_reminder_snoozes;
+    ALTER TABLE plan_versions DROP COLUMN reminder_active;
+    ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_active;
+    ALTER TABLE plan_reminder_intents DROP COLUMN snooze_ms;
+  `);
+}
+
 function removeV8(test: ReturnType<typeof createTestDatabase>): void {
+  removeV9(test);
   test.native.exec(`
     ALTER TABLE plan_versions DROP COLUMN reminder_offset_minutes;
     ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_offset_minutes;
@@ -33,7 +61,7 @@ it("upgrades v1 without losing the protected fixture", async () => {
     `);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 8,
+      user_version: 10,
     });
     expect(test.native.prepare("SELECT body FROM fixture").get()).toMatchObject(
       {
@@ -72,12 +100,12 @@ it("rolls back schema and version on failure and rejects unknown versions", asyn
         .prepare("SELECT name FROM sqlite_master WHERE name = 'preferences'")
         .get(),
     ).toBeUndefined();
-    test.native.exec("PRAGMA user_version = 9");
+    test.native.exec("PRAGMA user_version = 11");
     await expect(migrateDatabase(test.db, false)).rejects.toThrow(
       "Storage recovery required",
     );
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 9,
+      user_version: 11,
     });
   } finally {
     test.close();
@@ -90,7 +118,7 @@ it("creates fresh stores only when explicitly initializing", async () => {
     await expect(migrateDatabase(test.db, false)).rejects.toThrow();
     await migrateDatabase(test.db, true);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 8,
+      user_version: 10,
     });
     expect(test.native.prepare("SELECT * FROM fixture").all()).toHaveLength(0);
   } finally {
@@ -158,7 +186,7 @@ it("D03 upgrades v2 atomically and preserves M1 records across an interrupted v3
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 8,
+      user_version: 10,
     });
     expect(
       test.native.prepare("SELECT setup_complete FROM preferences").get(),
@@ -259,7 +287,9 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
                     "search_category",
                     "search_text",
                     "reminder_offset_minutes",
-                  ].includes(key),
+                    "reminder_active",
+                  ].includes(key) &&
+                  !(table === "plan_versions" && key === "practice_id"),
               ),
             ),
           ),
@@ -282,7 +312,7 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 8,
+      user_version: 10,
     });
     expect(snapshot()).toEqual(original);
     expect(
@@ -383,7 +413,9 @@ it("D12 upgrades v4 atomically without changing journal, plan or M1 records", as
                     "search_category",
                     "search_text",
                     "reminder_offset_minutes",
-                  ].includes(key),
+                    "reminder_active",
+                  ].includes(key) &&
+                  !(table === "plan_versions" && key === "practice_id"),
               ),
             ),
           ),
@@ -408,7 +440,7 @@ it("D12 upgrades v4 atomically without changing journal, plan or M1 records", as
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 8,
+      user_version: 10,
     });
     expect(snapshot()).toEqual(original);
     expect(test.native.prepare("SELECT * FROM capacity_events").all()).toEqual(
@@ -560,7 +592,7 @@ it("F11: V7 preserves legacy preferences and existing activation receipts when u
     test.failAfter();
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 8,
+      user_version: 10,
     });
     const after = snapshot();
     expect(after[0]).toEqual([
@@ -575,11 +607,109 @@ it("F11: V7 preserves legacy preferences and existing activation receipts when u
         reminder_offset_minutes: null,
       }),
     ]);
-    expect(after.slice(2)).toEqual(before.slice(2));
+    expect(after[2]).toEqual(
+      before[2].map((row) => ({ ...row, snooze_ms: null })),
+    );
+    expect(after[3]).toEqual(before[3]);
     expect(() =>
       test.native.exec("UPDATE plan_versions SET reminder_offset_minutes = 0"),
     ).toThrow();
     expect(test.native.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    test.close();
+  }
+});
+
+it("F11: V8 preserves one-off activation and does not activate old recurring preferences", async () => {
+  const test = createTestDatabase();
+  try {
+    await migrateDatabase(test.db, true);
+    removeV9(test);
+    test.native.exec(`
+      INSERT INTO plans VALUES ('one', 1, 100, 100, 1), ('repeat', 2, 100, 100, 1);
+      INSERT INTO plan_versions
+        (id, plan_id, source_start, active, anchor_day, title, due_minute, weekdays, promise, reminder_offset_minutes)
+        VALUES ('v1', 'one', '2027-01-01', 1, '2027-01-01', 'Synthetic one', 720, 0, 0, 60),
+          ('v2', 'repeat', '2027-01-01', 1, '2027-01-01', 'Synthetic repeat', 720, 2, 0, 60);
+      INSERT INTO plan_occurrences (id, plan_id, version_id, source_day, source_key, due_day, due_minute)
+        VALUES ('r1', 'one', 'v1', '2027-01-01', '2027-01-01', '2027-01-01', 720);
+      INSERT INTO plan_reminder_intents VALUES ('r1', 1799990000000, 1799993600000, 'UTC');
+      PRAGMA user_version = 8;
+    `);
+    test.failAfter("PRAGMA user_version = 9");
+    await expect(migrateDatabase(test.db, false)).rejects.toThrow(
+      "Injected failure",
+    );
+    expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
+      user_version: 8,
+    });
+    expect(
+      test.native
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE name = 'transition_reminders'",
+        )
+        .get(),
+    ).toBeUndefined();
+    test.failAfter();
+    await migrateDatabase(test.db, false);
+    expect(
+      test.native
+        .prepare("SELECT reminder_active FROM plan_versions ORDER BY id")
+        .all(),
+    ).toEqual([{ reminder_active: 0 }, { reminder_active: 0 }]);
+    expect(
+      test.native
+        .prepare("SELECT ref, trigger_ms, snooze_ms FROM plan_reminder_intents")
+        .all(),
+    ).toEqual([{ ref: "r1", trigger_ms: 1799990000000, snooze_ms: null }]);
+    expect(
+      test.native
+        .prepare("SELECT count(*) AS n FROM transition_reminders")
+        .get(),
+    ).toMatchObject({ n: 0 });
+    expect(test.native.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    test.close();
+  }
+});
+
+it("F10: V9 upgrades without linking old plans and rolls back interrupted review migration", async () => {
+  const test = createTestDatabase();
+  try {
+    await migrateDatabase(test.db, true);
+    removeV10(test);
+    test.native.exec(`
+      INSERT INTO plans VALUES ('p', 1, 1, 1, 1);
+      INSERT INTO plan_versions (id, plan_id, source_start, active, anchor_day, title, weekdays, promise)
+        VALUES ('v', 'p', '2026-12-21', 1, '2026-12-21', 'Synthetic', 0, 0);
+      INSERT INTO plan_occurrences (id, plan_id, version_id, source_day, source_key, due_day)
+        VALUES ('r', 'p', 'v', '2026-12-21', '2026-12-21', '2026-12-21');
+      PRAGMA user_version = 9;
+    `);
+    test.failAfter("PRAGMA user_version = 10");
+    await expect(migrateDatabase(test.db, false)).rejects.toThrow(
+      "Injected failure",
+    );
+    expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
+      user_version: 9,
+    });
+    expect(
+      test.native
+        .prepare("PRAGMA table_info(plan_versions)")
+        .all()
+        .some((row) => row.name === "practice_id"),
+    ).toBe(false);
+    test.failAfter();
+    await migrateDatabase(test.db, false);
+    expect(
+      test.native.prepare("SELECT practice_id FROM plan_versions").get(),
+    ).toMatchObject({ practice_id: null });
+    expect(
+      test.native.prepare("SELECT id, outcome FROM plan_occurrences").get(),
+    ).toMatchObject({ id: "r", outcome: null });
+    expect(
+      test.native.prepare("SELECT count(*) AS n FROM assessments").get(),
+    ).toMatchObject({ n: 0 });
   } finally {
     test.close();
   }

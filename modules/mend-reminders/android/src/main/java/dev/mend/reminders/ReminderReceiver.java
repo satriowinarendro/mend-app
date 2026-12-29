@@ -10,6 +10,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
     if (intent == null || !ReminderDelivery.ACTION.equals(intent.getAction())) return;
     String slot = ReminderSlot.fromUri(intent.getDataString());
     if (slot == null) return;
-    ReminderDelivery.receive(context.getApplicationContext(), slot, intent.getStringExtra(ReminderDelivery.TOKEN));
+    String token = intent.getStringExtra(ReminderDelivery.TOKEN);
+    Context application = context.getApplicationContext();
+    ReminderWorker.submit(goAsync(), deadline -> ReminderDelivery.receive(application, slot, token, deadline));
   }
 }

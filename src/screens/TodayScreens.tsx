@@ -306,6 +306,7 @@ export function TodayScreen({
           onPress={() => openJournal(clock.day)}
         />
       ) : null}
+      <Action label="Review my week" onPress={() => navigate("review")} />
       {readNotes && openNote ? (
         <TodayNotes
           enabled={enabled}

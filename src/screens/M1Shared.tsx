@@ -20,6 +20,8 @@ export type M1Route =
   | "detail"
   | "pause"
   | "day"
+  | "review"
+  | "history"
   | "restore";
 
 export interface M1Params {
