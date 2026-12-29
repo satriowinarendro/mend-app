@@ -15,10 +15,13 @@ Run on an offline release candidate using synthetic records. Each row is a test,
 | F08 | Double-tap save on a positive moment | Exactly one record survives a restart |
 | F09 | Skip reflection after a difficult moment | Moment remains, no invented outcome |
 | F10 | One capacity entry and six blank days | No practice evidence or personalized pattern |
-| F10b | Decline a proposed timing change | Existing settings and alert times remain intact |
 | F11 | Receive stale notification after editing | No stale write or exposed note |
 | F12 | Cancel export, then try malformed JSON and cancel a valid preview | Existing data, lock and schedules remain usable |
 | F12b | Confirm delete all, relaunch and tap old alert | Clean setup, no readable records or active alerts, independent exports untouched |
+
+### F10b · Deferred future candidate
+
+After personal daily use, revisit whether a timing suggestion would help. If implemented later, declining a proposed timing change must leave existing settings and alert times intact. Accepting must require a preview and explicit save. This case is excluded from the v0.1 release gate. Manual plan edits remain available.
 
 ### F12 · Personal JSON transfer
 

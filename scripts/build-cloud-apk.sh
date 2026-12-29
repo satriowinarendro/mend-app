@@ -9,13 +9,15 @@ fi
 
 strict=0
 review_ui=0
+owner_release=0
 ref=""
 for argument in "$@"; do
   case "$argument" in
     --strict) strict=1 ;;
     --ui) review_ui=1 ;;
+    --owner-release) owner_release=1; strict=1 ;;
     --help|-h)
-      echo 'Usage: scripts/build-cloud-apk.sh [--strict] [--ui] [commit]'
+      echo 'Usage: scripts/build-cloud-apk.sh [--strict] [--ui] [--owner-release] [commit]'
       echo 'The default is a diagnostic build. --strict fails on Expo compatibility errors.'
       echo '--ui runs the browser checks and saves evidence for visual review.'
       exit 0 ;;
@@ -29,8 +31,16 @@ for argument in "$@"; do
   esac
 done
 ref="${ref:-HEAD}"
+if [[ "$owner_release" -eq 0 ]] && { compgen -e | grep -q '^MEND_OWNER_' || [[ -n "${MEND_PREVIOUS_VERSION_CODE:-}" ]]; }; then
+  echo 'Owner signing settings require --owner-release.' >&2
+  exit 2
+fi
+if [[ "$owner_release" -eq 1 && -n "$build_variant" ]]; then
+  echo 'Owner release cannot be combined with a development or verification variant.' >&2
+  exit 2
+fi
 if [[ "$strict" -eq 1 && -n "$build_variant" ]]; then
-  echo 'Strict pre-push verification requires MEND_BUILD_VARIANT to be unset. Unset it to verify the canonical app ID.' >&2
+  echo 'Strict verification requires MEND_BUILD_VARIANT to be unset. Unset it to verify the canonical app ID.' >&2
   exit 2
 fi
 
@@ -65,7 +75,16 @@ cloud_android_prepare_java
 "$repo_root/scripts/check-cloud-android.sh"
 
 work_root="${MEND_WORK_ROOT:-$(dirname "$repo_root")/mend-build-work}"
-artifact_root="$MEND_ARTIFACT_DIR"
+if [[ "$owner_release" -eq 1 ]]; then
+  umask 077
+  if [[ -z "${MEND_OWNER_ARTIFACT_DIR:-}" || "$MEND_OWNER_ARTIFACT_DIR" != /* ]]; then
+    echo 'Set MEND_OWNER_ARTIFACT_DIR to an absolute private output directory.' >&2
+    exit 2
+  fi
+  artifact_root="$MEND_OWNER_ARTIFACT_DIR"
+else
+  artifact_root="$MEND_ARTIFACT_DIR"
+fi
 mkdir -p "$work_root" "$artifact_root"
 # Resolve caller-relative paths before changing into the archived checkout.
 work_root="$(cd -- "$work_root" && pwd -P)"
@@ -98,6 +117,9 @@ trap cleanup EXIT
 source_dir="$work_dir/source"
 mkdir "$source_dir"
 git -C "$repo_root" archive --format=tar "$commit" | tar -xf - -C "$source_dir"
+if [[ "$owner_release" -eq 1 ]]; then
+  python3 "$source_dir/scripts/owner-android-release.py" check "$source_dir" "$repo_root" "$work_root" "$artifact_root"
+fi
 cd "$source_dir"
 if [[ "$build_variant" == "verification" ]]; then
   export MEND_BUILD_VARIANT=verification
@@ -165,11 +187,16 @@ if [[ "$review_ui" -eq 1 ]]; then
   ui_evidence="$(mktemp -d "$ui_artifact_root/ui-${short_commit}.XXXXXXXX")"
   cp -a "$work_dir/ui/." "$ui_evidence/"
   echo "UI evidence: $ui_evidence"
-  echo 'Review the screenshots and interactions before pushing. Android device checks remain separate.'
+  echo 'Review the screenshots and interactions before distributing the APK. Android device checks remain separate.'
 fi
-echo 'Generating and signing the disposable Android project.'
+echo 'Generating the Android project.'
 npx expo prebuild --platform android --clean --no-install
-bash scripts/prepare-verification.sh
+if [[ "$owner_release" -eq 1 ]]; then
+  bash scripts/pin-gradle-wrapper.sh
+  python3 scripts/owner-android-release.py prepare "$source_dir/android/app/build.gradle"
+else
+  bash scripts/prepare-verification.sh
+fi
 # Gradle daemons also read the generated project properties. Nothing is written
 # to the user's global Gradle configuration.
 python3 "$repo_root/scripts/cloud-android-java.py" gradle-properties "$source_dir/android/gradle.properties"
@@ -229,8 +256,17 @@ fi
 
 echo 'Auditing the packaged APK.'
 apk="$source_dir/android/app/build/outputs/apk/release/app-release.apk"
+if [[ "$owner_release" -eq 1 ]]; then
+  python3 scripts/owner-android-release.py sign \
+    "$source_dir/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
+    "$apk" "$repo_root" "$work_root" "$artifact_root"
+fi
 test -f "$apk"
-if [[ "$build_variant" == "verification" ]]; then
+if [[ "$owner_release" -eq 1 ]]; then
+  python3 "$source_dir/scripts/audit-apk.py" "$apk" --signer-sha256 "$MEND_OWNER_CERT_SHA256" \
+    --version-code "$(node -p 'require("./app.json").expo.android.versionCode')" \
+    --version-name "$(node -p 'require("./app.json").expo.version')"
+elif [[ "$build_variant" == "verification" ]]; then
   python3 "$source_dir/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore" --verification
 else
   python3 "$source_dir/scripts/audit-apk.py" "$apk" "$source_dir/android/app/debug.keystore"
@@ -254,12 +290,18 @@ PY
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 artifact_prefix=mend
-if [[ "$build_variant" == "verification" ]]; then
+if [[ "$owner_release" -eq 1 ]]; then
+  artifact_prefix=mend-daily
+elif [[ "$build_variant" == "verification" ]]; then
   artifact_prefix=mend-verification
 fi
 artifact_stage="$(mktemp "$artifact_root/.mend-${short_commit}.XXXXXXXX.apk.part")"
 cp "$apk" "$artifact_stage"
-chmod 0644 "$artifact_stage"
+if [[ "$owner_release" -eq 1 ]]; then
+  chmod 0600 "$artifact_stage"
+else
+  chmod 0644 "$artifact_stage"
+fi
 artifact_sha256="$(sha256sum "$artifact_stage" | awk '{print $1}')"
 suffix=0
 while :; do

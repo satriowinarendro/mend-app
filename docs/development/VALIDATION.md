@@ -231,13 +231,25 @@ The preview attempt logged as `34293f0` stopped during browser verification at `
 
 The M5 working tree passed TypeScript, ESLint and formatting. Jest passed 34 suites and 249 tests. The reminder host checks passed 67 Java checks and 21 Python tests. The review tests cover migration rollback, original answer corrections, explicit plan unlinking, dated impression context, command retries and historical pagination. These are host results. Android packaging is deliberately deferred at the owner's request.
 
-The final browser run passed 16 scenarios and 20 interaction groups using Chromium `158.0.8127.0`. At 390 × 844 with normal text and 320 × 640 with 1.4× text, the review covered source correction, linked plans, impressions, history, practice selection, empty states and suppressed contact suggestions during a pause. Screenshots and the working-tree manifest are in `/tmp/mend-m5-safety-final`. Native accessibility, storage and device behavior remain unverified for M5. The timing-adjustment preview and acceptance workflow remains pending.
+The final browser run passed 16 scenarios and 20 interaction groups using Chromium `158.0.8127.0`. At 390 × 844 with normal text and 320 × 640 with 1.4× text, the review covered source correction, linked plans, impressions, history, practice selection, empty states and suppressed contact suggestions during a pause. Screenshots and the working-tree manifest are in `/tmp/mend-m5-safety-final`. Native accessibility, storage and device behavior remain unverified for M5. At that stage the timing-adjustment preview and acceptance workflow remained pending. F10b is now deferred until after personal daily use and feedback.
 
 ## M6 personal readiness
 
 The working tree is based on `1f2c5cd`. The earlier 281-test run belongs to a previous workspace and does not certify this reconstruction. The current focused portable, repository and migration suites passed 19 tests. They cover typed round-trip, staging rollback, destination safety, legacy intent migration and review flags. The native host checks passed 1,079 Java checks and 21 Python tests. The index tests cover candidate bounds and legacy state classification. They do not exercise Android Keystore or AtomicFile.
 
 The focused browser run used Chromium `158.0.8127.0` at 390 × 844 with normal text and 320 × 640 with 1.4× text. It passed the synthetic app-lock settings, export warning, staged preview, cancellation, replacement, deletion confirmation and setup import flows. Evidence is in `/workspace/scratch/9ee8375d92e7/mend-m6-ui-rebuilt-final`. The browser uses synthetic adapters. Physical Android authentication and credential fallback, document providers, SQLCipher, installed upgrades, lock lifecycle and alarm cancellation remain unverified.
+
+## Personal daily-use decision
+
+The owner elected to defer the My week timing suggestion workflow (F10b) until after personal daily use and feedback, and to skip a separate M6 device-verification APK. Manual plan editing remains available. A daily-use build does not establish installed-device verification or release clearance. Physical Android checks remain pending, including authentication and credential fallback, document providers, encrypted storage and recovery, installed upgrades, lock lifecycle, alarm cancellation and the applicable [release checklist](DEFINITION_OF_DONE.md). Earlier reported device observations retain their original scope.
+
+The scope change is documentation-only. The pinned [Expo overview and Vercel React Native guidance](REQUIRED_SKILLS.md) were reviewed. The existing offline native architecture and device verification requirements remain unchanged.
+
+## Daily-use build evidence and publication policy
+
+The owner-signed `--ui` build for source `57b396b10c6ace86918c16066f2fdda3468752ab9ba1f65c7517edc24295527e` (tree `4b6e65b7a0235fdee592d63c3ec0ac08333528f28b4b9953c3bec98891e0ffd7`) passed the strict host checks, Android release build and owner signing and privacy audit. Jest passed 37 suites and 269 tests, reminder checks passed 1,079 checks, and Python passed 29 tests. Chromium 158.0.8127.0 passed 16 scenarios and 21 interaction groups at 390 × 844 normal text and 320 × 640 at 1.4× text. The browser manifest recorded the clean source revision. Installed-device checks remain pending.
+
+The subsequent publication policy update changes documentation and two build-script messages only. No tests or builds were repeated for those changes. The earlier evidence applies to the source above. Build and audit the installable APK from the verified merged main revision.
 
 ## Open validation questions
 

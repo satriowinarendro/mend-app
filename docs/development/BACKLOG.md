@@ -33,13 +33,17 @@ E1a through E1d precede M1. Introduce the shared checks and disposable build in 
 | E3b.1 · M4 | Historical single-slot inexact feasibility probe. See [probe](REMINDER_PROBE.md). | E1d, E4a | Historical host evidence only. Quiet-hour suppression is superseded by the v0.1 decision. |
 | E3b · first slice | [Prove one explicitly timed plan reminder in installed Mend](NOTIFICATION_TESTS.md#first-feasibility-check). | E3a, E4a, E3b.1 | Eligible delivery, denial, revocation, pause, expiry and cancellation. Audit the release manifest. |
 | E3b · M4 | Broader local plan and transition reminders with permissions, grouping and reconciliation | E5a, E4a, E4b, E3b.1 | F05b, F11. [N01–N14](NOTIFICATION_TESTS.md), with import and deletion checks completed in E7. Denial leaves manual flows available. Snoozing one grouped item preserves the others. Recheck a stale tap after unlock. |
-| E6b · M5 | My week, historical answers, corrections, linked outcomes and optional impressions | E5a, E6a, E4b | F10, F10b, Q235. Trace four recorded dates to their sources. Correct one and check that the day count stays at four. |
+| E6b · M5 | My week, historical answers, corrections, linked outcomes and optional impressions | E5a, E6a, E4b | F10, Q235. Trace four recorded dates to their sources. Correct one and check that the day count stays at four. |
 | E7 · M6 | Lock lifecycle, plain JSON export with privacy warning, restore, cancellation and Delete all | E1e, E3b, E5b, E6b | F12, F12b. Recover on another device. Cancel or interrupt recovery. Verify stale alerts after reset and independent backup survival. |
-| E8 · M6 | Release audit, accessibility, content and safety review | E7 | All [acceptance cases](../product/ACCEPTANCE_CRITERIA.md), [six signed-candidate journeys](TESTING_STRATEGY.md#six-candidate-journeys) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
+| E8 · M6 | Release audit, accessibility, content and safety review | E7 | Applicable v0.1 [acceptance cases](../product/ACCEPTANCE_CRITERIA.md), [six signed-candidate journeys](TESTING_STRATEGY.md#six-candidate-journeys) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
 
 **E3b evidence.** Recurring plan and private transition expansion, scoped snooze, and protected group resolution have host coverage. The [notification test matrix](NOTIFICATION_TESTS.md) still requires installed Android evidence for delivery, access, pause, tap and lifecycle behavior. Restore and Delete all checks remain with E7.
 
-**E6b scope.** My week reads original journal answers and explicitly linked persisted plan occurrences. Dated history and voluntary impressions remain independent of source corrections. Plan links require an explicit selection. The proposed timing-adjustment preview and acceptance workflow remains pending. A person can still edit a plan manually. Restore and deletion checks remain with E7.
+**E6b scope.** My week reads original journal answers and explicitly linked persisted plan occurrences. Dated history and voluntary impressions remain independent of source corrections. Plan links require an explicit selection. The timing suggestion workflow (F10b) is deferred until after personal daily use and feedback. A person can still edit a plan manually. Restore and deletion checks remain with E7.
+
+## Deferred candidate · after personal use
+
+F10b is not a v0.1 deliverable or release gate. Revisit the timing suggestion workflow after daily use feedback. If it is pursued, test preview, cancellation, explicit acceptance and preservation of existing alert times on cancellation.
 
 ## Pilot · M7
 

@@ -6,7 +6,7 @@ This is an E3b.1 single-slot experiment for F11 and N06. The Java gate and manif
 
 Use a disposable emulator or test device with synthetic data. The normal APK contains no instrumentation or diagnostic bridge. The separately installed test-only APK uses the same disposable signer and invokes the target's native adapter through instrumentation. It can schedule a real inexact alarm, read the minimal snapshot state, or clear it. A delayed trial replaces the same immutable `PendingIntent` with an inexact alarm at the chosen later instant. This deliberately injected delay does not demonstrate that Android naturally delayed an alarm.
 
-Build and audit the disposable target APK first using the [local verification procedure](../../AGENTS.md#local-verification-before-every-push). Use the same generated `android/app/debug.keystore` for the probe. The build script rejects other signer subjects. Keep both APKs and the signer outside Git.
+Build and audit the disposable target APK first using the [local verification procedure](WORKFLOW.md#local-verification-contract). Use the same generated `android/app/debug.keystore` for the probe. The build script rejects other signer subjects. Keep both APKs and the signer outside Git.
 
 ```bash
 bash scripts/build-reminder-probe.sh android/app/debug.keystore test-output/reminder-probe.apk
