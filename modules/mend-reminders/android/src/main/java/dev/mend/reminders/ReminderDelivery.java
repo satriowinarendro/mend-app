@@ -26,9 +26,8 @@ public final class ReminderDelivery {
   private static final int OPEN_REQUEST = 7103;
   private static final long MAX_VALIDITY = 60 * 60 * 1000L;
   private static final String NOTIFICATION_TAG = "mend-reminder-time:";
-  private static final Object LOCK = new Object();
+  static final Object LOCK = new Object();
   private static final int MAX_REPAIR_SLOTS = 128;
-  private static final int MAX_DELIVERY_SLOTS = 256;
 
   private ReminderDelivery() {}
 
@@ -116,6 +115,63 @@ public final class ReminderDelivery {
     alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pending);
   }
 
+  private static boolean openable(ReminderSnapshotStore.Snapshot s) {
+    return s != null && ReminderIndex.openable(s.state);
+  }
+  // Candidate enumeration only. Authenticated snapshots remain authoritative.
+  private static java.util.Set<String> activeSlots(Context context, long deadline) throws Exception {
+    ReminderSlotIndex index = new ReminderSlotIndex(context);
+    java.util.Set<String> slots = index.readIfPresent();
+    if (slots != null) return slots;
+    slots = new java.util.LinkedHashSet<>();
+    long now = System.currentTimeMillis();
+    for (String slot : ReminderSnapshotStore.slots(context)) {
+      checkDeadline(deadline);
+      ReminderSnapshotStore store = new ReminderSnapshotStore(context, slot);
+      ReminderSnapshotStore.Snapshot snapshot = store.readIfPresent();
+      if (!openable(snapshot)) continue;
+      if (!ReminderIndex.candidate(snapshot.state, snapshot.expiresMillis, now)) {
+        if ("ARMED".equals(snapshot.state)) {
+          store.writeExisting(snapshot.consume("SUPPRESSED"));
+          cancelPlatform(context, slot);
+        }
+        continue;
+      }
+      ReminderIndex.add(slots, slot);
+    }
+    checkDeadline(deadline);
+    index.write(slots);
+    return slots;
+  }
+  private static void pruneSlots(Context context, java.util.Set<String> slots, long deadline) throws Exception {
+    long now = System.currentTimeMillis();
+    java.util.Set<String> remaining = new java.util.LinkedHashSet<>(slots);
+    for (String slot : slots) {
+      checkDeadline(deadline);
+      ReminderSnapshotStore store = new ReminderSnapshotStore(context, slot);
+      ReminderSnapshotStore.Snapshot snapshot = store.readIfPresent();
+      if (openable(snapshot) && snapshot.expiresMillis > now) continue;
+      if (snapshot != null && "ARMED".equals(snapshot.state)) store.writeExisting(snapshot.consume("SUPPRESSED"));
+      cancelPlatform(context, slot);
+      remaining.remove(slot);
+    }
+    if (!remaining.equals(slots)) {
+      new ReminderSlotIndex(context).write(remaining);
+      slots.clear();
+      slots.addAll(remaining);
+    }
+  }
+  private static void indexSlot(Context context, java.util.Set<String> slots, String slot) throws Exception {
+    if (slots.contains(slot)) return;
+    if (slots.size() >= ReminderIndex.MAX_SLOTS) pruneSlots(context, slots, Long.MAX_VALUE);
+    ReminderIndex.add(slots, slot);
+    new ReminderSlotIndex(context).write(slots);
+  }
+  private static void unindexSlot(Context context, String slot) throws Exception {
+    java.util.Set<String> slots = activeSlots(context, Long.MAX_VALUE);
+    if (slots.remove(slot)) new ReminderSlotIndex(context).write(slots);
+  }
+
   // Invalidate the snapshot before canceling the platform alarm. A queued old
   // broadcast cannot claim a canceled or replacement generation's token.
   private static boolean cancelSlot(Context context, String slot) {
@@ -130,8 +186,8 @@ public final class ReminderDelivery {
       }
     } catch (Exception exception) {
       cleared = false;
-      // If writing an invalidation failed, erase the key to suppress queued delivery.
-      try { store.clear(); } catch (Exception ignored) {}
+      // Preserve replay history and block index access until recovery.
+      try { new ReminderSlotIndex(context).invalidate(); } catch (Exception ignored) {}
     }
     try {
       cancelPlatform(context, slot);
@@ -154,7 +210,7 @@ public final class ReminderDelivery {
 
   private static void dismissGroupIfAlone(Context context, long trigger, String excluded) {
     try {
-      for (String slot : ReminderSnapshotStore.slots(context)) {
+      for (String slot : activeSlots(context, Long.MAX_VALUE)) {
         if (slot.equals(excluded)) continue;
         ReminderSnapshotStore.Snapshot other = new ReminderSnapshotStore(context, slot).readIfPresent();
         if (other != null && ReminderGate.sameLiveGroup(other.triggerMillis, other.state, trigger)) return;
@@ -204,6 +260,9 @@ public final class ReminderDelivery {
         previous = null;
       }
       boolean cleared = cancelSlot(context, slot);
+      if (cleared) {
+        try { unindexSlot(context, slot); } catch (Exception exception) { cleared = false; }
+      }
       if (cleared && previous != null) dismissGroupIfAlone(context, previous.triggerMillis, slot);
       return cleared;
     }
@@ -213,13 +272,50 @@ public final class ReminderDelivery {
     synchronized (LOCK) {
       boolean cleared = true;
       try {
-        for (String slot : ReminderSnapshotStore.slots(context)) {
-          if (!cancelSlot(context, slot)) cleared = false;
-        }
-      } catch (Exception exception) {
-        cleared = false;
-      }
+        java.util.Set<String> slots;
+        try { slots = activeSlots(context, Long.MAX_VALUE); }
+        catch (Exception exception) { slots = ReminderSnapshotStore.slots(context); }
+        for (String slot : slots) if (!cancelSlot(context, slot)) cleared = false;
+        if (cleared) new ReminderSlotIndex(context).write(java.util.Collections.emptySet());
+      } catch (Exception exception) { cleared = false; }
       dismissAllGroups(context);
+      return cleared;
+    }
+  }
+  /** Lifecycle cleanup discards history and keys as well as OS registrations. */
+  static boolean resetForLifecycle(Context context) {
+    synchronized (LOCK) {
+      boolean cleared = true;
+      java.util.Set<String> slots = new java.util.LinkedHashSet<>();
+      try {
+        java.util.Set<String> indexed = new ReminderSlotIndex(context).readIfPresent();
+        if (indexed != null) slots.addAll(indexed);
+      } catch (Exception exception) { /* Full authoritative inventory follows. */ }
+      try { slots.addAll(ReminderSnapshotStore.slots(context)); }
+      catch (Exception exception) { cleared = false; }
+      for (String slot : slots) {
+        try {
+          cancelPlatform(context, slot);
+          new ReminderSnapshotStore(context, slot).clear();
+        } catch (Exception exception) { cleared = false; }
+      }
+      try {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return false;
+        for (android.service.notification.StatusBarNotification active : manager.getActiveNotifications()) {
+          String tag = active.getTag();
+          if (active.getId() == NOTIFICATION_ID && tag != null && tag.startsWith(NOTIFICATION_TAG))
+            manager.cancel(tag, NOTIFICATION_ID);
+        }
+        for (android.service.notification.StatusBarNotification active : manager.getActiveNotifications()) {
+          String tag = active.getTag();
+          if (active.getId() == NOTIFICATION_ID && tag != null && tag.startsWith(NOTIFICATION_TAG)) cleared = false;
+        }
+      } catch (RuntimeException exception) { cleared = false; }
+      try {
+        if (!ReminderSnapshotStore.slots(context).isEmpty()) cleared = false;
+        if (cleared) new ReminderSlotIndex(context).clear();
+      } catch (Exception exception) { cleared = false; }
       return cleared;
     }
   }
@@ -228,15 +324,15 @@ public final class ReminderDelivery {
     String slot = ReminderSlot.fromReference(reference);
     if (slot == null) return "invalid";
     synchronized (LOCK) {
+      java.util.Set<String> slots;
       try {
-        java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
-        if (slots.size() > MAX_DELIVERY_SLOTS ||
-            (slots.size() == MAX_DELIVERY_SLOTS && !slots.contains(slot))) {
-          return cancelWithResult(context, slot, "failed");
+        if (!new StorageMarker(context).allowsDelivery()) return "failed";
+        slots = activeSlots(context, Long.MAX_VALUE);
+        if (!slots.contains(slot) && slots.size() >= ReminderIndex.MAX_SLOTS) {
+          pruneSlots(context, slots, Long.MAX_VALUE);
+          if (slots.size() >= ReminderIndex.MAX_SLOTS) return "failed";
         }
-      } catch (Exception exception) {
-        return "failed";
-      }
+      } catch (Exception exception) { return "failed"; }
       ReminderSnapshotStore store = new ReminderSnapshotStore(context, slot);
       ReminderSnapshotStore.Snapshot previous;
       try {
@@ -260,9 +356,10 @@ public final class ReminderDelivery {
           return cancelWithResult(context, slot, "notifications_required");
         }
         try {
+          indexSlot(context, slots, slot);
           armPlatform(context, slot, previous.token, triggerMillis);
           return "scheduled";
-        } catch (RuntimeException exception) {
+        } catch (Exception exception) {
           return cancelWithResult(context, slot, canScheduleExact(context) ? "failed" : "exact_alarm_required");
         }
       }
@@ -276,6 +373,7 @@ public final class ReminderDelivery {
       long[] consumed = previous == null ? new long[0] : previous.consumedTriggers;
       if (ReminderHistory.contains(consumed, triggerMillis)) return "consumed";
       if (consumed.length >= ReminderHistory.MAX_CONSUMED) return "failed";
+      if (!new StorageMarker(context).allowsDelivery()) return "failed";
       long wall = System.currentTimeMillis();
       long elapsed = SystemClock.elapsedRealtime();
       String zone = TimeZone.getDefault().getID();
@@ -288,6 +386,7 @@ public final class ReminderDelivery {
           token, "ARMED", triggerMillis, expiresMillis, zone, wall, elapsed, consumed, bootCount(context));
       try {
         store.write(snapshot);
+        indexSlot(context, slots, slot);
         if (System.currentTimeMillis() >= triggerMillis) {
           return cancelWithResult(context, slot, "invalid");
         }
@@ -306,12 +405,16 @@ public final class ReminderDelivery {
   /** Restore only future, already-authorized snapshots after a system lifecycle event. */
   static void repairFuture(Context context, boolean boot, long deadline) {
     synchronized (LOCK) {
+      if (!new StorageMarker(context).allowsDelivery()) return;
       if (!canScheduleExact(context) || !"available".equals(notificationState(context))) return;
       int currentBoot = bootCount(context);
       try {
         checkDeadline(deadline);
-        java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
-        if (slots.size() > MAX_REPAIR_SLOTS) return;
+        java.util.Set<String> slots = activeSlots(context, deadline);
+        if (slots.size() > MAX_REPAIR_SLOTS) {
+          pruneSlots(context, slots, deadline);
+          if (slots.size() > MAX_REPAIR_SLOTS) return;
+        }
         for (String id : slots) {
           checkDeadline(deadline);
           ReminderSnapshotStore store = new ReminderSnapshotStore(context, id);
@@ -397,8 +500,7 @@ public final class ReminderDelivery {
     String zone = TimeZone.getDefault().getID();
     long latest = -1;
     checkDeadline(deadline);
-    java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
-    if (slots.size() > MAX_DELIVERY_SLOTS) throw new IllegalStateException("Reminder scan exceeds limit");
+    java.util.Set<String> slots = activeSlots(context, deadline);
     for (String id : slots) {
       checkDeadline(deadline);
       ReminderSnapshotStore store = new ReminderSnapshotStore(context, id);
@@ -445,11 +547,11 @@ public final class ReminderDelivery {
     long deadline = SystemClock.elapsedRealtime() + 6_000L;
     synchronized (LOCK) {
       try {
+        if (!new StorageMarker(context).allowsDelivery()) return result;
         checkDeadline(deadline);
         if (!canScheduleExact(context) || !"available".equals(notificationState(context))) return result;
         java.util.List<Member> members = new java.util.ArrayList<>();
-        java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
-        if (slots.size() > MAX_DELIVERY_SLOTS) return result;
+        java.util.Set<String> slots = activeSlots(context, deadline);
         for (String id : slots) {
           checkDeadline(deadline);
           ReminderSnapshotStore store = new ReminderSnapshotStore(context, id);
@@ -484,7 +586,9 @@ public final class ReminderDelivery {
     synchronized (LOCK) {
       ReminderSnapshotStore store = new ReminderSnapshotStore(context, slot);
       try {
+        if (!new StorageMarker(context).allowsDelivery()) return;
         checkDeadline(deadline);
+        if (!activeSlots(context, deadline).contains(slot)) return;
         ReminderSnapshotStore.Snapshot snapshot = store.read();
         if (!ReminderGate.canClaim(snapshot.token, token, snapshot.state)) return;
         ReminderGate.Decision decision = evaluate(snapshot);

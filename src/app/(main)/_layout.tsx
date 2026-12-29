@@ -26,6 +26,7 @@ export default function MainLayout() {
       />
       <Stack.Screen name="help" options={{ title: "Help" }} />
       <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
+      <Stack.Screen name="settings/privacy" options={{ title: "Privacy" }} />
       <Stack.Screen
         name="settings/transitions"
         options={{ title: "Transition reminders" }}

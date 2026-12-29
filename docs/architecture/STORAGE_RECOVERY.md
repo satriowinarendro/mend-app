@@ -63,3 +63,18 @@ A restored backup must not lift a currently active safety pause on the destinati
 Require its own confirmation. Persist a deletion marker before destructive work. Gate all reads, reject queued edits and old notification routes, clear memory, cancel scheduled and delivered alerts, remove the delivery snapshot and its key and close every handle. Remove live, pending and retired keys, database files and their sidecars, local settings and temporary exports. Verify that no private artifacts or jobs remain before clearing the marker and returning to setup. An interruption resumes deletion before any normal open. If cleanup fails, retain the marker and offer retry. Independent user-held exports survive. Never claim forensic erasure of flash storage.
 
 Run the [storage failure matrix](../development/DATABASE_TESTS.md) at each boundary with synthetic data only.
+
+## Personal backup v1
+
+The [wire allowlist](../../src/storage/portableSchema.ts) defines the fields and types. A UTF-8 JSON object contains exactly `format` (`mend-backup`), `version` (1), `exportedAt` (canonical UTC ISO timestamp) and `records`. All 20 collections are required, including empty ones. The [validator](../../src/storage/portableValidation.ts) rejects unknown fields, duplicate keys including escaped equivalents, dangling references and inconsistent domain records. The limits are 4 MiB of UTF-8, 20,000 total rows and JSON depth 8. Individual field limits are in the allowlist. Calendar dates range from 1900 through 9998. Plan and transition IDs use the lowercase UUID form required by the native adapter.
+
+| Collections | Content |
+|---|---|
+| `preferences`, `discovery_preferences`, `practice_selections`, `practice_periods` | Setup, discovery, private practice overrides and dated history |
+| `pauses`, `day_choices`, `daily_offers` | Safety pauses, rest, day choices and reservations |
+| `plans`, `plan_versions`, `plan_occurrences`, `plan_occurrence_overrides` | Definitions, stable source slots, exceptions and outcomes |
+| `plan_reminder_choices`, `transition_reminders` | Explicit one-time choices, snoozes and transition definitions |
+| `notes`, `note_blocks`, `note_tags`, `note_plan_links` | Writing, original answer snapshots, labels and links |
+| `capacity_events`, `assessments`, `legacy_context` | Independent capacity moments, impressions and explicitly typed historical context |
+
+The [stager](../../src/storage/portableBackup.ts) rebuilds derived search keys, cursors and revision indexes, verifies integrity and foreign keys, and compares the staged portable fields. It preserves destination pauses and current-day rest. Imported reminder choices require explicit review before delivery. Generated intents, command receipts, native snapshots and keys, lock settings and store identities are excluded. The format preserves original text, answer versions, zones and offsets without inferring new answers or translating historic labels. Validation cannot authenticate the file. Time-zone availability can differ by device.

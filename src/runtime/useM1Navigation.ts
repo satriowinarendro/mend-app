@@ -21,6 +21,10 @@ export function useM1Navigation(setupComplete: boolean) {
   const router = useRouter();
   const navigate = useCallback(
     (route: M1Route, params?: M1Params) => {
+      if (route === "restore") {
+        router.push("/restore");
+        return;
+      }
       if (route === "today") {
         if (setupComplete) router.navigate("/today");
         return;

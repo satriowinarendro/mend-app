@@ -905,3 +905,67 @@ it("F11: coverage records the last full expansion and stops at its prepared date
   await reconcileReminders();
   expect(await readReminderCoverage()).toEqual({ throughDay: "2027-03-16" });
 });
+
+it("keeps restored plan and transition choices inactive until explicitly reviewed", async () => {
+  const plan = await createPlan(draft, "review-plan", undefined, true);
+  const transition = await saveTransitionReminder(
+    { label: "Synthetic", minute: 780, weekdays: [2], enabled: true },
+    "review-transition",
+  );
+  fixture.native.exec(`
+    UPDATE plan_versions SET reminder_review_required = 1;
+    INSERT OR REPLACE INTO plan_reminder_choices (ref, snooze_ms, review_required)
+      SELECT ref, snooze_ms, 1 FROM plan_reminder_intents;
+    DELETE FROM plan_reminder_intents;
+    UPDATE transition_reminders SET reminder_review_required = 1;
+    DELETE FROM transition_reminder_intents;
+  `);
+  jest.mocked(reminders.schedule).mockClear();
+  await reconcileReminders();
+  expect(reminders.schedule).not.toHaveBeenCalled();
+  const edited = await editPlan(
+    plan.ref,
+    { ...draft, title: "Renamed" },
+    "this",
+    plan.revision,
+    "rename-review",
+  );
+  expect(edited.reminderReviewRequired).toBe(true);
+  await saveTransitionReminder(
+    { label: "Renamed", minute: 780, weekdays: [2], enabled: true },
+    "rename-transition",
+    { id: transition.id, revision: transition.revision },
+  );
+  expect(reminders.schedule).not.toHaveBeenCalled();
+  await editPlan(
+    plan.ref,
+    draft,
+    "this",
+    edited.revision,
+    "activate-review",
+    true,
+  );
+  expect(await readReminderState(plan.ref)).toBe("scheduled");
+});
+
+it("rejects a stale native tap when a remaining intent requires review", async () => {
+  const plan = await createPlan(draft, "stale-review-plan", undefined, true);
+  const transition = await saveTransitionReminder(
+    { label: "Synthetic", minute: 780, weekdays: [2], enabled: true },
+    "stale-review-transition",
+  );
+  const trigger = new Date(2026, 11, 22, 13).getTime();
+  fixture.native.exec(`
+    UPDATE plan_versions SET reminder_review_required = 1;
+    UPDATE transition_reminders SET reminder_review_required = 1;
+  `);
+  jest.setSystemTime(trigger + 60_000);
+  expect(
+    await resolveReminderGroup(async () => [
+      openMember(plan.ref, trigger),
+      openMember(transition.id + "~2026-12-22", trigger),
+    ]),
+  ).toEqual([]);
+  expect(await canSnoozePlanReminder(plan.ref)).toBe(false);
+  expect(await readReminderState(plan.ref)).toBe("dormant");
+});

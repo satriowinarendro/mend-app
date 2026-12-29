@@ -233,6 +233,12 @@ The M5 working tree passed TypeScript, ESLint and formatting. Jest passed 34 sui
 
 The final browser run passed 16 scenarios and 20 interaction groups using Chromium `158.0.8127.0`. At 390 × 844 with normal text and 320 × 640 with 1.4× text, the review covered source correction, linked plans, impressions, history, practice selection, empty states and suppressed contact suggestions during a pause. Screenshots and the working-tree manifest are in `/tmp/mend-m5-safety-final`. Native accessibility, storage and device behavior remain unverified for M5. The timing-adjustment preview and acceptance workflow remains pending.
 
+## M6 personal readiness
+
+The working tree is based on `1f2c5cd`. The earlier 281-test run belongs to a previous workspace and does not certify this reconstruction. The current focused portable, repository and migration suites passed 19 tests. They cover typed round-trip, staging rollback, destination safety, legacy intent migration and review flags. The native host checks passed 1,079 Java checks and 21 Python tests. The index tests cover candidate bounds and legacy state classification. They do not exercise Android Keystore or AtomicFile.
+
+The focused browser run used Chromium `158.0.8127.0` at 390 × 844 with normal text and 320 × 640 with 1.4× text. It passed the synthetic app-lock settings, export warning, staged preview, cancellation, replacement, deletion confirmation and setup import flows. Evidence is in `/workspace/scratch/9ee8375d92e7/mend-m6-ui-rebuilt-final`. The browser uses synthetic adapters. Physical Android authentication and credential fallback, document providers, SQLCipher, installed upgrades, lock lifecycle and alarm cancellation remain unverified.
+
 ## Open validation questions
 
 | Review area | What remains uncertain |

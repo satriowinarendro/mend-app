@@ -4,6 +4,7 @@ import dev.mend.reminders.ReminderSlot;
 import dev.mend.reminders.ReminderHistory;
 import dev.mend.reminders.ReminderGroup;
 import dev.mend.reminders.ReminderRecovery;
+import dev.mend.reminders.ReminderIndex;
 import java.time.Instant;
 
 public final class ReminderGateTest {
@@ -30,7 +31,41 @@ public final class ReminderGateTest {
         now, ELAPSED + now - trigger, ZONE);
   }
 
-  public static void main(String[] args) {
+  private static void checkIndex() throws Exception {
+    check(ReminderIndex.candidate("ARMED", 101, 100), "legacy armed candidate retained");
+    check(ReminderIndex.candidate("POSTED", 101, 100), "legacy posted candidate retained");
+    check(ReminderIndex.candidate("CLAIMED", 101, 100), "legacy claimed candidate retained");
+    check(ReminderIndex.candidate("SUPPRESSED", 101, 100), "legacy suppressed candidate retained");
+    check(!ReminderIndex.candidate("ARMED", 100, 100), "expired armed candidate retired");
+    check(!ReminderIndex.candidate("CANCELLED", 101, 100), "cancelled candidate excluded");
+    check(!ReminderIndex.candidate(null, 101, 100), "unknown candidate excluded");
+    java.util.Set<String> slots = new java.util.LinkedHashSet<>();
+    for (int i = 0; i < ReminderIndex.MAX_SLOTS; i++)
+      ReminderIndex.add(slots, String.format(java.util.Locale.ROOT, "%064x", i));
+    check(ReminderIndex.decode(ReminderIndex.encode(slots)).equals(slots), "index round trip");
+    try {
+      ReminderIndex.add(slots, String.format(java.util.Locale.ROOT, "%064x", 999));
+      throw new AssertionError("index capacity");
+    } catch (java.io.IOException expected) { checks++; }
+    try {
+      ReminderIndex.decode(new byte[] {0, 0, 0, 2, 0, 0, 0, 0});
+      throw new AssertionError("unknown index version");
+    } catch (java.io.IOException expected) { checks++; }
+    try {
+      ReminderIndex.add(slots, "not a slot");
+      throw new AssertionError("invalid index slot");
+    } catch (java.io.IOException expected) { checks++; }
+    check(ReminderIndex.decode(ReminderIndex.encode(new java.util.HashSet<>())).isEmpty(),
+        "empty index");
+    for (int i = 0; i < 1000; i++) {
+      java.util.Set<String> current = new java.util.HashSet<>();
+      ReminderIndex.add(current, String.format(java.util.Locale.ROOT, "%064x", i));
+      check(ReminderIndex.decode(ReminderIndex.encode(current)).size() == 1,
+          "historical slots do not count toward active index");
+    }
+  }
+  public static void main(String[] args) throws Exception {
+    checkIndex();
     long trigger = time("21:55:00");
     long end = time("23:00:00");
     expect(Decision.ALLOW, evaluate(trigger, end, trigger), "positive control");

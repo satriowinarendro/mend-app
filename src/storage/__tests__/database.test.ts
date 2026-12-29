@@ -1,39 +1,33 @@
-import * as SQLite from "expo-sqlite";
-import * as SecureStore from "expo-secure-store";
-import * as Crypto from "expo-crypto";
-import { saveFixture } from "../database";
+import { parseLifecycleMarker } from "../lifecycleMarker";
+import { databaseFileDirectoryUri } from "../databasePath";
 
-jest.mock("expo-sqlite", () => ({
-  defaultDatabaseDirectory: "/synthetic",
-  openDatabaseAsync: jest.fn(),
-}));
-jest.mock("expo-secure-store", () => ({
-  getItemAsync: jest.fn(),
-  setItemAsync: jest.fn(),
-}));
-jest.mock("expo-crypto", () => ({ getRandomBytesAsync: jest.fn() }));
-jest.mock("expo-file-system", () => ({
-  File: jest.fn().mockImplementation(() => ({ exists: false })),
-}));
-
-it("closes the cipher probe before provisioning when SQLCipher is unavailable", async () => {
-  const probe = {
-    getFirstAsync: jest.fn().mockResolvedValue(null),
-    closeAsync: jest.fn().mockResolvedValue(undefined),
-  };
-  jest.mocked(SecureStore.getItemAsync).mockResolvedValue(null);
-  jest
-    .mocked(SQLite.openDatabaseAsync)
-    .mockResolvedValue(probe as unknown as SQLite.SQLiteDatabase);
-
-  await expect(saveFixture()).rejects.toThrow("SQLCipher unavailable");
-
-  expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(1);
-  expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith(":memory:", {
-    useNewConnection: true,
-  });
-  expect(probe.getFirstAsync).toHaveBeenCalledWith("PRAGMA cipher_version");
-  expect(probe.closeAsync).toHaveBeenCalledTimes(1);
-  expect(Crypto.getRandomBytesAsync).not.toHaveBeenCalled();
-  expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+const a = { slot: "a", id: "00000000-0000-4000-8000-000000000001" };
+const b = { slot: "b", id: "00000000-0000-4000-8000-000000000002" };
+it("escapes file paths for native existence checks", () => {
+  expect(databaseFileDirectoryUri("/synthetic/a b#%")).toBe(
+    "file:///synthetic/a%20b%23%25",
+  );
+  expect(databaseFileDirectoryUri("file:///synthetic/a%20b")).toBe(
+    "file:///synthetic/a%20b",
+  );
+  expect(() => databaseFileDirectoryUri("relative")).toThrow();
+});
+it("accepts only coherent lifecycle states", () => {
+  expect(
+    parseLifecycleMarker(
+      JSON.stringify({ phase: "preview", active: a, candidate: b }),
+    ).phase,
+  ).toBe("preview");
+  for (const value of [
+    { phase: "active", active: null, candidate: null },
+    { phase: "active", active: a, candidate: b },
+    { phase: "deleting", active: a, candidate: b },
+    { phase: "preview", active: a, candidate: a },
+    { phase: "preview", active: a, candidate: { slot: "b", id: null } },
+    { phase: "cleanup", active: b, candidate: { slot: "legacy", id: a.id } },
+    { phase: "active", active: a, candidate: null, extra: true },
+  ])
+    expect(() => parseLifecycleMarker(JSON.stringify(value))).toThrow(
+      "Storage recovery required",
+    );
 });

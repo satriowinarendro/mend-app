@@ -42,19 +42,6 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
   const allowed =
     Object.prototype.hasOwnProperty.call(screens, screen) &&
     (!setup || ["discover", "catalog", "detail"].includes(screen));
-  if (screen === "restore") {
-    return (
-      <Screen>
-        <Stack.Screen options={{ title: "Restore backup" }} />
-        <Heading>Restore backup</Heading>
-        <Body>
-          Backup restore is not available in this version. Your local data has
-          not been changed.
-        </Body>
-        <ActionButton label="Back" onPress={navigation.back} />
-      </Screen>
-    );
-  }
   if (!allowed) {
     return (
       <Screen>

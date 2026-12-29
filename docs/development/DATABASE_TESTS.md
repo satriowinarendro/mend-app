@@ -32,3 +32,7 @@ Repeat D05 with an edited but valid file and one changed after preview. Warn abo
 | D17 · M5, M6, Q228–235 | Restore old wording, an area-only reference, a historical capacity label and version 1 and 2 answers. Open a week with only an impression. | Preserve text and unknown historical values without creating practices, flags or new reminders. Version groups remain distinct. Impressions can stand alone. |
 
 Run invariant tests on every applicable write and repeat after JSON restore. A successful browser walkthrough cannot establish any native storage result.
+
+## M6 host coverage
+
+The synthetic SQLite tests in `portableBackup.test.ts` and `portableRepositories.test.ts` cover typed field comparison, real repository writes, safety preservation, review flags, invalid input and candidate rollback. The migration suite checks V10 atomic rollback and explicit one-time versus recurring intent backfill. These host tests leave Android SQLCipher, provider behavior, Keystore, biometric prompts, installed upgrades and alarm cancellation pending.

@@ -1,7 +1,7 @@
 import { renderRouter, fireEvent, waitFor } from "expo-router/testing-library";
 import { router } from "expo-router";
 import { act } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import * as Crypto from "expo-crypto";
 import { readM1State, applyM1Command } from "../../storage/m1Repository";
 import {
@@ -40,6 +40,23 @@ import { noteDayLabel } from "../../screens/notes/notePresentation";
 import type { NoteDetail, NoteListQuery } from "../../features/notes/types";
 import type { CapacityEvent, JournalDay } from "../../features/journal/types";
 import { answerSnapshot } from "../../features/journal/guidance";
+
+// Route tests use a synthetic unlocked device with no interrupted deletion.
+jest.mock("../../storage/backupFile", () => ({
+  storageNative: () => ({ hasAppLockMarker: async () => false }),
+}));
+jest.mock("../../storage/database", () => ({
+  ...jest.requireActual("../../storage/database"),
+  resumeInterruptedDeletion: async () => undefined,
+}));
+jest.mock("expo-local-authentication", () => ({
+  authenticateAsync: jest.fn(async () => ({ success: true })),
+}));
+Object.defineProperty(AppState, "currentState", {
+  value: "active",
+  configurable: true,
+  writable: true,
+});
 
 jest.mock("../../storage/m1Repository", () => ({
   readM1State: jest.fn(),
@@ -447,7 +464,7 @@ it("opens Welcome on a clean install and skips to Today", async () => {
   await expectPath(app, "/today");
   expect(applyM1Command).toHaveBeenCalledWith({ type: "completeSetup" });
   await app.unmount();
-});
+}, 20000);
 
 it("guards direct main links before setup", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(false));

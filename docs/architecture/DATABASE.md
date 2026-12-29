@@ -146,3 +146,7 @@ Attach entries to the local journal day. Insert by a stable command ID. Repeated
 For imports containing a legacy capacity field, retain known events, original timestamps and labels. Keep Overwhelmed and prior stress flags as historical context. Never infer Drained, a pause or a new time from these values. Preserve older custom text privately. Default to the catalog reminder unless the user deliberately personalized the cue. Do not enable schedules during upgrade. Include events and schedule definitions in local backup, restore and Delete all. After JSON restore, require reminder review and reconcile only approved jobs against current permissions and pauses. Include plan alerts in this review.
 
 See [upgrade and replacement protocol](STORAGE_RECOVERY.md) and [acceptance evidence required](../development/DATABASE_TESTS.md).
+
+## V11 portable recovery
+
+V11 adds local reminder review flags, explicit `plan_reminder_choices` and typed `legacy_context`. The migration preserves a configured one-time choice when an existing intent proves explicit activation, including pre-V9 intents without an activation flag. It does not create new delivery intents. Recurring projections remain derived, and deliberate snoozes are retained independently. Restores set review flags before the candidate is exposed. See [the portable format](STORAGE_RECOVERY.md#personal-backup-v1) for the full field allowlist and exclusions.

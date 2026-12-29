@@ -74,6 +74,7 @@ function TransitionEditor({
     draft: TransitionReminderDraft,
     existing: Existing | undefined,
     enable: boolean,
+    reviewConfirmed?: boolean,
   ) => Promise<void>;
   remove: (existing: Existing) => Promise<void>;
 }) {
@@ -89,6 +90,7 @@ function TransitionEditor({
       : { label: "", time: "", weekdays: [], enabled: false },
   );
   const [form, setForm] = useState(baseline);
+  const [reviewConfirmed, setReviewConfirmed] = useState(false);
   const [picker, setPicker] = useState(false);
   const [confirm, setConfirm] = useState<"discard" | "remove" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,7 +132,8 @@ function TransitionEditor({
           enabled: form.enabled,
         },
         existing,
-        form.enabled && !baseline.enabled,
+        form.enabled && (!baseline.enabled || reviewConfirmed),
+        reviewConfirmed,
       );
       close();
     } catch {
@@ -284,6 +287,18 @@ function TransitionEditor({
                 />
               </View>
             </Pressable>
+            {initial?.reminderReviewRequired ? (
+              <>
+                <Body>Imported reminders stay off until reviewed.</Body>
+                <TextAction
+                  label={
+                    reviewConfirmed ? "Keep reminder off" : "Resume reminder"
+                  }
+                  disabled={busy}
+                  onPress={() => setReviewConfirmed(!reviewConfirmed)}
+                />
+              </>
+            ) : null}
             {error ? (
               <Body accessibilityLiveRegion="polite">{error}</Body>
             ) : null}
@@ -369,6 +384,7 @@ export function TransitionRemindersScreen({
   save: (
     draft: TransitionReminderDraft,
     existing?: Existing,
+    reviewConfirmed?: boolean,
   ) => Promise<TransitionReminder>;
   remove: (existing: Existing) => Promise<void>;
   settle: (id: string, requestPermission: boolean) => Promise<unknown>;
@@ -419,8 +435,11 @@ export function TransitionRemindersScreen({
     draft: TransitionReminderDraft,
     existing: Existing | undefined,
     enable: boolean,
+    reviewConfirmed?: boolean,
   ) {
-    const item = await save(draft, existing);
+    const item = reviewConfirmed
+      ? await save(draft, existing, true)
+      : await save(draft, existing);
     setFeedback("");
     // The schedule is already saved. A permission or scheduling failure stays visible in its status.
     try {

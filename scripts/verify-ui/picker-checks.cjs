@@ -57,8 +57,29 @@ async function checkPlanPickers(page, origin, output) {
     await page
       .getByText("Removing the date or due time will remove the reminder.")
       .waitFor();
-    await page.getByRole("switch", { name: "Set a date" }).click();
+    const dated = page.getByRole("switch", { name: "Set a date" });
+    assert.equal(
+      await page.getByRole("button", { name: "Date", exact: true }).count(),
+      1,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Due time (optional)", exact: true })
+        .count(),
+      1,
+    );
+    await dated.getByText("Set a date", { exact: true }).click();
     await page.getByText("Undated plans appear in Later.").waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Date", exact: true }).count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Due time (optional)", exact: true })
+        .count(),
+      0,
+    );
   }
   console.log(
     "PASS date and time confirmation, cancellation, midnight preview, Anytime and Later",

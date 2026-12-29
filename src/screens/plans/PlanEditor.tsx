@@ -65,7 +65,10 @@ type FieldName = "title" | "day" | "time" | "reminder" | "repeat";
 
 export interface PlanEditorProps {
   today: string;
-  initial?: PlanDraft & Partial<Pick<PlanItem, "fixedInstant" | "fixedZone">>;
+  initial?: PlanDraft &
+    Partial<
+      Pick<PlanItem, "fixedInstant" | "fixedZone" | "reminderReviewRequired">
+    >;
   scope?: EditScope;
   title?: string;
   move?: boolean;
@@ -273,6 +276,7 @@ export function PlanEditor({
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [relativeSelected, setRelativeSelected] = useState(false);
+  const [resumeReviewed, setResumeReviewed] = useState(false);
   const [picker, setPicker] = useState<"date" | "time" | null>(null);
   const [conflict, setConflict] = useState<{
     draft: PlanDraft;
@@ -281,7 +285,9 @@ export function PlanEditor({
   const inFlight = useRef(false);
   const titleRef = useRef<TextInputInstance>(null);
   const dirty =
-    JSON.stringify(form) !== JSON.stringify(baseline) || relativeSelected;
+    JSON.stringify(form) !== JSON.stringify(baseline) ||
+    relativeSelected ||
+    resumeReviewed;
   const fixedRepeat = scope === "this" && !!initial?.weekdays.length;
 
   useEffect(() => {
@@ -466,7 +472,11 @@ export function PlanEditor({
       }
       await save(
         draft,
-        relativeSelected && draft.reminderOffsetMinutes !== undefined,
+        initial?.reminderReviewRequired
+          ? resumeReviewed &&
+              (draft.reminderOffsetMinutes !== undefined ||
+                draft.reminderTime !== null)
+          : relativeSelected && draft.reminderOffsetMinutes !== undefined,
       );
       setConflict(null);
     } catch {
@@ -657,6 +667,18 @@ export function PlanEditor({
             patch({ reminder });
           }}
         />
+      ) : null}
+      {initial?.reminderReviewRequired && form.reminder.kind !== "none" ? (
+        <>
+          <Body>
+            Imported reminders stay off until you review and resume them.
+          </Body>
+          <TextAction
+            label={resumeReviewed ? "Keep reminder off" : "Resume reminder"}
+            disabled={busy}
+            onPress={() => setResumeReviewed(!resumeReviewed)}
+          />
+        </>
       ) : null}
       {(move || !form.dated || !form.time) && form.reminder.kind !== "none" ? (
         <Body>

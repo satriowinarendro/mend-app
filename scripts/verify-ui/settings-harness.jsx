@@ -58,6 +58,13 @@ export function BrowserSettings() {
       readCoverage={readCoverage}
       refreshKey={refreshKey}
       openTransitions={() => router.push("/settings/transitions")}
+      openPrivacy={(mode) =>
+        router.push(
+          mode === "restore"
+            ? "/restore"
+            : { pathname: "/settings/privacy", params: { mode } },
+        )
+      }
       openPause={() =>
         router.push({ pathname: "/[screen]", params: { screen: "pause" } })
       }
