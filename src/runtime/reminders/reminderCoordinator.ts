@@ -47,9 +47,15 @@ async function intents(
   const select = `SELECT * FROM (
     SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, r.snooze_ms, o.outcome, 'plan' AS kind
     FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
+    JOIN plan_versions v ON v.id = o.version_id
+    LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+    LEFT JOIN plan_reminder_choices c ON c.ref = o.id
+    WHERE (CASE WHEN x.occurrence_id IS NULL THEN v.reminder_review_required ELSE x.reminder_review_required END) = 0
+      AND COALESCE(c.review_required, 0) = 0
     UNION ALL
     SELECT ref, trigger_ms, expires_ms, zone, NULL AS snooze_ms, NULL AS outcome, 'transition' AS kind
-    FROM transition_reminder_intents
+    FROM transition_reminder_intents r JOIN transition_reminders s ON s.id = r.schedule_id
+    WHERE s.enabled = 1 AND s.reminder_review_required = 0
   )`;
   if (targets === "all")
     return liveAfter === undefined
@@ -127,7 +133,12 @@ export async function eligiblePlanSnooze(
   const row = await db.getFirstAsync<IntentRow>(
     `SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, r.snooze_ms, o.outcome
      FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
-     WHERE r.ref = ?`,
+     JOIN plan_versions v ON v.id = o.version_id
+     LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+     LEFT JOIN plan_reminder_choices c ON c.ref = o.id
+     WHERE r.ref = ? AND COALESCE(c.review_required, 0) = 0
+       AND (CASE WHEN x.occurrence_id IS NULL THEN v.reminder_review_required ELSE x.reminder_review_required END) = 0
+       AND (CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END) = 1`,
     ref,
   );
   const now = Date.now();
@@ -159,14 +170,46 @@ export async function writeReminderIntent(
     await db.runAsync("DELETE FROM plan_reminder_intents WHERE ref = ?", ref);
     return;
   }
+  const state = await db.getFirstAsync<{
+    enabled: number;
+    review: number;
+    snooze_ms: number | null;
+    weekdays: number;
+  }>(
+    `SELECT CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS enabled,
+      CASE WHEN COALESCE(c.review_required, 0) = 1 THEN 1
+        WHEN x.occurrence_id IS NULL THEN v.reminder_review_required ELSE x.reminder_review_required END AS review,
+      c.snooze_ms, CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays
+      FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id
+      LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+      LEFT JOIN plan_reminder_choices c ON c.ref = o.id WHERE o.id = ?`,
+    ref,
+  );
+  if (!state?.enabled || state.review) {
+    await db.runAsync("DELETE FROM plan_reminder_intents WHERE ref = ?", ref);
+    return;
+  }
+  const snooze =
+    state.snooze_ms !== null &&
+    state.snooze_ms > intent.trigger &&
+    state.snooze_ms < intent.expires
+      ? state.snooze_ms
+      : null;
   await db.runAsync(
-    `INSERT OR REPLACE INTO plan_reminder_intents (ref, trigger_ms, expires_ms, zone)
-     VALUES (?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO plan_reminder_intents (ref, trigger_ms, expires_ms, zone, snooze_ms)
+     VALUES (?, ?, ?, ?, ?)`,
     ref,
     intent.trigger,
     intent.expires,
     intent.zone,
+    snooze,
   );
+  if (!state.weekdays)
+    await db.runAsync(
+      "INSERT OR REPLACE INTO plan_reminder_choices (ref, snooze_ms, review_required) VALUES (?, ?, 0)",
+      ref,
+      snooze,
+    );
 }
 
 /** Called only while holding the protected database queue, outside a transaction. */
@@ -328,7 +371,12 @@ export function readReminderState(ref: string): Promise<DeliveryState> {
     const row = await db.getFirstAsync<IntentRow>(
       `SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, r.snooze_ms, o.outcome
        FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
-       WHERE r.ref = ?`,
+       JOIN plan_versions v ON v.id = o.version_id
+       LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+       LEFT JOIN plan_reminder_choices c ON c.ref = o.id
+       WHERE r.ref = ? AND COALESCE(c.review_required, 0) = 0
+         AND (CASE WHEN x.occurrence_id IS NULL THEN v.reminder_review_required ELSE x.reminder_review_required END) = 0
+         AND (CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END) = 1`,
       ref,
     );
     if (!row) {
@@ -346,12 +394,16 @@ export function readReminderState(ref: string): Promise<DeliveryState> {
       }>(
         `SELECT o.due_day AS day, o.due_minute AS time, o.outcome,
          CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays,
-         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS enabled,
+         CASE WHEN COALESCE(c.review_required, 0) = 1 THEN 0
+           WHEN x.occurrence_id IS NULL AND v.reminder_review_required = 1 THEN 0
+           WHEN x.occurrence_id IS NOT NULL AND x.reminder_review_required = 1 THEN 0
+           WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS enabled,
          CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
          CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
          CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms
          FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id
-         LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id WHERE o.id = ?`,
+         LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+         LEFT JOIN plan_reminder_choices c ON c.ref = o.id WHERE o.id = ?`,
         ref,
       );
       if (
@@ -400,11 +452,15 @@ export function readTransitionReminderState(
   id: string,
 ): Promise<DeliveryState> {
   return withProtectedDatabase(async (db) => {
-    const schedule = await db.getFirstAsync<{ enabled: number }>(
-      "SELECT enabled FROM transition_reminders WHERE id = ?",
+    const schedule = await db.getFirstAsync<{
+      enabled: number;
+      reminder_review_required: number;
+    }>(
+      "SELECT enabled, reminder_review_required FROM transition_reminders WHERE id = ?",
       id,
     );
-    if (!schedule?.enabled) return "dormant";
+    if (!schedule?.enabled || schedule.reminder_review_required)
+      return "dormant";
     const now = Date.now();
     const rows = await db.getAllAsync<IntentRow>(
       `SELECT ref, trigger_ms, expires_ms, zone, NULL AS snooze_ms,
@@ -433,8 +489,8 @@ export function readReminderCoverage(): Promise<{ throughDay: string } | null> {
   return withProtectedDatabase(async (db) => {
     const row = await db.getFirstAsync<{ through_day: string; zone: string }>(
       `SELECT c.through_day, c.zone FROM reminder_coverage c WHERE c.id = 1 AND (
-        EXISTS (SELECT 1 FROM plan_versions WHERE active = 1 AND reminder_active = 1 AND weekdays <> 0)
-        OR EXISTS (SELECT 1 FROM transition_reminders WHERE enabled = 1)
+        EXISTS (SELECT 1 FROM plan_versions WHERE active = 1 AND reminder_active = 1 AND reminder_review_required = 0 AND weekdays <> 0)
+        OR EXISTS (SELECT 1 FROM transition_reminders WHERE enabled = 1 AND reminder_review_required = 0)
       )`,
     );
     return row && row.zone === Intl.DateTimeFormat().resolvedOptions().timeZone

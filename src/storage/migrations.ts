@@ -375,6 +375,56 @@ async function addWeekReview(db: SQLiteDatabase): Promise<void> {
   await db.execAsync("PRAGMA user_version = 10");
 }
 
+// Review flags are local to the installation. Logical choices and deliberate
+// snoozes survive restore without creating delivery jobs.
+const V11 = `
+ALTER TABLE plan_versions ADD COLUMN reminder_review_required INTEGER NOT NULL DEFAULT 0 CHECK (reminder_review_required IN (0, 1));
+ALTER TABLE plan_occurrence_overrides ADD COLUMN reminder_review_required INTEGER NOT NULL DEFAULT 0 CHECK (reminder_review_required IN (0, 1));
+ALTER TABLE transition_reminders ADD COLUMN reminder_review_required INTEGER NOT NULL DEFAULT 0 CHECK (reminder_review_required IN (0, 1));
+CREATE TABLE plan_reminder_choices (
+  ref TEXT PRIMARY KEY REFERENCES plan_occurrences(id) ON DELETE CASCADE,
+  snooze_ms INTEGER CHECK (snooze_ms IS NULL OR (typeof(snooze_ms) = 'integer' AND snooze_ms >= 0)),
+  review_required INTEGER NOT NULL CHECK (review_required IN (0, 1))
+);
+-- V7 and V8 explicit one-time intents predate the V9 activation flag.
+-- Preserve their choice without creating any new delivery intents.
+UPDATE plan_versions SET reminder_active = 1
+WHERE active = 1 AND weekdays = 0 AND (reminder_minute IS NOT NULL OR reminder_offset_minutes IS NOT NULL)
+  AND EXISTS (
+    SELECT 1 FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
+    LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+    WHERE o.version_id = plan_versions.id AND x.occurrence_id IS NULL
+      AND o.outcome IS NULL AND o.due_day IS NOT NULL
+  );
+UPDATE plan_occurrence_overrides SET reminder_active = 1
+WHERE weekdays = 0 AND (reminder_minute IS NOT NULL OR reminder_offset_minutes IS NOT NULL)
+  AND EXISTS (
+    SELECT 1 FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
+    WHERE o.id = plan_occurrence_overrides.occurrence_id
+      AND o.outcome IS NULL AND o.due_day IS NOT NULL
+  );
+INSERT INTO plan_reminder_choices (ref, snooze_ms, review_required)
+  SELECT r.ref, r.snooze_ms, 0 FROM plan_reminder_intents r
+  JOIN plan_occurrences o ON o.id = r.ref
+  JOIN plan_versions v ON v.id = o.version_id
+  LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+  WHERE r.snooze_ms IS NOT NULL OR
+    (CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END) = 0;
+CREATE TABLE legacy_context (
+  id TEXT PRIMARY KEY,
+  source_format TEXT NOT NULL CHECK (source_format IN ('mend-legacy')),
+  kind TEXT NOT NULL CHECK (kind IN ('area_reference', 'capacity_label', 'stress_flag', 'custom_text')),
+  original_label TEXT NOT NULL,
+  original_day TEXT,
+  original_ms INTEGER
+);
+`;
+
+async function addPortableRecovery(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V11);
+  await db.execAsync("PRAGMA user_version = 11");
+}
+
 async function addReminderIntents(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(V7);
   await db.execAsync("PRAGMA user_version = 7");
@@ -433,7 +483,20 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 10) return;
+  if (version === 11) return;
+  if (version === 10) {
+    await db.withTransactionAsync(async () => {
+      await db.getFirstAsync("SELECT count(*) FROM assessments");
+      await addPortableRecovery(db);
+      const integrity = await db.getFirstAsync<{ integrity_check: string }>(
+        "PRAGMA integrity_check",
+      );
+      const foreign = await db.getAllAsync("PRAGMA foreign_key_check");
+      if (integrity?.integrity_check !== "ok" || foreign.length)
+        throw new Error("Storage integrity check failed");
+    });
+    return;
+  }
   if (version === 6 || version === 7 || version === 8 || version === 9) {
     await db.withTransactionAsync(async () => {
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrences");
@@ -448,6 +511,7 @@ export async function migrateDatabase(
         await db.getFirstAsync("SELECT count(*) FROM reminder_coverage");
       }
       await addWeekReview(db);
+      await addPortableRecovery(db);
       const integrity = await db.getFirstAsync<{ integrity_check: string }>(
         "PRAGMA integrity_check",
       );
@@ -523,6 +587,7 @@ export async function migrateDatabase(
     await addReminderOffsets(db);
     await addRecurringReminders(db);
     await addWeekReview(db);
+    await addPortableRecovery(db);
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

@@ -201,3 +201,43 @@ test("writes wait for an in-flight foreground refresh", async () => {
   expect(await writing).toBe(true);
   expect(apply).toHaveBeenCalledTimes(1);
 });
+
+test("a staged restore keeps the last snapshot during automatic refresh", async () => {
+  let paused = false;
+  const read = jest.fn(async () => {
+    if (paused) throw new Error("Storage is frozen");
+    return initial;
+  });
+  const store = createM1Store({
+    read,
+    apply: async () => initial,
+    isPaused: () => paused,
+  });
+  await store.initialize();
+  paused = true;
+  await store.refresh();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(store.getSnapshot()).toMatchObject({
+    status: "ready",
+    state: initial,
+  });
+});
+
+test("a refresh interrupted by staging does not unmount the current snapshot", async () => {
+  let paused = false;
+  const read = jest.fn(async () => initial);
+  const store = createM1Store({
+    read,
+    apply: async () => initial,
+    isPaused: () => paused,
+  });
+  await store.initialize();
+  const refresh = store.refresh();
+  paused = true;
+  await refresh;
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(store.getSnapshot()).toMatchObject({
+    status: "ready",
+    state: initial,
+  });
+});

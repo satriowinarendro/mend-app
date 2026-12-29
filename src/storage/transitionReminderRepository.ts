@@ -13,6 +13,7 @@ export interface TransitionReminderDraft {
 export interface TransitionReminder extends TransitionReminderDraft {
   id: string;
   revision: number;
+  reminderReviewRequired?: boolean;
 }
 interface ScheduleRow {
   id: string;
@@ -21,6 +22,7 @@ interface ScheduleRow {
   weekdays: number;
   enabled: number;
   revision: number;
+  reminder_review_required: number;
 }
 
 function toSchedule(row: ScheduleRow): TransitionReminder {
@@ -31,6 +33,9 @@ function toSchedule(row: ScheduleRow): TransitionReminder {
     weekdays: weekdaysFromMask(row.weekdays),
     enabled: row.enabled === 1,
     revision: row.revision,
+    ...(row.enabled && row.reminder_review_required
+      ? { reminderReviewRequired: true }
+      : {}),
   };
 }
 
@@ -151,10 +156,15 @@ export function saveTransitionReminder(
   draft: TransitionReminderDraft,
   intentId: string,
   existing?: { id: string; revision: number },
+  reviewConfirmed = false,
 ): Promise<TransitionReminder> {
   return withProtectedDatabase(async (db) => {
     const clean = cleanDraft(draft);
-    const fingerprint = await signature([clean, existing ?? null]);
+    const fingerprint = await signature(
+      reviewConfirmed
+        ? [clean, existing ?? null, { reviewConfirmed: true }]
+        : [clean, existing ?? null],
+    );
     const prior = await priorCommand(db, intentId, "save", fingerprint);
     if (prior) return getSchedule(db, prior);
     const old = existing ? await getSchedule(db, existing.id) : null;
@@ -166,7 +176,8 @@ export function saveTransitionReminder(
       throw new Error("Transition reminder changed. Reload before editing.");
     const scheduleChanged =
       !!old &&
-      (old.minute !== clean.minute ||
+      ((!!old.reminderReviewRequired && reviewConfirmed) ||
+        old.minute !== clean.minute ||
         old.enabled !== clean.enabled ||
         weekdayMask(old.weekdays) !== weekdayMask(clean.weekdays));
     const targets =
@@ -184,11 +195,14 @@ export function saveTransitionReminder(
                 id,
               );
             await db.runAsync(
-              "UPDATE transition_reminders SET label = ?, minute = ?, weekdays = ?, enabled = ?, revision = revision + 1, updated_ms = ? WHERE id = ?",
+              "UPDATE transition_reminders SET label = ?, minute = ?, weekdays = ?, enabled = ?, reminder_review_required = ?, revision = revision + 1, updated_ms = ? WHERE id = ?",
               clean.label,
               clean.minute,
               weekdayMask(clean.weekdays),
               clean.enabled ? 1 : 0,
+              clean.enabled && old.reminderReviewRequired && !reviewConfirmed
+                ? 1
+                : 0,
               now,
               id,
             );

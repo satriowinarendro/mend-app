@@ -20,7 +20,7 @@ export async function expandTransitionReminders(
   now: number,
 ): Promise<string[]> {
   const schedules = await db.getAllAsync<TransitionSchedule>(
-    "SELECT id, minute, weekdays FROM transition_reminders WHERE enabled = 1",
+    "SELECT id, minute, weekdays FROM transition_reminders WHERE enabled = 1 AND reminder_review_required = 0",
   );
   const today = localClock(new Date(now)).day;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -8,6 +8,7 @@ export type M1Snapshot =
 type Repository = {
   read: () => Promise<M1State>;
   apply: (command: M1Command) => Promise<M1State>;
+  isPaused?: () => boolean;
 };
 
 const STORAGE_ERROR =
@@ -58,7 +59,8 @@ export function createM1Store(repository: Repository) {
   }
 
   function refresh(): Promise<void> {
-    if (snapshot.status !== "ready") return Promise.resolve();
+    if (snapshot.status !== "ready" || repository.isPaused?.())
+      return Promise.resolve();
     if (busy) {
       pendingRefresh = true;
       return refreshPromise ?? Promise.resolve();
@@ -66,10 +68,14 @@ export function createM1Store(repository: Repository) {
     busy = true;
     const operation = async () => {
       try {
-        const state = await Promise.resolve().then(repository.read);
+        const state = await Promise.resolve().then(() =>
+          repository.isPaused?.() ? null : repository.read(),
+        );
+        if (!state) return;
         publish({ status: "ready", state, error: null });
       } catch {
-        publish({ status: "unavailable", state: null, error: STORAGE_ERROR });
+        if (!repository.isPaused?.())
+          publish({ status: "unavailable", state: null, error: STORAGE_ERROR });
       } finally {
         refreshPromise = null;
         finish();

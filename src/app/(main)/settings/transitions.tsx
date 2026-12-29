@@ -38,9 +38,10 @@ export default function TransitionRemindersRoute() {
     (
       draft: TransitionReminderDraft,
       existing?: { id: string; revision: number },
+      reviewConfirmed?: boolean,
     ) =>
-      command(["save", draft, existing], (id) =>
-        saveTransitionReminder(draft, id, existing),
+      command(["save", draft, existing, reviewConfirmed], (id) =>
+        saveTransitionReminder(draft, id, existing, reviewConfirmed),
       ),
     [command],
   );

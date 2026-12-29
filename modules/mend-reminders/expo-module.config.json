@@ -1,6 +1,11 @@
 {
-  "platforms": ["android"],
+  "platforms": [
+    "android"
+  ],
   "android": {
-    "modules": ["dev.mend.reminders.MendRemindersModule"]
+    "modules": [
+      "dev.mend.reminders.MendRemindersModule",
+      "dev.mend.reminders.MendStorageModule"
+    ]
   }
 }

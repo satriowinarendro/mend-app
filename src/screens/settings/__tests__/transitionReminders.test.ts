@@ -147,3 +147,58 @@ it("Q248: viewing settings never requests notification permission", async () => 
   );
   expect(openTransitions).toHaveBeenCalled();
 });
+
+it("requires explicit review before resuming an imported transition reminder", async () => {
+  const item: TransitionReminder = {
+    id: "1",
+    revision: 2,
+    label: "After work",
+    minute: 1110,
+    weekdays: [1, 2, 3, 4, 5],
+    enabled: true,
+    reminderReviewRequired: true,
+  };
+  const save = jest.fn(async () => ({
+    ...item,
+    reminderReviewRequired: false,
+  }));
+  const settle = jest.fn(async () => null);
+  await render(
+    React.createElement(TransitionRemindersScreen, {
+      list: async () => [item],
+      save,
+      settle,
+      remove: jest.fn(),
+      readPresentation: jest.fn(async () => ({
+        state: "dormant" as const,
+        action: null,
+      })),
+      review: jest.fn(),
+      back: jest.fn(),
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /^After work,/ })).toBeTruthy(),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: /^After work,/ }));
+  expect(
+    screen.getByText("Imported reminders stay off until reviewed."),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Resume reminder" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Save reminder" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      {
+        label: "After work",
+        minute: 1110,
+        weekdays: [1, 2, 3, 4, 5],
+        enabled: true,
+      },
+      { id: "1", revision: 2 },
+      true,
+    ),
+  );
+  expect(settle).toHaveBeenCalledWith("1", true);
+});

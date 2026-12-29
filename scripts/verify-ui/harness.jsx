@@ -46,6 +46,7 @@ import { BrowserReminderDestination } from "./reminder-destination-harness";
 import { BrowserReview } from "./review-harness";
 import { createReviewFixture } from "./review-fixture";
 import { BrowserM1Provider } from "./m1-fixture";
+import { BrowserPrivacy, BrowserRestore } from "./privacy-harness";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "welcome";
@@ -341,6 +342,8 @@ function Harness() {
       "/help": "help",
       "/settings": "settings",
       "/settings/transitions": "transitions",
+      "/settings/privacy": "privacy",
+      "/restore": "restore",
       "/[screen]": params?.screen,
       "/capture/plan": "planEditor",
       "/capture/note": "noteCapture",
@@ -534,6 +537,10 @@ function Harness() {
                 <BrowserSettings />
               ) : entry.screen === "transitions" ? (
                 <BrowserTransitions />
+              ) : entry.screen === "privacy" ? (
+                <BrowserPrivacy mode={entry.params?.mode} />
+              ) : entry.screen === "restore" ? (
+                <BrowserRestore />
               ) : entry.screen === "add" ? (
                 <AddRoute />
               ) : entry.screen === "noteCapture" ? (

@@ -12,6 +12,7 @@ const { checkBrowse } = require("./browse-checks.cjs");
 const { checkReminders } = require("./reminder-checks.cjs");
 const { checkReview } = require("./review-checks.cjs");
 const { checkSettings } = require("./settings-checks.cjs");
+const { checkPrivacy } = require("./privacy-checks.cjs");
 const {
   checkReminderDestinations,
 } = require("./reminder-destination-checks.cjs");
@@ -77,6 +78,17 @@ async function buildHarness() {
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve({ filter: /\/runtime\/backupWorkflow$/ }, () => ({
+            path: path.join(__dirname, "privacy-workflow.js"),
+          }));
+          build.onResolve({ filter: /\/runtime\/AppLock$/ }, () => ({
+            path: path.join(__dirname, "privacy-lock.js"),
+          }));
+          build.onResolve({ filter: /\/storage\/database$/ }, (args) =>
+            args.importer.endsWith("PrivacyScreens.tsx")
+              ? { path: path.join(__dirname, "privacy-storage.js") }
+              : undefined,
+          );
           build.onResolve({ filter: /\/PlanPickerDialog$/ }, () => ({
             path: path.join(root, "src/screens/plans/PlanPickerDialog.web.tsx"),
           }));
@@ -547,6 +559,16 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--privacy")) {
+      await checkPrivacy(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
+    if (process.argv.includes("--picker")) {
+      await checkPlanPickers(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--review")) {
       await checkReview(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
@@ -586,6 +608,7 @@ async function main() {
     await checkCapacity(page, origin, output);
     await checkPlanPickers(page, origin, output);
     await checkSettings(page, origin, output);
+    await checkPrivacy(page, origin, output);
     await checkReminderDestinations(page, origin, output);
     await checkReminders(page, origin, output);
     await checkReview(page, origin, output);
@@ -634,6 +657,14 @@ async function main() {
             "evidence-review-320-1.4.png",
             "evidence-review-days-390-1.png",
             "evidence-review-days-320-1.4.png",
+            "evidence-app-lock-390-1.png",
+            "evidence-app-lock-320-1.4.png",
+            "evidence-backup-warning-390-1.png",
+            "evidence-backup-warning-320-1.4.png",
+            "evidence-backup-preview-390-1.png",
+            "evidence-backup-preview-320-1.4.png",
+            "evidence-backup-delete-390-1.png",
+            "evidence-backup-delete-320-1.4.png",
           ],
           interactions: [
             "replacement cancel",
@@ -656,6 +687,7 @@ async function main() {
             "Capacity picker, repeated logs and Undo, pause, thought, retry, historical correction, removal and chart list and scrolling",
             "500 synthetic notes, search, date and tag filters, paging, scroll return, archive and restore, journal, Add capture, pin opt-in and plan linking and unlinking",
             "My week, seven journal days, corrected answers, linked plans, optional impressions, history, practice confirmation and explicit plan-practice links",
+            "App lock settings, backup warning, restore preview and cancellation, replacement, deletion and setup import at both text sizes",
           ],
         },
         null,

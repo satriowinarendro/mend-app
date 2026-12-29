@@ -73,7 +73,7 @@ export function WelcomeScreen({
         onPress={() => open("catalog")}
       />
       <Action
-        label="Restore backup"
+        label="Import JSON backup"
         disabled={busy}
         onPress={() => open("restore")}
       />

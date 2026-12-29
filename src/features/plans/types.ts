@@ -30,6 +30,8 @@ export interface PlanItem extends PlanDraft {
   /** Explicit one-time deadline, captured in the zone where it was set. */
   fixedInstant?: number;
   fixedZone?: string;
+  /** Imported reminder choices require an explicit local review. */
+  reminderReviewRequired?: boolean;
   /** An explicit snooze changes the alert only, never the deadline. */
   reminderSnoozeInstant?: number;
 }

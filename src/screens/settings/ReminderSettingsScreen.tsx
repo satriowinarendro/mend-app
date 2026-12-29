@@ -43,6 +43,7 @@ export function ReminderSettingsScreen({
   readCoverage,
   openTransitions,
   openPause,
+  openPrivacy,
   back,
   refreshKey = 0,
 }: {
@@ -52,6 +53,7 @@ export function ReminderSettingsScreen({
   readCoverage?: () => Promise<{ throughDay: string } | null>;
   openTransitions: () => void;
   openPause: () => void;
+  openPrivacy?: (mode: "lock" | "backup" | "restore" | "delete") => void;
   back: () => void;
   refreshKey?: number;
 }) {
@@ -168,6 +170,31 @@ export function ReminderSettingsScreen({
       ) : null}
       {error ? <Body accessibilityLiveRegion="polite">{error}</Body> : null}
       {error ? <TextAction label="Refresh settings" onPress={refresh} /> : null}
+      {openPrivacy ? (
+        <>
+          <Heading>Privacy</Heading>
+          <SettingsRow
+            label="App lock"
+            description="Use device authentication"
+            onPress={() => openPrivacy("lock")}
+          />
+          <SettingsRow
+            label="Backup"
+            description="Save a private copy"
+            onPress={() => openPrivacy("backup")}
+          />
+          <SettingsRow
+            label="Import JSON backup"
+            description="Preview a backup before replacing"
+            onPress={() => openPrivacy("restore")}
+          />
+          <SettingsRow
+            label="Delete all"
+            description="Remove local Mend data"
+            onPress={() => openPrivacy("delete")}
+          />
+        </>
+      ) : null}
       <TextAction label="Back" onPress={back} />
     </Screen>
   );

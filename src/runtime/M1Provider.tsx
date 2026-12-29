@@ -11,6 +11,8 @@ import { localClock } from "../features/today/rules";
 import { applyM1Command, readM1State } from "../storage/m1Repository";
 import { createM1Store } from "./m1Store";
 import { reconcileReminders } from "./reminders/reminderCoordinator";
+import { isStoreFrozen } from "../storage/database";
+import { setM1Ready, waitForStorageWork } from "./sessionState";
 
 type Store = ReturnType<typeof createM1Store>;
 const StoreContext = createContext<Store | null>(null);
@@ -23,7 +25,11 @@ export function M1Provider({
   fallback: (error: string | null, retry: () => void) => ReactNode;
 }) {
   const [store] = useState(() =>
-    createM1Store({ read: readM1State, apply: applyM1Command }),
+    createM1Store({
+      read: readM1State,
+      apply: applyM1Command,
+      isPaused: isStoreFrozen,
+    }),
   );
   const snapshot = useSyncExternalStore(
     store.subscribe,
@@ -32,12 +38,16 @@ export function M1Provider({
   );
 
   useEffect(() => {
-    void store.initialize();
+    void waitForStorageWork().then(() => store.initialize());
   }, [store]);
 
   const storageReady = snapshot.status === "ready";
   useEffect(() => {
-    if (storageReady) void reconcileReminders();
+    setM1Ready(storageReady);
+    return () => setM1Ready(false);
+  }, [storageReady]);
+  useEffect(() => {
+    if (storageReady && !isStoreFrozen()) void reconcileReminders();
   }, [storageReady]);
 
   useEffect(() => {
@@ -49,7 +59,7 @@ export function M1Provider({
     let calendar = dayAndOffset();
     const checkCalendar = () => {
       const next = dayAndOffset();
-      if (next !== calendar) {
+      if (next !== calendar && !isStoreFrozen()) {
         calendar = next;
         void store.refresh();
         if (
@@ -61,6 +71,7 @@ export function M1Provider({
     };
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
+        if (isStoreFrozen()) return;
         calendar = dayAndOffset();
         void store.refresh();
         void reconcileReminders();
@@ -94,6 +105,7 @@ export function useM1() {
   return {
     state: snapshot.state,
     dispatch: store.dispatch,
+    refresh: store.refresh,
     error: snapshot.error,
     status: snapshot.status,
   };

@@ -21,6 +21,7 @@ interface Candidate {
   fixed_ms: number | null;
   reminder_active: number;
   outcome: string | null;
+  snooze_ms: number | null;
 }
 
 /**
@@ -50,7 +51,7 @@ export async function expandPlanReminders(
       ? ` AND plan_id IN (${ids.map(() => "?").join(",")})`
       : "";
     const versions = await db.getAllAsync<VersionRow>(
-      `SELECT * FROM plan_versions WHERE active = 1 AND reminder_active = 1
+      `SELECT * FROM plan_versions WHERE active = 1 AND reminder_active = 1 AND reminder_review_required = 0
        AND weekdays <> 0 AND (reminder_minute IS NOT NULL OR reminder_offset_minutes IS NOT NULL)${condition}`,
       ...(ids ?? []),
     );
@@ -62,13 +63,20 @@ export async function expandPlanReminders(
     const overrides = await db.getAllAsync<{ ref: string }>(
       `SELECT o.id AS ref FROM plan_occurrence_overrides x
        JOIN plan_occurrences o ON o.id = x.occurrence_id
-       WHERE x.reminder_active = 1 AND o.outcome IS NULL
+       WHERE x.reminder_active = 1 AND x.reminder_review_required = 0 AND o.outcome IS NULL
        AND o.due_day BETWEEN ? AND ?${overrideCondition}`,
       addPlanDays(today, -2),
       addPlanDays(endDay, 366),
       ...(ids ?? []),
     );
     for (const override of overrides) candidates.add(override.ref);
+    const savedSnoozes = await db.getAllAsync<{ ref: string }>(
+      `SELECT c.ref FROM plan_reminder_choices c JOIN plan_occurrences o ON o.id = c.ref
+       WHERE c.review_required = 0 AND c.snooze_ms > ?${overrideCondition}`,
+      now,
+      ...(ids ?? []),
+    );
+    for (const choice of savedSnoozes) candidates.add(choice.ref);
     for (const version of versions) {
       const offset = version.reminder_offset_minutes ?? 0;
       // A DST offset change can shift the local date by an extra day.
@@ -102,9 +110,14 @@ export async function expandPlanReminders(
          CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
          CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
          CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
-         CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS reminder_active
+         CASE WHEN COALESCE(c.review_required, 0) = 1 THEN 0
+           WHEN x.occurrence_id IS NULL AND v.reminder_review_required = 1 THEN 0
+           WHEN x.occurrence_id IS NOT NULL AND x.reminder_review_required = 1 THEN 0
+           WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS reminder_active,
+         c.snooze_ms
          FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id
          LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+         LEFT JOIN plan_reminder_choices c ON c.ref = o.id
          WHERE o.id IN (${batch.map(() => "?").join(",")})`,
         ...batch,
       );
@@ -120,14 +133,23 @@ export async function expandPlanReminders(
             : { reminderOffsetMinutes: row.reminder_offset_minutes }),
           ...(row.fixed_ms === null ? {} : { fixedInstant: row.fixed_ms }),
         });
-        if (!intent || intent.trigger <= now || intent.trigger >= end) continue;
+        if (!intent) continue;
+        const snooze =
+          row.snooze_ms !== null &&
+          row.snooze_ms > intent.trigger &&
+          row.snooze_ms < intent.expires
+            ? row.snooze_ms
+            : null;
+        const effective = snooze ?? intent.trigger;
+        if (effective <= now || effective >= end) continue;
         const result = await db.runAsync(
-          `INSERT OR IGNORE INTO plan_reminder_intents (ref, trigger_ms, expires_ms, zone)
-           VALUES (?, ?, ?, ?)`,
+          `INSERT OR IGNORE INTO plan_reminder_intents (ref, trigger_ms, expires_ms, zone, snooze_ms)
+           VALUES (?, ?, ?, ?, ?)`,
           row.ref,
           intent.trigger,
           intent.expires,
           intent.zone,
+          snooze,
         );
         if (result.changes) inserted.push(row.ref);
       }

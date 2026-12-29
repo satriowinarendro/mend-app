@@ -57,6 +57,7 @@ interface ItemRow {
   fixed_ms: number | null;
   zone: string | null;
   reminder_active: number;
+  reminder_review_required: number;
   snooze_ms: number | null;
 }
 
@@ -73,12 +74,15 @@ const ITEM_SELECT = `
     CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
     CASE WHEN x.occurrence_id IS NULL THEN v.zone ELSE x.zone END AS zone,
     CASE WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS reminder_active,
-    r.snooze_ms
+    COALESCE(c.snooze_ms, r.snooze_ms) AS snooze_ms,
+    CASE WHEN COALESCE(c.review_required, 0) = 1 THEN 1
+      WHEN x.occurrence_id IS NULL THEN v.reminder_review_required ELSE x.reminder_review_required END AS reminder_review_required
   FROM plan_occurrences o
   JOIN plans p ON p.id = o.plan_id
   JOIN plan_versions v ON v.id = o.version_id AND v.plan_id = o.plan_id
   LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
   LEFT JOIN plan_reminder_intents r ON r.ref = o.id
+  LEFT JOIN plan_reminder_choices c ON c.ref = o.id
 `;
 
 function toItem(row: ItemRow): PlanItem {
@@ -104,6 +108,8 @@ function toItem(row: ItemRow): PlanItem {
     item.fixedInstant = row.fixed_ms;
     item.fixedZone = row.zone;
   }
+  if (row.reminder_active && row.reminder_review_required)
+    item.reminderReviewRequired = true;
   if (row.snooze_ms !== null) item.reminderSnoozeInstant = row.snooze_ms;
   if (
     row.recurring &&
@@ -155,6 +161,7 @@ async function addVersion(
   includeStart = false,
   fixedDeadline?: { instant: number; zone: string },
   reminderActive = false,
+  reviewRequired = false,
 ): Promise<VersionRow> {
   const id = Crypto.randomUUID();
   const fixed =
@@ -171,8 +178,8 @@ async function addVersion(
   await db.runAsync(
     `INSERT INTO plan_versions
      (id, plan_id, source_start, active, skip_first, include_start, anchor_day, title,
-      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day, reminder_active, practice_id)
-     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day, reminder_active, practice_id, reminder_review_required)
+     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     planId,
     sourceStart,
@@ -190,6 +197,7 @@ async function addVersion(
     cursor,
     reminderActive ? 1 : 0,
     draft.practiceId ?? null,
+    reviewRequired ? 1 : 0,
   );
   const row = await db.getFirstAsync<VersionRow>(
     "SELECT * FROM plan_versions WHERE id = ?",
@@ -205,6 +213,7 @@ async function saveOverride(
   draft: PlanDraft,
   fixedDeadline?: { instant: number; zone: string },
   reminderActive = false,
+  reviewRequired = false,
 ): Promise<void> {
   const fixed =
     draft.day && draft.time !== null
@@ -216,8 +225,8 @@ async function saveOverride(
       : (fixedDeadline?.zone ?? localClock(new Date(fixed)).zone);
   await db.runAsync(
     `INSERT OR REPLACE INTO plan_occurrence_overrides
-     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, reminder_active, practice_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, reminder_active, practice_id, reminder_review_required)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ref,
     draft.day,
     draft.title,
@@ -230,6 +239,7 @@ async function saveOverride(
     zone,
     reminderActive ? 1 : 0,
     draft.practiceId ?? null,
+    reviewRequired ? 1 : 0,
   );
   await db.runAsync(
     "UPDATE plan_occurrences SET due_day = ?, due_minute = ?, addressed = 1 WHERE id = ?",
@@ -460,8 +470,9 @@ export function editPlan(
       const seriesFlag = await db.getFirstAsync<{
         reminder_active: number;
         practice_id: string | null;
+        reminder_review_required: number;
       }>(
-        "SELECT v.reminder_active, v.practice_id FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id WHERE o.id = ?",
+        "SELECT v.reminder_active, v.practice_id, v.reminder_review_required FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id WHERE o.id = ?",
         ref,
       );
       const hasPreference =
@@ -509,6 +520,7 @@ export function editPlan(
           },
           fixedDeadline,
           thisActive,
+          !activateReminder && !!currentRow?.reminder_review_required,
         );
       } else {
         // A formerly undated plan keeps its original Later reference even after
@@ -566,6 +578,7 @@ export function editPlan(
           true,
           fixedDeadline,
           futureActive,
+          !activateReminder && !!seriesFlag?.reminder_review_required,
         );
         await db.runAsync(
           "DELETE FROM plan_occurrence_overrides WHERE occurrence_id = ?",
@@ -583,6 +596,12 @@ export function editPlan(
       const updated = await requireItem(db, ref);
       // Deleted untouched occurrences cascade their intents. Explicit exceptions
       // retain their own alerts and snoozes across a series edit.
+      if (activateReminder) {
+        await db.runAsync(
+          "UPDATE plan_reminder_choices SET review_required = 0 WHERE ref = ?",
+          ref,
+        );
+      }
       const active = future ? futureActive : thisActive;
       const unchanged =
         !!previousIntent &&
@@ -697,6 +716,11 @@ export function snoozePlanReminder(
         "UPDATE plan_reminder_intents SET snooze_ms = ? WHERE ref = ?",
         next,
         ref,
+      );
+      await db.runAsync(
+        "INSERT OR REPLACE INTO plan_reminder_choices (ref, snooze_ms, review_required) VALUES (?, ?, 0)",
+        ref,
+        next,
       );
       await bump(db, item.planId);
       await db.runAsync(

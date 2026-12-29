@@ -121,12 +121,15 @@ export async function resolveReminderGroupInQueue(
          CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
          CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
          CASE WHEN x.occurrence_id IS NULL THEN v.fixed_ms ELSE x.fixed_ms END AS fixed_ms,
-         CASE WHEN v.weekdays = 0 AND (x.occurrence_id IS NULL OR x.weekdays = 0) THEN 1
+         CASE WHEN COALESCE(c.review_required, 0) = 1 THEN 0
+           WHEN x.occurrence_id IS NULL AND v.reminder_review_required = 1 THEN 0
+           WHEN x.occurrence_id IS NOT NULL AND x.reminder_review_required = 1 THEN 0
            WHEN x.occurrence_id IS NULL THEN v.reminder_active ELSE x.reminder_active END AS authorized
          FROM plan_reminder_intents r JOIN plan_occurrences o ON o.id = r.ref
          JOIN plans p ON p.id = o.plan_id
          JOIN plan_versions v ON v.id = o.version_id AND v.plan_id = o.plan_id
          LEFT JOIN plan_occurrence_overrides x ON x.occurrence_id = o.id
+         LEFT JOIN plan_reminder_choices c ON c.ref = o.id
          WHERE (r.trigger_ms IN (${marks}) OR r.snooze_ms IN (${marks}))
            AND o.outcome IS NULL AND r.expires_ms > ?`,
       ...batch,
@@ -138,7 +141,7 @@ export async function resolveReminderGroupInQueue(
       `SELECT r.ref, r.schedule_id AS id, r.source_day, r.trigger_ms, r.expires_ms, r.zone,
          s.label, s.revision, s.minute, s.weekdays
          FROM transition_reminder_intents r JOIN transition_reminders s ON s.id = r.schedule_id
-         WHERE r.trigger_ms IN (${marks}) AND r.expires_ms > ? AND s.enabled = 1`,
+         WHERE r.trigger_ms IN (${marks}) AND r.expires_ms > ? AND s.enabled = 1 AND s.reminder_review_required = 0`,
       ...batch,
       now,
     );
