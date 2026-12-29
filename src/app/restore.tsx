@@ -13,7 +13,7 @@ export default function RestoreRoute() {
   const back = () =>
     router.canGoBack()
       ? router.back()
-      : router.replace(state.setupComplete ? "/settings" : "/welcome");
+      : router.replace(state.setupComplete ? "/settings" : "/setup/discover");
   return (
     <>
       <Stack.Screen options={{ title: "Restore backup" }} />

@@ -455,11 +455,11 @@ async function expectPath(
   await waitFor(() => expect(app.getPathname()).toBe(path));
 }
 
-it("opens Welcome on a clean install and skips to Today", async () => {
+it("opens Find a practice on a clean install and skips to Today", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(false));
   jest.mocked(applyM1Command).mockResolvedValue(state(true));
   const app = await renderRouter("./src/app");
-  await expectPath(app, "/welcome");
+  await expectPath(app, "/setup/discover");
   await press(app, "Skip to Today");
   await expectPath(app, "/today");
   expect(applyM1Command).toHaveBeenCalledWith({ type: "completeSetup" });
@@ -469,7 +469,7 @@ it("opens Welcome on a clean install and skips to Today", async () => {
 it("guards direct main links before setup", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(false));
   const app = await renderRouter("./src/app", { initialUrl: "/help" });
-  await expectPath(app, "/welcome");
+  await expectPath(app, "/setup/discover");
   expect(app.queryByText("Take a pause")).toBeNull();
   await app.unmount();
 });
@@ -480,6 +480,107 @@ it("guards direct setup links after setup", async () => {
   await expectPath(app, "/today");
   expect(app.queryByText("Welcome to Mend")).toBeNull();
   await app.unmount();
+});
+
+it("keeps optional choices through Back and activates only after viewing and starting a practice", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  jest.mocked(applyM1Command).mockResolvedValue({
+    ...state(true),
+    discovery: ["trust"],
+    activeIds: ["decisions.01"],
+  });
+  const app = await renderRouter("./src/app");
+  try {
+    await expectPath(app, "/setup/discover");
+    expect(
+      app.getByRole("button", { name: "Rebuild trust", selected: false }),
+    ).toBeTruthy();
+    await press(app, "Rebuild trust");
+    await press(app, "Continue");
+    await expectPath(app, "/setup/situations");
+    const situation = "I say yes before checking how a plan affects us.";
+    await press(app, situation);
+    await act(async () => router.back());
+    await expectPath(app, "/setup/discover");
+    expect(
+      app.getByRole("button", { name: "Rebuild trust", selected: true }),
+    ).toBeTruthy();
+    await press(app, "Continue");
+    await expectPath(app, "/setup/situations");
+    expect(
+      app.getByRole("button", { name: situation, selected: true }),
+    ).toBeTruthy();
+    await press(app, "See suggestions");
+    await expectPath(app, "/setup/suggestions");
+    await press(app, "View practice");
+    await expectPath(app, "/setup/detail");
+    expect(app.getSearchParams()).toMatchObject({ id: "decisions.01" });
+    expect(applyM1Command).not.toHaveBeenCalled();
+    await press(app, "Back");
+    await expectPath(app, "/setup/suggestions");
+    await press(app, "View practice");
+    await expectPath(app, "/setup/detail");
+    await press(app, "Start this practice");
+    await expectPath(app, "/today");
+    expect(applyM1Command).toHaveBeenCalledTimes(1);
+    expect(applyM1Command).toHaveBeenCalledWith({
+      type: "setPractices",
+      ids: ["decisions.01"],
+      confirmed: false,
+      expectedActiveIds: [],
+      discovery: ["trust"],
+    });
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("skips a selected setup draft without saving it", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  jest.mocked(applyM1Command).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app");
+  try {
+    await expectPath(app, "/setup/discover");
+    await press(app, "Rebuild trust");
+    await press(app, "Continue");
+    await expectPath(app, "/setup/situations");
+    await press(app, "Skip to Today");
+    await expectPath(app, "/today");
+    expect(applyM1Command).toHaveBeenCalledTimes(1);
+    expect(applyM1Command).toHaveBeenCalledWith({ type: "completeSetup" });
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("returns from backup selection to the setup draft", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  const app = await renderRouter("./src/app");
+  try {
+    await expectPath(app, "/setup/discover");
+    await press(app, "Feel more connected");
+    await press(app, "Import JSON backup");
+    await expectPath(app, "/restore");
+    await press(app, "Back");
+    await expectPath(app, "/setup/discover");
+    expect(
+      app.getByRole("button", { name: "Feel more connected", selected: true }),
+    ).toBeTruthy();
+    expect(applyM1Command).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it("redirects a legacy welcome link to Find a practice", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  const app = await renderRouter("./src/app", { initialUrl: "/welcome" });
+  try {
+    await expectPath(app, "/setup/discover");
+    expect(app.getByText("Find a practice")).toBeTruthy();
+  } finally {
+    await app.unmount();
+  }
 });
 
 it.each(["/today", "/plans", "/notes"])(
@@ -988,7 +1089,7 @@ it.each(["/today", "/plans", "/notes"])(
 it("opens a catalog detail and returns to the catalog during setup", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(false));
   const app = await renderRouter("./src/app");
-  await expectPath(app, "/welcome");
+  await expectPath(app, "/setup/discover");
   await press(app, "Browse all practices");
   await expectPath(app, "/setup/catalog");
   const practice = PRACTICES[0];

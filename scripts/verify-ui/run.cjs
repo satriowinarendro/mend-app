@@ -13,6 +13,7 @@ const { checkReminders } = require("./reminder-checks.cjs");
 const { checkReview } = require("./review-checks.cjs");
 const { checkSettings } = require("./settings-checks.cjs");
 const { checkPrivacy } = require("./privacy-checks.cjs");
+const { checkOnboarding } = require("./onboarding-checks.cjs");
 const {
   checkReminderDestinations,
 } = require("./reminder-destination-checks.cjs");
@@ -166,8 +167,12 @@ async function startServer(bundle) {
 }
 
 const scenarios = [
-  ["welcome", 320, 640, 1, "Skip to Today"],
-  ["welcome", 390, 844, 1.4, "Skip to Today"],
+  ["setupFind", 390, 844, 1, "Continue"],
+  ["setupFind", 320, 640, 1.4, "Continue"],
+  ["situations", 390, 844, 1, "See suggestions"],
+  ["situations", 320, 640, 1.4, "See suggestions"],
+  ["suggestions", 390, 844, 1, "View practice"],
+  ["suggestions", 320, 640, 1.4, "View practice"],
   ["today", 390, 844, 1, "My practices"],
   ["today", 320, 640, 1.4, "My practices"],
   ["paused", 320, 640, 1.4, "Manage my practices"],
@@ -592,6 +597,7 @@ async function main() {
       assert.deepEqual(errors, [], "Browser errors or external requests");
       return;
     }
+    await checkOnboarding(page, origin, output);
     await checkTodayPlans(page, origin);
     for (const [screen, width, height, scale, label] of scenarios) {
       const name = `${screen}-${width}x${height}-${scale}`;
@@ -627,6 +633,12 @@ async function main() {
           interactionScreenshot: "replace-confirm-320x640-1.4.png",
           planValidationScreenshot: "plan-title-error-320x640-1.4.png",
           evidenceScreenshots: [
+            "evidence-setup-find-390-1.png",
+            "evidence-setup-find-320-1.4.png",
+            "evidence-setup-situation-390-1.png",
+            "evidence-setup-situation-320-1.4.png",
+            "evidence-setup-suggestions-390-1.png",
+            "evidence-setup-suggestions-320-1.4.png",
             "evidence-today.png",
             "evidence-plans.png",
             "evidence-today-large-text.png",
@@ -667,6 +679,7 @@ async function main() {
             "evidence-backup-delete-320-1.4.png",
           ],
           interactions: [
+            "Optional setup choices, Back, suggestions, practice preview, catalog, empty results and skip",
             "replacement cancel",
             "search, detail and Back with search preserved",
             "pause visibility",

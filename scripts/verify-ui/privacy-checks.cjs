@@ -56,7 +56,7 @@ async function checkPrivacy(page, origin, output) {
         path: path.join(output, `evidence-backup-delete-${width}-${scale}.png`),
       });
     await button(page, "Cancel").click();
-    await page.goto(`${origin}/?screen=welcome&scale=${scale}`);
+    await page.goto(`${origin}/?screen=setupFind&scale=${scale}`);
     await button(page, "Import JSON backup").click();
     await button(page, "Choose backup").click();
     await button(page, "Replace local data").waitFor();

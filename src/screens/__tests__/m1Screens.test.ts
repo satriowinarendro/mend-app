@@ -3,8 +3,9 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { PRACTICES } from "../../features/practices/catalog";
 import { M1State } from "../../features/practices/types";
 import { DiscoveryScreen } from "../DiscoveryScreens";
+import { SetupPreferencesScreen } from "../SetupDiscoveryScreen";
 import { PracticeDetailScreen } from "../PracticeScreens";
-import { WelcomeScreen, PauseScreen, TodayScreen } from "../TodayScreens";
+import { PauseScreen, TodayScreen } from "../TodayScreens";
 import { M1ScreenProps } from "../M1Shared";
 import { localClock } from "../../features/today/rules";
 
@@ -65,8 +66,8 @@ it("requires confirmation to replace a fourth practice and cancel writes nothing
   await screen.unmount();
 });
 
-it("keeps initial discovery read-only until a practice is selected", async () => {
-  const p = props(fixture({ setupComplete: false }));
+it("saves in-app preferences without activating a practice", async () => {
+  const p = props(fixture());
   const screen = await render(React.createElement(DiscoveryScreen, p));
   const preference = screen.getByRole("button", { name: "Rebuild trust" });
   expect(preference).toHaveStyle({ minHeight: 48 });
@@ -75,7 +76,7 @@ it("keeps initial discovery read-only until a practice is selected", async () =>
     screen.getByRole("button", { name: "Rebuild trust", selected: true }),
   ).toBeTruthy();
   await fireEvent.press(
-    screen.getByRole("button", { name: "Continue with these preferences" }),
+    screen.getByRole("button", { name: "Save preferences and continue" }),
   );
   await fireEvent.press(
     screen.getByRole("button", {
@@ -85,15 +86,18 @@ it("keeps initial discovery read-only until a practice is selected", async () =>
   await fireEvent.press(
     screen.getByRole("button", { name: "See suggestions" }),
   );
-  expect(p.dispatch).not.toHaveBeenCalled();
+  expect(p.dispatch).toHaveBeenCalledTimes(1);
+  expect(p.dispatch).toHaveBeenCalledWith({
+    type: "setDiscovery",
+    keys: ["trust"],
+  });
   await fireEvent.press(
     screen.getByRole("button", { name: /View suggestion/ }),
   );
   expect(p.navigate).toHaveBeenCalledWith("detail", {
     id: "decisions.01",
   });
-  expect(p.setSetupDiscovery).toHaveBeenCalledWith(["trust"]);
-  expect(p.dispatch).not.toHaveBeenCalled();
+  expect(p.dispatch).toHaveBeenCalledTimes(1);
   await screen.unmount();
 });
 
@@ -118,7 +122,7 @@ it("starts a free slot with one deliberate press", async () => {
 
 it("allows skipping setup without writing a practice or requesting permissions", async () => {
   const p = props(fixture({ setupComplete: false }));
-  const screen = await render(React.createElement(WelcomeScreen, p));
+  const screen = await render(React.createElement(SetupPreferencesScreen, p));
   await fireEvent.press(screen.getByRole("button", { name: "Skip to Today" }));
   expect(p.dispatch).toHaveBeenCalledTimes(1);
   expect(p.dispatch).toHaveBeenCalledWith({ type: "completeSetup" });

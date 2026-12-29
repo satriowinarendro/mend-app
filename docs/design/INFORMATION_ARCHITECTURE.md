@@ -10,7 +10,7 @@ Design around what a person wants to do. Every first action should make sense wi
 | Add on every tab | Two actions only. Plan something or Save a note. |
 | Help on every tab | Reach a brief calming suggestion or safety guidance without saving a record |
 | Settings | Manage schedule, notifications, app lock, backup, restore and delete all |
-| First launch | Start or restore. Skip personalization, browse practices or use preferences and situations to get ideas. |
+| First launch | Open Find a practice. Skip to Today, browse practices, import a JSON backup or optionally choose preferences and situations for suggestions. |
 | Notification | Validate the current item after unlock. Open the destination or return safely to Today. |
 
 ## Interaction rules
