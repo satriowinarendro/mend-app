@@ -20,32 +20,30 @@ Keep Mend offline, private, individual and usable without notification permissio
 
 Use synthetic fixtures. Include acceptance IDs and relevant tests with changes. Update diagrams, rules, migration tests and safety cases when behavior changes. Report checks actually run and any missing device coverage. Keep planning requests documentation-only until implementation is requested.
 
-## Local verification before every push
+## Source publication and APK builds
 
-The GitHub Actions workflow definition was removed to avoid hosted billing. Run verification locally from the repository root. The build script archives the selected committed revision, so commit the changes to be checked first. It never builds uncommitted edits.
+GitHub Actions remains disabled to avoid hosted billing.
 
-Set up the pinned toolchain once per workspace. Review Android SDK license prompts interactively.
+Commit the feature changes, review the diff for private data and unintended changes, then push a branch and review and merge its pull request. Confirm the exact GitHub `main` commit after merging. Build the installable owner APK once from that verified merged commit. Never distribute a feature-branch build. No separate pre-push test suite or diagnostic APK is required.
+
+From a checkout of the intended GitHub repository, fetch and confirm the merged commit before building.
 
 ```bash
-scripts/setup-cloud-android.sh
+git fetch origin main &&
+  MEND_MAIN_COMMIT="$(git rev-parse FETCH_HEAD)" &&
+  test "$MEND_MAIN_COMMIT" = "$(git ls-remote origin refs/heads/main | cut -f1)" &&
+  scripts/build-owner-apk.sh --ui "$MEND_MAIN_COMMIT"
 ```
 
-The script discovers retained sibling toolchain, cache, Gradle and artifact directories in this workspace. Existing installations and explicit environment overrides are supported. See the [Cloud Android guide](docs/development/CLOUD_ANDROID_BUILD.md) for paths, pins and resource settings.
+Confirm that the fetched SHA is the reviewed merge on GitHub and record it with the audited APK. In connector-only environments, verify the GitHub main SHA and tree, materialize the exact merged commit, and build that revision. Use `--ui` for changes affecting screens, navigation, text, layout, theme, assets or accessibility. Inspect the saved screenshots and flows using the [visual review procedure](docs/development/WORKFLOW.md#visual-and-navigation-review). Omit `--ui` only for changes known to have no visible effect.
 
-| Purpose | Command |
-|---|---|
-| Diagnostic APK, with Expo compatibility warnings recorded | `scripts/build-cloud-apk.sh` |
-| Strict pre-push host and Android build checks | `scripts/build-cloud-apk.sh --strict` |
-| Strict checks including browser verification for UI changes | `scripts/build-cloud-apk.sh --strict --ui` |
-| Separate verification application ID | `MEND_BUILD_VARIANT=verification scripts/build-cloud-apk.sh` |
+The owner build runs the strict host checks, applicable browser review, clean Android generation, release compilation, signing and packaged privacy and signature audit. Its result applies to the selected committed source. The default ABI is `arm64-v8a`; record any additional ABI coverage. See the [owner release guide](docs/development/OWNER_ANDROID_RELEASE.md) and [Cloud Android guide](docs/development/CLOUD_ANDROID_BUILD.md) for setup, signing and evidence handling.
 
-An optional commit follows the flags. Strict mode stops on a failed live Expo compatibility check. Both modes use the lockfile, run TypeScript, lint, formatting, Jest and reminder checks, generate Android cleanly, build with a disposable signer, and audit the APK. The strict command requires `MEND_BUILD_VARIANT` to be unset and verifies the canonical app ID. The default ABI is `arm64-v8a` for this workspace. Use `MEND_ANDROID_ARCHITECTURES` for additional ABI coverage when required and record the set actually checked.
+Local diagnostic commands are available for investigation. Run `scripts/build-cloud-apk.sh --strict` or add `--ui` when diagnosing an issue that warrants a disposable build. These commands are optional and produce a disposable signer unsuitable for daily use. Set up the pinned toolchain with `scripts/setup-cloud-android.sh` if needed and review Android SDK license prompts interactively.
 
-For changes affecting screens, navigation or actions, text, layout, theme, assets or accessibility, add `--ui` to the strict command. Inspect the saved screenshots and flows using the [visual review procedure](docs/development/WORKFLOW.md#visual-and-navigation-review). Identify the approved design source and compare the rendered result and interactions against it. Request user approval before implementing a necessary deviation. Pure backend changes need no browser run unless they affect a visible flow. Record the revision, viewport, text sizes, checks, results and evidence location. The browser check requires an existing Playwright Chromium or an executable selected with `MEND_CHROMIUM_EXECUTABLE`.
+The scripts use Node 24.24.0, npm 11.21.3, JDK 21.0.13.1, Android platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1. Keep generated files, private records, keys and passwords out of Git. Preserve the owner signing identity and use increasing version codes for updates.
 
-The script uses Node 24.24.0, npm 11.21.3, JDK 21.0.13.1, Android platform 37.0, build-tools 37.0.0, NDK 27.1.12297006 and CMake 3.22.1. It checks the pinned installation before building. Native compilation can take substantial time and disk space. The temporary signer is for disposable verification only. Never use it for pilot or production builds. Keep generated files, private records and keys out of Git.
-
-Browser and host route results leave installed Android checks pending. Verify system Back, native tabs, keyboard behavior, system font scaling, TalkBack, safe areas, SQLite and app-switcher privacy on Android as applicable. Record the device, OS and build separately. Record the exact command, blocker and unverified scope for any failed or unavailable check. Fix and rerun before a normal push. An explicit owner deferral must preserve the release hold. Share only sanitized verification results in public pull requests.
+Browser and host route results leave installed Android checks pending. Verify system Back, native tabs, keyboard behavior, system font scaling, TalkBack, safe areas, SQLite and app-switcher privacy on Android as applicable. Record the device, OS and build separately. Record the exact command, blocker and unverified scope for failed or unavailable checks. An explicit owner deferral must preserve the release hold. Share only sanitized verification results in public pull requests.
 
 ## Delegation and review
 

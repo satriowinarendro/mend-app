@@ -12,11 +12,18 @@ from reminder_manifest import audit_reminder_manifest
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk")
-parser.add_argument("keystore")
+parser.add_argument("keystore", nargs="?", help="Disposable verification keystore")
+parser.add_argument("--signer-sha256", help="Expected owner certificate SHA-256 fingerprint")
+parser.add_argument("--version-code", type=int, help="Expected Android versionCode")
+parser.add_argument("--version-name", help="Expected Android versionName")
 parser.add_argument("--verification", action="store_true",
                     help="Expect the separate Mend Verification application ID")
 args = parser.parse_args()
 apk, keystore = args.apk, args.keystore
+if bool(keystore) == bool(args.signer_sha256):
+    parser.error("provide exactly one disposable keystore or --signer-sha256")
+if args.signer_sha256 and (args.verification or args.version_code is None or args.version_name is None):
+    parser.error("owner signing requires a version code and name and cannot use --verification")
 application_id = (
     "dev.mend.foundation.verification" if args.verification else "dev.mend.foundation"
 )
@@ -79,6 +86,10 @@ def resolve_xml_resource(reference: str | None, expected_name: str) -> str:
 manifest = ET.fromstring(run("apkanalyzer", "manifest", "print", apk))
 android = "{http://schemas.android.com/apk/res/android}"
 require(manifest.get("package") == application_id, "Unexpected application ID")
+if args.version_code is not None:
+    require(manifest.get(android + "versionCode") == str(args.version_code), "Unexpected versionCode")
+if args.version_name is not None:
+    require(manifest.get(android + "versionName") == args.version_name, "Unexpected versionName")
 if args.verification:
     require(
         "application-label:'Mend Verification'" in run("aapt2", "dump", "badging", apk).splitlines(),
@@ -91,6 +102,12 @@ permissions = {
 }
 app = manifest.find("application")
 require(app is not None, "Missing application")
+if args.signer_sha256:
+    require("application-label:'Mend'" in run("aapt2", "dump", "badging", apk).splitlines(),
+            "Unexpected owner application label")
+    require(re.fullmatch(r"@(?:(?:ref/)?0x[0-9a-fA-F]{8}|(?:[A-Za-z0-9_.]+:)?(?:mipmap|drawable)/[A-Za-z0-9_]+)",
+                         app.get(android + "icon", "")) is not None,
+            "Missing or unexpected owner launcher icon resource")
 require(app.get(android + "debuggable") != "true", "Debuggable APK")
 require(app.get(android + "allowBackup") == "false", "Automatic backup enabled")
 try:
@@ -163,11 +180,17 @@ for line in digest_lines:
         )
     signer_digests.add(value.replace(":", "").lower())
 require(len(signer_digests) == 1, "Multiple unrelated verified signer certificates")
-certificate = subprocess.check_output([
-    "keytool", "-exportcert", "-keystore", keystore, "-storepass", "android",
-    "-alias", "androiddebugkey",
-])
-require(hashlib.sha256(certificate).hexdigest() == signer_digests.pop(), "Unexpected signer")
-print("APK inspection passed: ID, privacy rules, embedded bundle and disposable signer.")
+if args.signer_sha256:
+    require(re.fullmatch(r"[0-9a-fA-F]{64}|(?:[0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}", args.signer_sha256)
+            is not None, "Malformed expected owner fingerprint")
+    expected_signer = args.signer_sha256.replace(":", "").lower()
+else:
+    certificate = subprocess.check_output([
+        "keytool", "-exportcert", "-keystore", keystore, "-storepass", "android",
+        "-alias", "androiddebugkey",
+    ])
+    expected_signer = hashlib.sha256(certificate).hexdigest()
+require(expected_signer == signer_digests.pop(), "Unexpected signer")
+print("APK inspection passed: ID, privacy rules, embedded bundle and expected signer.")
 print("Permissions:", ", ".join(sorted(p for p in permissions if p)))
 print("APK SHA-256:", hashlib.file_digest(open(apk, "rb"), "sha256").hexdigest())

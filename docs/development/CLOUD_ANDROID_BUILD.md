@@ -2,6 +2,8 @@
 
 This workflow creates a **release-like diagnostic APK** from a committed Mend revision. It uses a disposable source archive, native prebuild and a two-day verification signer. Generated Android files and the signer are deleted after a successful build. Failed scratch is retained only when explicitly requested. The APK is copied to the artifact directory only after the privacy and signature audit passes.
 
+For a daily-use APK with repeatable updates, use the separate [owner-signed release workflow](OWNER_ANDROID_RELEASE.md). The diagnostic signer cannot update an owner-signed installation.
+
 ## Set up once per Cloud workspace
 
 Run setup once. Review any Android SDK license prompts interactively.
@@ -32,7 +34,7 @@ The [Expo overview](https://github.com/expo/skills/blob/759923e0f388dbdab41d014a
 
 ## Build and verify
 
-Run from the repository root. The script archives a committed revision, defaulting to `HEAD`. Commit changes first because uncommitted files are excluded.
+For the installable daily APK, first push and merge the reviewed change, confirm the exact GitHub `main` SHA and follow the [owner release guide](OWNER_ANDROID_RELEASE.md). The owner build runs the strict checks at build time. The diagnostic commands below archive a committed revision, defaulting to `HEAD`, and exclude uncommitted files.
 
 ```bash
 scripts/build-cloud-apk.sh
@@ -40,7 +42,7 @@ scripts/build-cloud-apk.sh --strict
 scripts/build-cloud-apk.sh --strict --ui
 ```
 
-The first command creates a diagnostic APK. It reports a failed live `npx expo install --check` and continues with the unchanged lockfile. Strict mode stops on that failure and is the pre-push path. Unset `MEND_BUILD_VARIANT` before using strict mode to verify the canonical app ID. Add `--ui` for changes affecting screens, navigation, actions, text, layout, theme, assets or accessibility. An optional commit can follow the flags.
+These commands are optional local diagnostics. The first reports a failed live `npx expo install --check` and continues with the unchanged lockfile. Strict mode stops on that failure. Unset `MEND_BUILD_VARIANT` to verify the canonical app ID. Add `--ui` for visible changes when diagnosing them. An optional commit can follow the flags. No separate pre-push suite or diagnostic APK is required.
 
 The script checks the pinned tools, runs clean `npm ci`, Expo compatibility, TypeScript, lint, formatting, Jest and reminder checks, then performs clean Android prebuild, disposable signing, Gradle release compilation and the packaged APK audit. It validates the native ABI set and reports the source commit, output path and SHA-256. The default work directory is the sibling `mend-build-work`. Set `MEND_WORK_ROOT` for a disk-backed location with sufficient space. Existing artifacts are never overwritten.
 

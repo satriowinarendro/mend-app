@@ -52,8 +52,10 @@ Run against the candidate with disposable records. Start each journey in a known
 | J2 · Busy day | F03, F04, F07 | Schedule four simultaneous items including a recurring promise. Leave a situational cue absent. Change day type, snooze one reminder and mark the promise kept. Two rows plus a count stay consistent with Plans. No invented miss or shifted deadline. |
 | J3 · Tired and needing space | F05, F05b, F11 | Log Enough then Low, including a repeated tap and Undo. Confirm the cue and promise remain. Pause contact with a private transition pending. Tap an old alert after an edit. No contact nudge, private preview, stale action or automatic journal entry. |
 | J4 · Find a remembered detail | F06, F08 | Save a synthetic note with a double tap. Find it among 500 notes, cancel plan creation and reopen. One note, no extra plan or reminder. Check pinning and explicit Today opt-in separately. |
-| J5 · Edit a past week | F09, F10, F10b | Skip reflection after a difficult moment. Review a capacity-only week and confirm no evidence. Add writing and an explicit answer, switch practice and correct the original date. Decline a suggested adjustment. Only the relevant summary changes. |
+| J5 · Edit a past week | F09, F10 | Skip reflection after a difficult moment. Review a capacity-only week and confirm no evidence. Add writing and an explicit answer, switch practice and correct the original date. Only the relevant summary changes. |
 | J6 · Move and clear data | F12, F12b | On a disposable profile, cancel export, export synthetic JSON, reject malformed input and cancel a valid preview. Then restore on a clean target, verify schedule review and confirm Delete all. Relaunch and try an old alert. The app is empty and the independent file survives. Remove test exports afterward. |
+
+F10b timing suggestions are deferred until after personal daily use and feedback. If implemented later, test preview, cancellation and explicit save separately. They are outside the v0.1 candidate journeys.
 
 Automate J1, J2 and J5 first once the screens settle. Use controlled clocks for scheduling logic. Keep real OS delivery in the Android suite. Perform J3, J4 and J6 with a human on the candidate to check safety, accessibility, permission dialogs, system picker behavior and wording. Never run destructive tests on an installation containing personal history.
 

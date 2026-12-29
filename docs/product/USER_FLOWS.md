@@ -8,7 +8,7 @@
 | Remember something, page 4 | Any tab → Add → Save a note → Notes → optionally create a plan | Original note remains. Cancel conversion without creating anything. |
 | Good moment, page 4 | Add → Save a note → positive moment → optional helpful tag → save | Offer reflection or exit. Tags help retrieve notes. They never select writing prompts or count as practice. |
 | Difficult moment, page 5 | Today → Pause reminders if needed → leave phone aside → log later → optional reflection | Offer a follow-up only by choice. Safety and exit available without logging. |
-| Weekly review, page 6 | Today → Review my week → last seven days → inspect sources or optionally assess the week → preview any adjustment → confirm | Next plan changes. Dismiss keeps current routine. Sparse records show counts only. |
+| Weekly review, page 6 | Today → Review my week → last seven days → inspect sources or optionally assess the week | Review leaves plans unchanged. Edit a plan manually when needed. Sparse records show counts only. |
 | Returning, page 7 | Open after absence → current due items → resume, review or edit a practice | No optional backlog, retroactive failure or catch-up alerts. |
 | [Device change](../diagrams/End-to-end.md#personal-backup-and-restore) | Read privacy warning → save JSON → transfer independently → validate and preview → confirm replacement → review reminders | Respect new device permissions. A failed import must preserve the prior store. |
 | Reminder, page 8 | Tap → unlock when required → validate reference → open item | Stale actions do nothing. A denied permission leaves Today usable. |
