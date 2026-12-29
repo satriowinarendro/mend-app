@@ -13,8 +13,13 @@ import type {
   PlanItem,
   PlanOutcome,
 } from "../../features/plans/types";
+import type { Safety } from "../../features/practices/catalog";
 import { PlanNoteLinks } from "../notes/PlanNoteLinks";
 import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
+import {
+  linkedPracticeLabel,
+  restrictedPracticeSafety,
+} from "./PlanPracticePicker";
 import { formatDay, formatTime, repeatLabel } from "./planPresentation";
 import { reminderPreview } from "./ReminderPicker";
 import { outcomeLabel } from "./PlansScreen";
@@ -29,6 +34,7 @@ import {
 export interface PlanDetailProps {
   refId: string;
   today: string;
+  safety?: Safety;
   readOccurrence: (ref: string) => Promise<PlanItem | null>;
   readDay?: (
     day: string,
@@ -103,6 +109,7 @@ function reminderStatusLabel(
 export function PlanDetail({
   refId,
   today,
+  safety = restrictedPracticeSafety,
   readOccurrence,
   readDay,
   edit,
@@ -329,6 +336,7 @@ export function PlanDetail({
       <PlanEditor
         key={mode.kind + ":" + mode.scope}
         today={today}
+        safety={safety}
         initial={item}
         scope={mode.scope}
         title={mode.kind === "move" ? "Move plan" : "Edit plan"}
@@ -380,6 +388,9 @@ export function PlanDetail({
             <Body>
               {repeatLabel(item.weekdays)}
               {item.promise ? " · Promised" : ""}
+            </Body>
+            <Body>
+              Linked practice: {linkedPracticeLabel(item.practiceId, safety)}
             </Body>
             {item.reminderTime !== null ||
             item.reminderOffsetMinutes !== undefined ? (

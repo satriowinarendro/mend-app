@@ -25,8 +25,13 @@ import {
   requirePlanDay,
 } from "../../features/plans/rules";
 import type { PlanDay, PlanDraft, PlanItem } from "../../features/plans/types";
+import type { Safety } from "../../features/practices/catalog";
 import { colors, fonts, radius, spacing } from "../../theme";
 import { PlanPickerDialog } from "./PlanPickerDialog";
+import {
+  PlanPracticePicker,
+  restrictedPracticeSafety,
+} from "./PlanPracticePicker";
 import {
   ReminderPicker,
   reminderChoiceLabel,
@@ -52,6 +57,7 @@ interface FormValue {
   repeat: boolean;
   weekdays: number[];
   promise: boolean;
+  practiceId: string | null;
   reminder: ReminderChoice;
 }
 
@@ -64,6 +70,7 @@ export interface PlanEditorProps {
   title?: string;
   move?: boolean;
   sourceLinked?: boolean;
+  safety?: Safety;
   readDay?: (day: string) => Promise<PlanDay>;
   excludeRef?: string;
   save: (draft: PlanDraft, activateReminder: boolean) => Promise<void>;
@@ -80,6 +87,7 @@ function formFrom(today: string, initial?: PlanDraft): FormValue {
     repeat: !!initial?.weekdays.length,
     weekdays: [...(initial?.weekdays ?? [])].sort((a, b) => a - b),
     promise: initial?.promise ?? false,
+    practiceId: initial?.practiceId ?? null,
     reminder:
       initial?.reminderOffsetMinutes !== undefined
         ? { kind: "relative", minutes: initial.reminderOffsetMinutes }
@@ -251,6 +259,7 @@ export function PlanEditor({
   title = "Plan something",
   move = false,
   sourceLinked = false,
+  safety = restrictedPracticeSafety,
   readDay,
   excludeRef,
   save,
@@ -410,11 +419,13 @@ export function PlanEditor({
           time,
           weekdays: form.repeat ? form.weekdays : [],
           promise: form.promise,
+          ...(form.practiceId === null ? {} : { practiceId: form.practiceId }),
           reminderTime: reminder,
           ...(offset !== undefined ? { reminderOffsetMinutes: offset } : {}),
         },
         preserveFixed,
         preserveLegacy,
+        true,
       );
     } catch {
       setError("Check the plan details and try again.");
@@ -622,6 +633,14 @@ export function PlanEditor({
           value={form.promise}
           onChange={(promise) => patch({ promise })}
           disabled={busy}
+        />
+      ) : null}
+      {!move ? (
+        <PlanPracticePicker
+          value={form.practiceId}
+          safety={safety}
+          disabled={busy}
+          onSelect={(practiceId) => patch({ practiceId })}
         />
       ) : null}
       {!move ? (

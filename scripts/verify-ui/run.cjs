@@ -10,6 +10,7 @@ const { checkJournal } = require("./journal-checks.cjs");
 const { checkCapacity } = require("./capacity-checks.cjs");
 const { checkBrowse } = require("./browse-checks.cjs");
 const { checkReminders } = require("./reminder-checks.cjs");
+const { checkReview } = require("./review-checks.cjs");
 const { checkSettings } = require("./settings-checks.cjs");
 const {
   checkReminderDestinations,
@@ -84,6 +85,9 @@ async function buildHarness() {
           }));
           build.onResolve({ filter: /\/storage\/planRepository$/ }, () => ({
             path: path.join(__dirname, "plan-note-fixture.js"),
+          }));
+          build.onResolve({ filter: /\/runtime\/M1Provider$/ }, () => ({
+            path: path.join(__dirname, "m1-fixture.js"),
           }));
           build.onResolve(
             { filter: /\/runtime\/reminders\/reminderUi$/ },
@@ -198,9 +202,15 @@ async function checkLayout(page, name, label) {
     });
     return {
       document: document.documentElement.scrollWidth > width,
-      elements: outside
-        .slice(0, 4)
-        .map((element) => element.tagName + "." + element.className),
+      elements: outside.slice(0, 4).map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          text: element.textContent?.slice(0, 70),
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+        };
+      }),
     };
   });
   assert.equal(
@@ -537,6 +547,11 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--review")) {
+      await checkReview(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--reminder")) {
       await checkPlanPickers(page, origin, output);
       await checkSettings(page, origin, output);
@@ -573,6 +588,7 @@ async function main() {
     await checkSettings(page, origin, output);
     await checkReminderDestinations(page, origin, output);
     await checkReminders(page, origin, output);
+    await checkReview(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(
       manifest,
@@ -614,6 +630,10 @@ async function main() {
             "evidence-reminder-picker-320-1.4.png",
             "evidence-reminder-custom-390-1.png",
             "evidence-reminder-custom-320-1.4.png",
+            "evidence-review-390-1.png",
+            "evidence-review-320-1.4.png",
+            "evidence-review-days-390-1.png",
+            "evidence-review-days-320-1.4.png",
           ],
           interactions: [
             "replacement cancel",
@@ -635,6 +655,7 @@ async function main() {
             "Reminder presets, custom units, validation, cancellation, date rollover, move and removal",
             "Capacity picker, repeated logs and Undo, pause, thought, retry, historical correction, removal and chart list and scrolling",
             "500 synthetic notes, search, date and tag filters, paging, scroll return, archive and restore, journal, Add capture, pin opt-in and plan linking and unlinking",
+            "My week, seven journal days, corrected answers, linked plans, optional impressions, history, practice confirmation and explicit plan-practice links",
           ],
         },
         null,

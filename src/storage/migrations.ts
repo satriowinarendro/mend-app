@@ -325,6 +325,56 @@ async function addRecurringReminders(db: SQLiteDatabase): Promise<void> {
   await db.execAsync("PRAGMA user_version = 9");
 }
 
+// A practice can be linked without being activated, so these IDs do not
+// reference practice_selections. Existing plans remain unlinked.
+const V10 = `
+ALTER TABLE plan_versions ADD COLUMN practice_id TEXT CHECK (practice_id IS NULL OR length(practice_id) BETWEEN 1 AND 200);
+ALTER TABLE plan_occurrence_overrides ADD COLUMN practice_id TEXT CHECK (practice_id IS NULL OR length(practice_id) BETWEEN 1 AND 200);
+CREATE INDEX plan_version_practice ON plan_versions(practice_id) WHERE practice_id IS NOT NULL;
+CREATE INDEX plan_override_practice ON plan_occurrence_overrides(practice_id) WHERE practice_id IS NOT NULL;
+CREATE TABLE assessments (
+  practice_id TEXT NOT NULL CHECK (length(practice_id) BETWEEN 1 AND 200),
+  start_day TEXT NOT NULL,
+  end_day TEXT NOT NULL,
+  mode TEXT NOT NULL CHECK (mode IN ('standalone', 'comparison')),
+  question TEXT NOT NULL,
+  answer_key TEXT NOT NULL,
+  answer_label TEXT NOT NULL,
+  reference_start_day TEXT,
+  reference_end_day TEXT,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  saved_ms INTEGER NOT NULL,
+  PRIMARY KEY (practice_id, end_day),
+  CHECK (date(start_day, '+0 days') IS start_day AND date(end_day, '+0 days') IS end_day
+    AND date(start_day, '+6 days') IS end_day),
+  CHECK ((mode = 'standalone' AND answer_key IN ('manageable','mixed','hard','unsure')
+      AND reference_start_day IS NULL AND reference_end_day IS NULL)
+    OR (mode = 'comparison' AND answer_key IN ('easier','same','harder','too_soon')
+      AND reference_start_day IS NOT NULL AND reference_end_day IS NOT NULL
+      AND date(reference_start_day, '+0 days') IS reference_start_day
+      AND date(reference_start_day, '+6 days') IS reference_end_day
+      AND date(reference_end_day, '+1 day') IS start_day))
+);
+CREATE INDEX assessment_history ON assessments(end_day DESC, practice_id);
+CREATE TABLE assessment_revisions (
+  practice_id TEXT NOT NULL,
+  end_day TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  PRIMARY KEY (practice_id, end_day)
+);
+CREATE TABLE applied_assessment_commands (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('save', 'delete')),
+  fingerprint TEXT NOT NULL,
+  committed_ms INTEGER NOT NULL
+);
+`;
+
+async function addWeekReview(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V10);
+  await db.execAsync("PRAGMA user_version = 10");
+}
+
 async function addReminderIntents(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(V7);
   await db.execAsync("PRAGMA user_version = 7");
@@ -383,8 +433,8 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 9) return;
-  if (version === 6 || version === 7 || version === 8) {
+  if (version === 10) return;
+  if (version === 6 || version === 7 || version === 8 || version === 9) {
     await db.withTransactionAsync(async () => {
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrences");
       await db.getFirstAsync("SELECT count(*) FROM plan_versions");
@@ -392,7 +442,12 @@ export async function migrateDatabase(
       if (version === 6) await addReminderIntents(db);
       else await db.getFirstAsync("SELECT count(*) FROM plan_reminder_intents");
       if (version < 8) await addReminderOffsets(db);
-      await addRecurringReminders(db);
+      if (version < 9) await addRecurringReminders(db);
+      else {
+        await db.getFirstAsync("SELECT count(*) FROM transition_reminders");
+        await db.getFirstAsync("SELECT count(*) FROM reminder_coverage");
+      }
+      await addWeekReview(db);
       const integrity = await db.getFirstAsync<{ integrity_check: string }>(
         "PRAGMA integrity_check",
       );
@@ -467,6 +522,7 @@ export async function migrateDatabase(
     await addReminderIntents(db);
     await addReminderOffsets(db);
     await addRecurringReminders(db);
+    await addWeekReview(db);
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

@@ -1,5 +1,6 @@
 import { isCalendarDay } from "../today/rules";
 import { PlanDraft } from "./types";
+import { getPractice } from "../practices/catalog";
 
 const DAY_MS = 86_400_000;
 export const MAX_REMINDER_OFFSET_MINUTES = 52 * 7 * 24 * 60;
@@ -76,6 +77,7 @@ export function cleanPlanDraft(
   draft: PlanDraft,
   preserveFixedDeadline = false,
   preserveLegacyReminder = false,
+  allowHistoricalPractice = false,
 ): PlanDraft {
   if (
     !draft ||
@@ -83,6 +85,11 @@ export function cleanPlanDraft(
     !draft.title.trim() ||
     draft.title.trim().length > 200 ||
     typeof draft.promise !== "boolean" ||
+    (draft.practiceId != null &&
+      (typeof draft.practiceId !== "string" ||
+        !draft.practiceId.length ||
+        draft.practiceId.length > 200 ||
+        (!allowHistoricalPractice && !getPractice(draft.practiceId)))) ||
     !Array.isArray(draft.weekdays) ||
     draft.weekdays.some((d) => !Number.isInteger(d) || d < 0 || d > 6) ||
     new Set(draft.weekdays).size !== draft.weekdays.length
@@ -126,6 +133,7 @@ export function cleanPlanDraft(
     weekdays: [...draft.weekdays].sort((a, b) => a - b),
     promise: draft.promise,
     reminderTime: draft.reminderTime,
+    ...(draft.practiceId == null ? {} : { practiceId: draft.practiceId }),
     ...(draft.reminderOffsetMinutes === undefined
       ? {}
       : { reminderOffsetMinutes: draft.reminderOffsetMinutes }),

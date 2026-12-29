@@ -59,6 +59,12 @@ erDiagram
 
 **My week.** Read seven dates by calendar arithmetic. Group surviving answer blocks by practice, question version and option key. Index practice, version and note for historical lookup. Read explicitly linked occurrences separately by their scheduled local day. Keep unknown dates unknown. No saved totals, grades or cross-source sums. Capacity is visible on Today and in the journal, never a practice or scheduling input.
 
+**V10 review storage.** The migration adds nullable practice IDs to plan versions and occurrence overrides. Existing plans remain unlinked. An override is a full snapshot, so an explicit null overrides a version's link. Practice IDs can refer to a catalog practice without an active selection.
+
+`assessments` stores one voluntary impression per practice and exact inclusive seven-day range. It retains the question, selected label, mode and any reference range as originally saved. A correction to a journal answer cannot rewrite that context. `assessment_revisions` retains only the latest revision for each scope and range after removal to reject stale edits. `applied_assessment_commands` records hashed command fingerprints for safe retries. These writes and the impression change share one transaction.
+
+Weekly and history reads use original answer blocks and persisted linked occurrences without generating or catching up plans. Unmaterialized routine projections do not supply historical outcomes. An unresolved linked occurrence remains open. History uses local calendar weeks and exact saved impression windows, omits inactive gaps, and includes explicit answers outside active periods. No capacity event, prose, note-plan link or assessment contributes to a practice answer count.
+
 ## Plans, occurrences and reminders
 
 ```mermaid

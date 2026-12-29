@@ -39,6 +39,8 @@ E1a through E1d precede M1. Introduce the shared checks and disposable build in 
 
 **E3b evidence.** Recurring plan and private transition expansion, scoped snooze, and protected group resolution have host coverage. The [notification test matrix](NOTIFICATION_TESTS.md) still requires installed Android evidence for delivery, access, pause, tap and lifecycle behavior. Restore and Delete all checks remain with E7.
 
+**E6b scope.** My week reads original journal answers and explicitly linked persisted plan occurrences. Dated history and voluntary impressions remain independent of source corrections. Plan links require an explicit selection. The proposed timing-adjustment preview and acceptance workflow remains pending. A person can still edit a plan manually. Restore and deletion checks remain with E7.
+
 ## Pilot · M7
 
 **E9 · P1.** After E8, run the voluntary four-week pilot with [usability tasks](../design/USABILITY_TEST_PLAN.md). Evaluate recall, retrieval and perceived pressure. Revisit wording or timing using consented observations only. Keep personal records off GitHub.

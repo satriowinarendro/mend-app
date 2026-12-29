@@ -43,6 +43,9 @@ import { createJournalFixture } from "./journal-fixture";
 import { createCapacityServices } from "./capacity-storage";
 import { BrowserSettings, BrowserTransitions } from "./settings-harness";
 import { BrowserReminderDestination } from "./reminder-destination-harness";
+import { BrowserReview } from "./review-harness";
+import { createReviewFixture } from "./review-fixture";
+import { BrowserM1Provider } from "./m1-fixture";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "welcome";
@@ -110,7 +113,7 @@ const initial = {
   activeIds:
     screen === "welcome"
       ? []
-      : query.get("journal") === "1"
+      : query.get("journal") === "1" || query.get("review") === "1"
         ? ["decisions.01", "listen.01"]
         : ["busy", "pausedBusy"].includes(screen)
           ? [contactPractice.id]
@@ -289,6 +292,9 @@ function Harness() {
     return fixture;
   });
   const [capacityServices] = useState(() => createCapacityServices(journal));
+  const [review] = useState(() =>
+    createReviewFixture(journal, today, query.get("review") === "1"),
+  );
   const openJournal = (day) => navigate("journal", { day });
   const [stack, setStack] = useState([
     {
@@ -308,7 +314,12 @@ function Harness() {
   const [guards] = useState(() => new Map());
   const navigate = useCallback(
     (next, params) => {
-      setStack((previous) => [...previous, { screen: next, params }]);
+      setStack((previous) => [
+        ...previous,
+        next === "history"
+          ? { screen: "reviewHistory", params: { practice: params?.id } }
+          : { screen: next, params },
+      ]);
     },
     [setStack],
   );
@@ -435,6 +446,7 @@ function Harness() {
           ? {
               ...plan,
               ...draft,
+              practiceId: draft.practiceId ?? null,
               reminderOffsetMinutes: draft.reminderOffsetMinutes,
               revision: plan.revision + 1,
             }
@@ -477,164 +489,184 @@ function Harness() {
     return true;
   };
   return (
-    <RouterProvider value={router}>
-      <View style={{ flex: 1, height: "100%" }}>
-        {stack.map((entry, index) => {
-          const Screen = screens[entry.screen] || WelcomeScreen;
-          const body =
-            query.get("evidence") === "1" && index === 0 ? (
-              <EvidenceTabs
-                state={state}
-                dispatch={dispatch}
-                navigate={navigate}
-                back={back}
-                readDay={readDay}
-                readPlans={readPlans}
-                openPlan={openPlan}
-                journal={journal}
-                openJournal={openJournal}
-                capacityServices={capacityServices}
-                foreground={index === stack.length - 1}
-              />
-            ) : entry.screen === "reminderDestination" ? (
-              <BrowserReminderDestination
-                capacity={capacityServices}
-                close={() => navigate("today")}
-              />
-            ) : entry.screen === "settings" ? (
-              <BrowserSettings />
-            ) : entry.screen === "transitions" ? (
-              <BrowserTransitions />
-            ) : entry.screen === "add" ? (
-              <AddRoute />
-            ) : entry.screen === "noteCapture" ? (
-              <NoteCaptureView />
-            ) : entry.screen === "noteDetail" ? (
-              <NoteRoute />
-            ) : entry.screen === "noteArchive" ? (
-              <ArchiveRoute />
-            ) : entry.screen === "planCapture" ? (
-              <PlanCaptureView
-                sourceNoteId={entry.params?.sourceNoteId}
-                requestedDay={entry.params?.day}
-              />
-            ) : entry.screen === "notes" ? (
-              <NotesRoute />
-            ) : entry.screen === "plans" ? (
-              <PlansScreen
-                today={today}
-                readDay={readDay}
-                openPlan={openPlan}
-                createPlan={(day) => navigate("planEditor", { day })}
-              />
-            ) : entry.screen === "planEditor" ? (
-              <PlanEditor
-                today={today}
-                initial={
-                  entry.params?.day
-                    ? {
-                        title: "",
-                        day: entry.params.day,
-                        time: null,
-                        weekdays: [],
-                        promise: false,
-                        reminderTime: null,
-                      }
-                    : undefined
-                }
-                readDay={readDay}
-                save={savePlan}
-                cancel={back}
-              />
-            ) : entry.screen === "planDetail" ? (
-              <PlanDetail
-                today={today}
-                refId={entry.params.ref}
-                readOccurrence={readOccurrence}
-                edit={editPlan}
-                record={recordPlan}
-                close={back}
-              />
-            ) : entry.screen === "journal" ? (
-              <JournalScreen
-                key={entry.params.day}
-                day={entry.params.day}
-                today={today}
-                zone="UTC"
-                entry={journal.read(entry.params.day)}
-                neighbors={journal.neighbors(entry.params.day)}
-                activeIds={state.activeIds}
-                safety={safetyForState(state, now)}
-                applyCommand={journal.apply}
-                capacityServices={capacityServices}
-                makeId={journal.makeId}
-                reserveOffer={journal.reserve}
-                now={() => now.getTime()}
-                onDate={(day) =>
-                  setStack((previous) => [
-                    ...previous.slice(0, -1),
-                    { screen: "journal", params: { day } },
-                  ])
-                }
-                onClose={back}
-                openPlan={() =>
-                  navigate("planEditor", { day: entry.params.day })
-                }
-                findPractice={() => navigate("catalog")}
-              />
-            ) : (
-              <Screen
-                state={state}
-                dispatch={dispatch}
-                navigate={navigate}
-                back={back}
-                params={entry.params}
-                setupDiscovery={[]}
-                setSetupDiscovery={() => {}}
-                now={now}
-                capacityServices={capacityServices}
-                capacityMakeId={journal.makeId}
-                readPlans={
-                  ["busy", "pausedBusy"].includes(entry.screen)
-                    ? readPlans
-                    : undefined
-                }
-                openPlan={openPlan}
-                openPlans={(day, section) =>
-                  navigate("plans", { day, section })
-                }
-              />
-            );
-          // Keep prior screens mounted so Back preserves their local state.
-          return (
-            <div
-              key={index}
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: index === stack.length - 1 ? "flex" : "none",
-                flexDirection: "column",
-              }}
-            >
-              <RouteProvider
-                focused={index === stack.length - 1}
-                params={entry.params}
-                index={index}
-                guards={guards}
+    <BrowserM1Provider state={state}>
+      <RouterProvider value={router}>
+        <View style={{ flex: 1, height: "100%" }}>
+          {stack.map((entry, index) => {
+            const Screen = screens[entry.screen] || WelcomeScreen;
+            const body =
+              query.get("evidence") === "1" && index === 0 ? (
+                <EvidenceTabs
+                  state={state}
+                  dispatch={dispatch}
+                  navigate={navigate}
+                  back={back}
+                  readDay={readDay}
+                  readPlans={readPlans}
+                  openPlan={openPlan}
+                  journal={journal}
+                  openJournal={openJournal}
+                  capacityServices={capacityServices}
+                  foreground={index === stack.length - 1}
+                />
+              ) : [
+                  "review",
+                  "reviewDays",
+                  "reviewHistory",
+                  "reviewImpression",
+                ].includes(entry.screen) ? (
+                <BrowserReview
+                  screen={entry.screen}
+                  params={entry.params}
+                  fixture={review}
+                  state={state}
+                  today={today}
+                  now={now}
+                  navigate={navigate}
+                  back={back}
+                />
+              ) : entry.screen === "reminderDestination" ? (
+                <BrowserReminderDestination
+                  capacity={capacityServices}
+                  close={() => navigate("today")}
+                />
+              ) : entry.screen === "settings" ? (
+                <BrowserSettings />
+              ) : entry.screen === "transitions" ? (
+                <BrowserTransitions />
+              ) : entry.screen === "add" ? (
+                <AddRoute />
+              ) : entry.screen === "noteCapture" ? (
+                <NoteCaptureView />
+              ) : entry.screen === "noteDetail" ? (
+                <NoteRoute />
+              ) : entry.screen === "noteArchive" ? (
+                <ArchiveRoute />
+              ) : entry.screen === "planCapture" ? (
+                <PlanCaptureView
+                  sourceNoteId={entry.params?.sourceNoteId}
+                  requestedDay={entry.params?.day}
+                />
+              ) : entry.screen === "notes" ? (
+                <NotesRoute />
+              ) : entry.screen === "plans" ? (
+                <PlansScreen
+                  today={today}
+                  readDay={readDay}
+                  openPlan={openPlan}
+                  createPlan={(day) => navigate("planEditor", { day })}
+                />
+              ) : entry.screen === "planEditor" ? (
+                <PlanEditor
+                  today={today}
+                  safety={safetyForState(state, now)}
+                  initial={
+                    entry.params?.day
+                      ? {
+                          title: "",
+                          day: entry.params.day,
+                          time: null,
+                          weekdays: [],
+                          promise: false,
+                          reminderTime: null,
+                        }
+                      : undefined
+                  }
+                  readDay={readDay}
+                  save={savePlan}
+                  cancel={back}
+                />
+              ) : entry.screen === "planDetail" ? (
+                <PlanDetail
+                  today={today}
+                  safety={safetyForState(state, now)}
+                  refId={entry.params.ref}
+                  readOccurrence={readOccurrence}
+                  edit={editPlan}
+                  record={recordPlan}
+                  close={back}
+                />
+              ) : entry.screen === "journal" ? (
+                <JournalScreen
+                  key={entry.params.day}
+                  day={entry.params.day}
+                  today={today}
+                  zone="UTC"
+                  entry={journal.read(entry.params.day)}
+                  neighbors={journal.neighbors(entry.params.day)}
+                  activeIds={state.activeIds}
+                  safety={safetyForState(state, now)}
+                  applyCommand={journal.apply}
+                  capacityServices={capacityServices}
+                  makeId={journal.makeId}
+                  reserveOffer={journal.reserve}
+                  now={() => now.getTime()}
+                  onDate={(day) =>
+                    setStack((previous) => [
+                      ...previous.slice(0, -1),
+                      { screen: "journal", params: { day } },
+                    ])
+                  }
+                  onClose={back}
+                  openPlan={() =>
+                    navigate("planEditor", { day: entry.params.day })
+                  }
+                  findPractice={() => navigate("catalog")}
+                />
+              ) : (
+                <Screen
+                  state={state}
+                  dispatch={dispatch}
+                  navigate={navigate}
+                  back={back}
+                  params={entry.params}
+                  setupDiscovery={[]}
+                  setSetupDiscovery={() => {}}
+                  now={now}
+                  capacityServices={capacityServices}
+                  capacityMakeId={journal.makeId}
+                  readPlans={
+                    ["busy", "pausedBusy"].includes(entry.screen)
+                      ? readPlans
+                      : undefined
+                  }
+                  openPlan={openPlan}
+                  openPlans={(day, section) =>
+                    navigate("plans", { day, section })
+                  }
+                />
+              );
+            // Keep prior screens mounted so Back preserves their local state.
+            return (
+              <div
+                key={index}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: index === stack.length - 1 ? "flex" : "none",
+                  flexDirection: "column",
+                }}
               >
-                {query.get("evidence") !== "1" &&
-                ["today", "paused", "plans"].includes(entry.screen) ? (
-                  <TabFrame>{body}</TabFrame>
-                ) : (
-                  body
-                )}
-              </RouteProvider>
-            </div>
-          );
-        })}
-        <BrowserAlert />
-      </View>
-    </RouterProvider>
+                <RouteProvider
+                  focused={index === stack.length - 1}
+                  params={entry.params}
+                  index={index}
+                  guards={guards}
+                >
+                  {query.get("evidence") !== "1" &&
+                  ["today", "paused", "plans"].includes(entry.screen) ? (
+                    <TabFrame>{body}</TabFrame>
+                  ) : (
+                    body
+                  )}
+                </RouteProvider>
+              </div>
+            );
+          })}
+          <BrowserAlert />
+        </View>
+      </RouterProvider>
+    </BrowserM1Provider>
   );
 }
 

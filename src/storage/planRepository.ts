@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import { localClock } from "../features/today/rules";
+import { getPractice } from "../features/practices/catalog";
 import {
   addPlanDays,
   cleanPlanDraft,
@@ -48,6 +49,7 @@ interface ItemRow {
   title: string;
   weekdays: number;
   promise: number;
+  practice_id: string | null;
   reminder_minute: number | null;
   reminder_offset_minutes: number | null;
   recurring: number;
@@ -64,6 +66,7 @@ const ITEM_SELECT = `
     CASE WHEN x.occurrence_id IS NULL THEN v.title ELSE x.title END AS title,
     CASE WHEN x.occurrence_id IS NULL THEN v.weekdays ELSE x.weekdays END AS weekdays,
     CASE WHEN x.occurrence_id IS NULL THEN v.promise ELSE x.promise END AS promise,
+    CASE WHEN x.occurrence_id IS NULL THEN v.practice_id ELSE x.practice_id END AS practice_id,
     CASE WHEN x.occurrence_id IS NULL THEN v.reminder_minute ELSE x.reminder_minute END AS reminder_minute,
     CASE WHEN x.occurrence_id IS NULL THEN v.reminder_offset_minutes ELSE x.reminder_offset_minutes END AS reminder_offset_minutes,
     v.weekdays AS recurring, CASE WHEN x.occurrence_id IS NULL THEN 0 ELSE 1 END AS overridden,
@@ -91,6 +94,7 @@ function toItem(row: ItemRow): PlanItem {
     time: row.due_minute,
     weekdays: weekdaysFromMask(row.weekdays),
     promise: row.promise === 1,
+    ...(row.practice_id == null ? {} : { practiceId: row.practice_id }),
     reminderTime: row.reminder_minute,
     ...(row.reminder_offset_minutes === null
       ? {}
@@ -125,6 +129,23 @@ async function requireItem(db: SQLiteDatabase, ref: string): Promise<PlanItem> {
   return toItem(row);
 }
 
+// Linking never activates a practice or changes a reminder. Existing links
+// may be preserved while paused, but a new connection link requires access.
+async function requireAvailablePracticeLink(
+  db: SQLiteDatabase,
+  practiceId: string | null | undefined,
+  previousId: string | null | undefined,
+): Promise<void> {
+  if (!practiceId || practiceId === previousId) return;
+  const practice = getPractice(practiceId);
+  if (!practice) throw new Error("Practice unavailable");
+  if (
+    practice.scope === "connection" &&
+    (await isReminderPaused(db, Date.now(), "contact"))
+  )
+    throw new Error("Practice unavailable during pause");
+}
+
 async function addVersion(
   db: SQLiteDatabase,
   planId: string,
@@ -150,8 +171,8 @@ async function addVersion(
   await db.runAsync(
     `INSERT INTO plan_versions
      (id, plan_id, source_start, active, skip_first, include_start, anchor_day, title,
-      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day, reminder_active)
-     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, next_source_day, reminder_active, practice_id)
+     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     planId,
     sourceStart,
@@ -168,6 +189,7 @@ async function addVersion(
     zone,
     cursor,
     reminderActive ? 1 : 0,
+    draft.practiceId ?? null,
   );
   const row = await db.getFirstAsync<VersionRow>(
     "SELECT * FROM plan_versions WHERE id = ?",
@@ -194,8 +216,8 @@ async function saveOverride(
       : (fixedDeadline?.zone ?? localClock(new Date(fixed)).zone);
   await db.runAsync(
     `INSERT OR REPLACE INTO plan_occurrence_overrides
-     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, reminder_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     (occurrence_id, day, title, due_minute, weekdays, promise, reminder_minute, reminder_offset_minutes, fixed_ms, zone, reminder_active, practice_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ref,
     draft.day,
     draft.title,
@@ -207,6 +229,7 @@ async function saveOverride(
     fixed,
     zone,
     reminderActive ? 1 : 0,
+    draft.practiceId ?? null,
   );
   await db.runAsync(
     "UPDATE plan_occurrences SET due_day = ?, due_minute = ?, addressed = 1 WHERE id = ?",
@@ -326,6 +349,7 @@ export function createPlan(
     return save(async () => {
       const prior = await priorCommand(db, intentId, "create", signature);
       if (prior) return requireItem(db, prior);
+      await requireAvailablePracticeLink(db, clean.practiceId, null);
       if (sourceNoteId !== undefined)
         await requireLinkableNote(db, sourceNoteId);
       const planId = Crypto.randomUUID();
@@ -391,7 +415,9 @@ export function editPlan(
   activateReminder = false,
 ): Promise<PlanItem> {
   return withProtectedDatabase(async (db) => {
-    const clean = cleanPlanDraft(draft, true, true);
+    // Historical IDs may be retained on edit. The transaction below checks
+    // them against the existing snapshot before accepting an unknown ID.
+    const clean = cleanPlanDraft(draft, true, true, true);
     if (scope !== "this" && scope !== "future")
       throw new Error("Invalid edit scope");
     const signature = await fingerprint(
@@ -428,10 +454,14 @@ export function editPlan(
         clean,
         !!fixedDeadline,
         clean.day === item.day && clean.reminderTime === item.reminderTime,
+        true,
       );
       const currentRow = await getRow(db, ref);
-      const seriesFlag = await db.getFirstAsync<{ reminder_active: number }>(
-        "SELECT v.reminder_active FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id WHERE o.id = ?",
+      const seriesFlag = await db.getFirstAsync<{
+        reminder_active: number;
+        practice_id: string | null;
+      }>(
+        "SELECT v.reminder_active, v.practice_id FROM plan_occurrences o JOIN plan_versions v ON v.id = o.version_id WHERE o.id = ?",
         ref,
       );
       const hasPreference =
@@ -454,6 +484,19 @@ export function editPlan(
       const future =
         scope === "future" ||
         (!item.weekdays.length && clean.weekdays.length > 0);
+      const retainedHistoricalId =
+        clean.practiceId === currentRow?.practice_id &&
+        !!clean.practiceId &&
+        !getPractice(clean.practiceId);
+      await requireAvailablePracticeLink(
+        db,
+        clean.practiceId,
+        retainedHistoricalId
+          ? currentRow?.practice_id
+          : future
+            ? seriesFlag?.practice_id
+            : currentRow?.practice_id,
+      );
       if (!future) {
         if (!sameDays && clean.day !== null)
           throw new Error("Repeat days require a future edit");

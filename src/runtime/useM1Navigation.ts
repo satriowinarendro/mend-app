@@ -9,6 +9,8 @@ export type M1Route =
   | "detail"
   | "pause"
   | "day"
+  | "review"
+  | "history"
   | "restore";
 export type M1Params = {
   id?: string;
@@ -21,6 +23,17 @@ export function useM1Navigation(setupComplete: boolean) {
     (route: M1Route, params?: M1Params) => {
       if (route === "today") {
         if (setupComplete) router.navigate("/today");
+        return;
+      }
+      if (route === "review" || route === "history") {
+        if (setupComplete) {
+          if (route === "review") router.push("/review");
+          else
+            router.push({
+              pathname: "/review/history",
+              params: params?.id ? { practice: params.id } : {},
+            });
+        }
         return;
       }
       const screenParams = {

@@ -2,7 +2,8 @@ import React, { useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { Stack, usePreventRemove, useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
-import { localClock } from "../../features/today/rules";
+import { localClock, safetyForState } from "../../features/today/rules";
+import { useM1 } from "../../runtime/M1Provider";
 import { requirePlanDay } from "../../features/plans/rules";
 import type { PlanDraft, PlanOutcome } from "../../features/plans/types";
 import {
@@ -87,6 +88,8 @@ export function PlanCaptureView({
   sourceNoteId?: string;
 }) {
   const { close, setGuard } = usePlanExit();
+  const { state } = useM1();
+  const safety = safetyForState(state, new Date());
   const command = usePlanCommands();
   const today = localClock(new Date()).day;
   let day = today;
@@ -131,6 +134,7 @@ export function PlanCaptureView({
         <PlanSourceGate sourceNoteId={sourceNoteId} close={close}>
           <PlanEditor
             today={today}
+            safety={safety}
             initial={initial}
             sourceLinked
             readDay={readPlanDay}
@@ -142,6 +146,7 @@ export function PlanCaptureView({
       ) : (
         <PlanEditor
           today={today}
+          safety={safety}
           initial={initial}
           readDay={readPlanDay}
           save={save}
@@ -224,6 +229,8 @@ export function PlanDetailView({
   onGuardChange?: (guard: EditorGuard) => void;
 }) {
   const { close, setGuard } = usePlanExit(onClose);
+  const { state } = useM1();
+  const safety = safetyForState(state, new Date());
   const updateGuard = useCallback(
     (guard: EditorGuard) => {
       setGuard(guard);
@@ -273,6 +280,7 @@ export function PlanDetailView({
         <PlanDetail
           refId={refId}
           today={today}
+          safety={safety}
           readOccurrence={readPlanOccurrence}
           readDay={readPlanDay}
           edit={edit}
