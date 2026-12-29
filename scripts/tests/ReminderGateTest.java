@@ -2,6 +2,8 @@ import dev.mend.reminders.ReminderGate;
 import dev.mend.reminders.ReminderGate.Decision;
 import dev.mend.reminders.ReminderSlot;
 import dev.mend.reminders.ReminderHistory;
+import dev.mend.reminders.ReminderGroup;
+import dev.mend.reminders.ReminderRecovery;
 import java.time.Instant;
 
 public final class ReminderGateTest {
@@ -79,6 +81,55 @@ public final class ReminderGateTest {
         "12345678-1234-4234-8234-123456789abc~2026-12-28")), "independent slots");
     check(ReminderSlot.fromUri(ReminderSlot.uri(id) + "?extra") == null, "unexpected URI rejected");
     check(ReminderSlot.fromUri("https://slot/" + id) == null, "wrong scheme rejected");
+    String group = ReminderGroup.create();
+    String other = ReminderGroup.create();
+    check(ReminderGroup.valid(group) && !group.equals(other), "random group generation");
+    check(group.equals(ReminderGroup.fromAction(ReminderGroup.action(group))), "tap action round trip");
+    check(ReminderGroup.fromAction(ReminderGroup.action(group) + "?extra") == null, "invalid action rejected");
+    check(ReminderGroup.fromAction("android.intent.action.MAIN") == null, "launcher action rejected");
+    check(!ReminderGroup.valid(reference) && !ReminderGroup.valid(null), "record references rejected");
+    check(ReminderGroup.matches(group, group, "CLAIMED", false, false), "claim may open");
+    check(ReminderGroup.matches(group, group, "POSTED", true, true), "opened post may resolve");
+    check(!ReminderGroup.matches(group, other, "POSTED", true, true), "stale generation rejected");
+    check(!ReminderGroup.matches(group, group, "CANCELLED", true, true), "cancelled member rejected");
+    check(!ReminderGroup.matches(group, group, "POSTED", true, false), "duplicate open rejected");
+    check(!ReminderGroup.matches(group, group, "ARMED", false, false), "unclaimed member rejected");
+    long latest = ReminderGroup.latest(ReminderGroup.latest(-1, trigger), end);
+    check(latest == end && ReminderGroup.latest(latest, trigger) == end, "latest eligible time wins");
+    check(ReminderGroup.skip(trigger, latest, false), "older delayed group skipped");
+    check(!ReminderGroup.skip(end, latest, false), "latest group retained");
+    check(ReminderGroup.skip(end, latest, true), "previously claimed latest group never replayed");
+    long wall = trigger - 10_000;
+    long now = wall + 5_000;
+    ReminderRecovery.Decision keep = ReminderRecovery.Decision.KEEP;
+    ReminderRecovery.Decision rebase = ReminderRecovery.Decision.REBASE;
+    ReminderRecovery.Decision reject = ReminderRecovery.Decision.REJECT;
+    check(ReminderRecovery.decide(false, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 1, now, ELAPSED + 5_000, ZONE, false) == keep, "package replacement preserves clock");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, now, 1_000, ZONE, false) == rebase, "trusted next boot rebases");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 1, now, ELAPSED + 5_000, ZONE, false) == keep, "unstopped event keeps clock");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 1, now - 3_000, ELAPSED + 5_000, ZONE, false) == reject, "same boot clock rollback");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        2, 1, now, 1_000, ZONE, false) == reject, "boot count rollback");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, wall - 1, 1_000, ZONE, false) == reject, "wall before original arm");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, trigger, 1_000, ZONE, false) == reject, "no past replay");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, now, 1_000, "Europe/Paris", false) == reject, "zone changed");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, now, 1_000, ZONE, true) == reject, "consumed trigger");
+    check(ReminderRecovery.decide(true, "POSTED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, now, 1_000, ZONE, false) == reject, "posted state never restored");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        -1, 2, now, 1_000, ZONE, false) == rebase, "legacy monotonic reset");
+    check(ReminderRecovery.decide(true, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        -1, 2, now, ELAPSED + 9_000, ZONE, false) == reject, "ambiguous legacy clock");
+    check(ReminderRecovery.decide(false, "ARMED", trigger, end, ZONE, wall, ELAPSED, wall, ELAPSED,
+        1, 2, now, 1_000, ZONE, false) == reject, "package event cannot rebase boot");
     long[] consumed = ReminderHistory.consume(new long[0], trigger);
     consumed = ReminderHistory.consume(consumed, end);
     check(ReminderHistory.contains(consumed, trigger), "old trigger retained after rescheduling");

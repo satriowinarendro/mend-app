@@ -4,6 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { M1Provider, useM1 } from "../runtime/M1Provider";
 import { ActionButton, Body, Heading, Screen } from "../components/ui";
 import { colors } from "../theme";
+import { ReminderTapProvider } from "../runtime/reminders/ReminderTapProvider";
 
 export default function RootLayout() {
   return (
@@ -28,21 +29,23 @@ export default function RootLayout() {
 function RootStack() {
   const { state } = useM1();
   return (
-    <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.canvas },
-        headerTintColor: colors.action,
-        headerStyle: { backgroundColor: colors.canvas },
-        headerTitleStyle: { color: colors.text },
-      }}
-    >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Protected guard={!state.setupComplete} redirectTo="(main)">
-        <Stack.Screen name="(setup)" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={state.setupComplete} redirectTo="(setup)">
-        <Stack.Screen name="(main)" options={{ headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
+    <ReminderTapProvider enabled={state.setupComplete}>
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: colors.canvas },
+          headerTintColor: colors.action,
+          headerStyle: { backgroundColor: colors.canvas },
+          headerTitleStyle: { color: colors.text },
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Protected guard={!state.setupComplete} redirectTo="(main)">
+          <Stack.Screen name="(setup)" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={state.setupComplete} redirectTo="(setup)">
+          <Stack.Screen name="(main)" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+    </ReminderTapProvider>
   );
 }

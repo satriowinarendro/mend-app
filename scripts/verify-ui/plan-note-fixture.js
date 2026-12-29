@@ -7,3 +7,10 @@ export {
   editPlan,
   recordPlanOutcome,
 } from "./note-fixture";
+
+export async function canSnoozePlanReminder() {
+  return false;
+}
+export async function snoozePlanReminder() {
+  throw new Error("No active reminder");
+}

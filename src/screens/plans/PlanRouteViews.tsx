@@ -7,10 +7,12 @@ import { requirePlanDay } from "../../features/plans/rules";
 import type { PlanDraft, PlanOutcome } from "../../features/plans/types";
 import {
   createPlan,
+  canSnoozePlanReminder,
   editPlan,
   readPlanDay,
   readPlanOccurrence,
   recordPlanOutcome,
+  snoozePlanReminder,
 } from "../../storage/planRepository";
 import { PlanEditor, type EditScope, type EditorGuard } from "./PlanEditor";
 import { PlanDetail } from "./PlanDetail";
@@ -20,7 +22,7 @@ import { settleReminderSave } from "../../runtime/reminders/reminderUi";
 
 const clearGuard: EditorGuard = { dirty: false, busy: false };
 
-function usePlanExit() {
+function usePlanExit(onClose?: () => void) {
   const router = useRouter();
   const [guard, setGuard] = useState(clearGuard);
   const disablePrevention = usePreventRemove(
@@ -48,9 +50,10 @@ function usePlanExit() {
   const close = useCallback(() => {
     setGuard(clearGuard);
     disablePrevention();
-    if (router.canGoBack()) router.back();
+    if (onClose) onClose();
+    else if (router.canGoBack()) router.back();
     else router.replace("/today");
-  }, [disablePrevention, router]);
+  }, [disablePrevention, router, onClose]);
   return { close, setGuard };
 }
 
@@ -211,8 +214,23 @@ function PlanSourceGate({
   );
 }
 
-export function PlanDetailView({ refId }: { refId?: string }) {
-  const { close, setGuard } = usePlanExit();
+export function PlanDetailView({
+  refId,
+  onClose,
+  onGuardChange,
+}: {
+  refId?: string;
+  onClose?: () => void;
+  onGuardChange?: (guard: EditorGuard) => void;
+}) {
+  const { close, setGuard } = usePlanExit(onClose);
+  const updateGuard = useCallback(
+    (guard: EditorGuard) => {
+      setGuard(guard);
+      onGuardChange?.(guard);
+    },
+    [onGuardChange, setGuard],
+  );
   const command = usePlanCommands();
   const today = localClock(new Date()).day;
   const edit = useCallback(
@@ -235,6 +253,13 @@ export function PlanDetailView({ refId }: { refId?: string }) {
       ),
     [command],
   );
+  const snooze = useCallback(
+    (ref: string, revision: number) =>
+      command(["snooze", ref, revision], (id) =>
+        snoozePlanReminder(ref, revision, id),
+      ),
+    [command],
+  );
   // Occurrence references contain only a generated UUID and an ISO date or "later".
   const validRef =
     typeof refId === "string" &&
@@ -243,7 +268,7 @@ export function PlanDetailView({ refId }: { refId?: string }) {
     );
   return (
     <>
-      <Stack.Screen options={{ title: "Plan details" }} />
+      {!onClose ? <Stack.Screen options={{ title: "Plan details" }} /> : null}
       {validRef ? (
         <PlanDetail
           refId={refId}
@@ -252,8 +277,10 @@ export function PlanDetailView({ refId }: { refId?: string }) {
           readDay={readPlanDay}
           edit={edit}
           record={record}
+          canSnooze={canSnoozePlanReminder}
+          snooze={snooze}
           close={close}
-          onGuardChange={setGuard}
+          onGuardChange={updateGuard}
         />
       ) : (
         <Screen>

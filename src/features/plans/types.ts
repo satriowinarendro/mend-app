@@ -28,6 +28,8 @@ export interface PlanItem extends PlanDraft {
   /** Explicit one-time deadline, captured in the zone where it was set. */
   fixedInstant?: number;
   fixedZone?: string;
+  /** An explicit snooze changes the alert only, never the deadline. */
+  reminderSnoozeInstant?: number;
 }
 
 export interface TodayPlans {

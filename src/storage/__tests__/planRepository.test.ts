@@ -424,6 +424,15 @@ it("F11: V7 legacy command retries and exact intent survive the V8 upgrade", asy
     .prepare("SELECT * FROM applied_plan_commands ORDER BY id")
     .all();
   fixture.native.exec(`
+    DROP TABLE reminder_coverage;
+    DROP INDEX plan_reminder_expiry;
+    DROP TABLE applied_transition_commands;
+    DROP TABLE transition_reminder_intents;
+    DROP TABLE transition_reminders;
+    DROP TABLE applied_reminder_snoozes;
+    ALTER TABLE plan_versions DROP COLUMN reminder_active;
+    ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_active;
+    ALTER TABLE plan_reminder_intents DROP COLUMN snooze_ms;
     ALTER TABLE plan_versions DROP COLUMN reminder_offset_minutes;
     ALTER TABLE plan_occurrence_overrides DROP COLUMN reminder_offset_minutes;
     PRAGMA user_version = 7;

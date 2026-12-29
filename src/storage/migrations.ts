@@ -266,6 +266,65 @@ ALTER TABLE plan_occurrence_overrides ADD COLUMN reminder_offset_minutes INTEGER
       AND day IS NOT NULL AND due_minute IS NOT NULL AND reminder_minute IS NULL));
 `;
 
+// Existing preferences do not authorize recurring delivery. Only an explicit
+// post-upgrade activation can set these flags.
+const V9 = `
+ALTER TABLE plan_versions ADD COLUMN reminder_active INTEGER NOT NULL DEFAULT 0
+  CHECK (reminder_active IN (0, 1));
+ALTER TABLE plan_occurrence_overrides ADD COLUMN reminder_active INTEGER NOT NULL DEFAULT 0
+  CHECK (reminder_active IN (0, 1));
+ALTER TABLE plan_reminder_intents ADD COLUMN snooze_ms INTEGER
+  CHECK (snooze_ms IS NULL OR
+    (typeof(snooze_ms) = 'integer' AND snooze_ms > trigger_ms AND snooze_ms < expires_ms));
+CREATE INDEX plan_reminder_expiry ON plan_reminder_intents(expires_ms);
+CREATE TABLE applied_reminder_snoozes (
+  id TEXT PRIMARY KEY,
+  ref TEXT NOT NULL REFERENCES plan_occurrences(id) ON DELETE CASCADE,
+  expected_revision INTEGER NOT NULL,
+  snooze_ms INTEGER NOT NULL,
+  committed_ms INTEGER NOT NULL
+);
+CREATE TABLE transition_reminders (
+  id TEXT PRIMARY KEY,
+  label TEXT NOT NULL CHECK (length(label) <= 100),
+  minute INTEGER NOT NULL CHECK (minute BETWEEN 0 AND 1439),
+  weekdays INTEGER NOT NULL CHECK (weekdays BETWEEN 1 AND 127),
+  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL
+);
+CREATE TABLE transition_reminder_intents (
+  ref TEXT PRIMARY KEY,
+  schedule_id TEXT NOT NULL REFERENCES transition_reminders(id) ON DELETE CASCADE,
+  source_day TEXT NOT NULL,
+  trigger_ms INTEGER NOT NULL CHECK (typeof(trigger_ms) = 'integer' AND trigger_ms >= 0),
+  expires_ms INTEGER NOT NULL CHECK (typeof(expires_ms) = 'integer' AND expires_ms > trigger_ms),
+  zone TEXT NOT NULL CHECK (length(zone) BETWEEN 1 AND 100),
+  UNIQUE (schedule_id, source_day)
+);
+CREATE INDEX transition_reminder_time ON transition_reminder_intents(trigger_ms);
+CREATE INDEX transition_reminder_expiry ON transition_reminder_intents(expires_ms);
+CREATE TABLE applied_transition_commands (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('save', 'delete')),
+  fingerprint TEXT NOT NULL,
+  result_id TEXT NOT NULL,
+  committed_ms INTEGER NOT NULL
+);
+CREATE TABLE reminder_coverage (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  through_day TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  prepared_ms INTEGER NOT NULL
+);
+`;
+
+async function addRecurringReminders(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V9);
+  await db.execAsync("PRAGMA user_version = 9");
+}
+
 async function addReminderIntents(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(V7);
   await db.execAsync("PRAGMA user_version = 7");
@@ -324,15 +383,16 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 8) return;
-  if (version === 6 || version === 7) {
+  if (version === 9) return;
+  if (version === 6 || version === 7 || version === 8) {
     await db.withTransactionAsync(async () => {
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrences");
       await db.getFirstAsync("SELECT count(*) FROM plan_versions");
       await db.getFirstAsync("SELECT count(*) FROM plan_occurrence_overrides");
       if (version === 6) await addReminderIntents(db);
       else await db.getFirstAsync("SELECT count(*) FROM plan_reminder_intents");
-      await addReminderOffsets(db);
+      if (version < 8) await addReminderOffsets(db);
+      await addRecurringReminders(db);
       const integrity = await db.getFirstAsync<{ integrity_check: string }>(
         "PRAGMA integrity_check",
       );
@@ -406,6 +466,7 @@ export async function migrateDatabase(
     await db.execAsync("PRAGMA user_version = 6");
     await addReminderIntents(db);
     await addReminderOffsets(db);
+    await addRecurringReminders(db);
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

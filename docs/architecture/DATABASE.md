@@ -84,7 +84,19 @@ Each intent has exactly one source. A group is optional until an alert is eligib
 
 **Occurrence identity.** Use a single slot for a one-time plan, a source calendar date and sequence for a repeating slot, or a deliberately recorded event ID for an event cue. A situational cue that never happens creates no failure. Include creation order and ID in tie-breaking. Represent Later without a day and Anytime with a day but no clock time. Validate this distinction on restore.
 
-The current plan store keeps a relative offset in elapsed minutes separately from the legacy reminder clock time. Only one can be set. A relative alert may fall on an earlier local date than the deadline. Resolve the deadline first, then subtract the offset. The one-time alert is the only scheduled notification.
+The current plan store keeps a relative offset in elapsed minutes separately from the legacy reminder clock time. Only one can be set. A relative alert may fall on an earlier local date than the deadline. Resolve the deadline first, then subtract the offset. Each activated occurrence has one alert.
+
+### Current reminder storage
+
+Schema version 9 adds explicit activation flags to plan versions and occurrence overrides. The migration defaults these flags to off and preserves existing one-time intent rows. It does not activate old repeating preferences. `plan_reminder_intents` stores the original trigger, expiry and zone, plus an optional snoozed instant. A snooze changes that instant alone. `applied_reminder_snoozes` stores retry receipts and the expected plan revision.
+
+`transition_reminders` stores the optional private label, local minute, weekdays, enabled state and revision. The list starts empty. `transition_reminder_intents` stores a unique source day and trigger for each prepared schedule slot. `applied_transition_commands` prevents repeated saves or deletions from applying twice. No label is sent to the native scheduler.
+
+Recurring intent expansion uses the existing plan source-slot projection and materialization rules. It prepares the next 30 local alert dates, including dates whose relative deadlines fall later. The disposable `reminder_coverage` row records the last fully expanded date and zone. Existing overrides and outcomes remain authoritative. A changed zone suppresses prepared slots until deliberate review. Native cancellation precedes a change that could make a pending alert unsafe. Scheduling runs after the transaction on the serialized database queue. A failed registration does not undo a saved plan or transition.
+
+The protected group resolver checks the native generation and current eligibility on the same queue as reminder edits. An explicit capacity log from a transition rechecks that generation and source before starting its journal transaction.
+
+The current implementation uses per-slot native snapshots and alarms. The receiver claims equal-time members under one native lock and assigns an opaque group token before posting. The protected resolver checks current membership before navigation or an explicit capacity write. The broader SQLite `alert_groups` and next-wakeup design above remain a proposal. See [local reminders](NOTIFICATIONS.md) for current behavior and limitations.
 
 **Series edits.** Generate a bounded view for the requested dates and alert horizon. Materialize before any action, override, link to an instance or notification. Persist a per-series generation cursor for scheduled promises. Catch up unresolved promised slots in bounded, restartable batches before reporting the backlog complete. Advance the cursor in the same transaction. Keep explicit historical outcomes, moves and cancellations. Never backfill a failure for an ordinary routine. A version change preserves previously addressed slots and replaces only untouched future projections. Boundaries use the original series order even if an instance later moves.
 

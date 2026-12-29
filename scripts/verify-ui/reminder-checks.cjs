@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { choosePlanTime } = require("./picker-checks.cjs");
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const radio = (page, name) => page.getByRole("radio", { name, exact: true });
@@ -24,7 +25,7 @@ async function checkReminders(page, origin, output) {
     await radio(page, "At due time").waitFor();
     assert.equal(await radio(page, "At due time").isDisabled(), true);
     await button(page, "Close").click();
-    await input(page, "Due time (optional)").fill("00:15");
+    await choosePlanTime(page, "00:15");
     await button(page, "Reminder").click();
     await radio(page, "30 minutes before").waitFor();
     await capture(
@@ -69,13 +70,13 @@ async function checkReminders(page, origin, output) {
   await page.goto(origin + "/?screen=plans&scale=1");
   await button(page, "Plan something").click();
   await input(page, "Plan title").fill("Reminder route example");
-  await input(page, "Due time (optional)").fill("00:15");
+  await choosePlanTime(page, "00:15");
   await button(page, "Reminder").click();
   await radio(page, "15 minutes before").click();
   await button(page, "Save plan").click();
   await page.getByRole("button", { name: /Reminder route example/ }).click();
   await button(page, "Move").click();
-  await input(page, "Due time (optional)").fill("00:20");
+  await choosePlanTime(page, "00:20");
   await button(page, "Save move").click();
   await page.getByRole("button", { name: /Reminder route example/ }).click();
   await page

@@ -41,25 +41,46 @@ export function TabFrame({ children }: { children: ReactNode }) {
             Mend
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Help"
-          onPress={() => router.push("/help")}
-          style={({ pressed }) => [styles.help, pressed && styles.pressed]}
-        >
-          <SymbolView
-            name={{
-              ios: "checkmark.shield",
-              android: "verified_user",
-              web: "verified_user",
-            }}
-            size={22}
-            tintColor={colors.action}
-            accessible={false}
-            importantForAccessibility="no"
-          />
-          <Text style={styles.helpText}>Help</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Help"
+            onPress={() => router.push("/help")}
+            style={({ pressed }) => [styles.help, pressed && styles.pressed]}
+          >
+            <SymbolView
+              name={{
+                ios: "checkmark.shield",
+                android: "verified_user",
+                web: "verified_user",
+              }}
+              size={22}
+              tintColor={colors.action}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+            <Text style={styles.helpText}>Help</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => router.push("/settings")}
+            style={({ pressed }) => [styles.help, pressed && styles.pressed]}
+          >
+            <SymbolView
+              name={{
+                ios: "slider.horizontal.3",
+                android: "tune",
+                web: "tune",
+              }}
+              size={22}
+              tintColor={colors.action}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+            <Text style={styles.helpText}>Settings</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={styles.content}>{children}</View>
     </SafeAreaView>
@@ -138,6 +159,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   brandGroup: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  headerActions: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   brand: { fontFamily: fonts.heading, fontSize: 22, color: colors.action },
   help: {
     minHeight: 48,

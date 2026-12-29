@@ -37,6 +37,8 @@ E1a through E1d precede M1. Introduce the shared checks and disposable build in 
 | E7 · M6 | Lock lifecycle, plain JSON export with privacy warning, restore, cancellation and Delete all | E1e, E3b, E5b, E6b | F12, F12b. Recover on another device. Cancel or interrupt recovery. Verify stale alerts after reset and independent backup survival. |
 | E8 · M6 | Release audit, accessibility, content and safety review | E7 | All [acceptance cases](../product/ACCEPTANCE_CRITERIA.md), [six signed-candidate journeys](TESTING_STRATEGY.md#six-candidate-journeys) and [release checks](DEFINITION_OF_DONE.md). Resolve exposure, data loss and unsafe contact behavior before pilot. |
 
+**E3b evidence.** Recurring plan and private transition expansion, scoped snooze, and protected group resolution have host coverage. The [notification test matrix](NOTIFICATION_TESTS.md) still requires installed Android evidence for delivery, access, pause, tap and lifecycle behavior. Restore and Delete all checks remain with E7.
+
 ## Pilot · M7
 
 **E9 · P1.** After E8, run the voluntary four-week pilot with [usability tasks](../design/USABILITY_TEST_PLAN.md). Evaluate recall, retrieval and perceived pressure. Revisit wording or timing using consented observations only. Keep personal records off GitHub.

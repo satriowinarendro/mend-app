@@ -45,6 +45,8 @@ export interface PlanDetailProps {
     outcome: PlanOutcome,
     revision: number,
   ) => Promise<unknown>;
+  canSnooze?: (ref: string) => Promise<boolean>;
+  snooze?: (ref: string, revision: number) => Promise<unknown>;
   close: () => void;
   onGuardChange?: (guard: EditorGuard) => void;
 }
@@ -55,6 +57,17 @@ function reminderStatusLabel(
   item: PlanItem,
   presentation: ReminderPresentation | null,
 ): string {
+  const snoozedUntil =
+    item.reminderSnoozeInstant === undefined
+      ? null
+      : new Intl.DateTimeFormat(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(new Date(item.reminderSnoozeInstant));
   const when =
     item.reminderOffsetMinutes !== undefined
       ? reminderPreview(
@@ -66,10 +79,12 @@ function reminderStatusLabel(
       : item.reminderTime !== null
         ? formatTime(item.reminderTime)
         : null;
-  const label = when ?? "time needs review";
+  const label = snoozedUntil ?? when ?? "time needs review";
   switch (presentation?.state) {
     case "scheduled":
-      return `Reminder set for ${label}.`;
+      return snoozedUntil
+        ? `Reminder snoozed until ${label}. Due time stays the same.`
+        : `Reminder set for ${label}.`;
     case "paused":
       return `Reminder at ${label} is paused.`;
     case "zone_changed":
@@ -78,6 +93,8 @@ function reminderStatusLabel(
       return `Reminder at ${label} needs attention.`;
     case "expired":
       return `Reminder ${label} has passed or was already used.`;
+    case "outside_horizon":
+      return "Reminder enabled. Open Mend within 30 days of the alert to prepare it.";
     default:
       return `Reminder preference: ${label}. Notifications are not scheduled.`;
   }
@@ -90,6 +107,8 @@ export function PlanDetail({
   readDay,
   edit,
   record,
+  canSnooze,
+  snooze,
   close,
   onGuardChange,
 }: PlanDetailProps) {
@@ -113,6 +132,12 @@ export function PlanDetail({
     value: ReminderPresentation;
   } | null>(null);
   const [reminderAttempt, setReminderAttempt] = useState(0);
+  const [snoozeCheck, setSnoozeCheck] = useState<{
+    ref: string;
+    revision: number;
+    attempt: number;
+    available: boolean;
+  } | null>(null);
   const loading =
     !readState || readState.refId !== refId || readState.attempt !== attempt;
   const readError = !loading && !!readState?.error;
@@ -125,6 +150,34 @@ export function PlanDetail({
     reminder.revision === reminderRevision
       ? reminder.value
       : null;
+  const snoozeAvailable =
+    !!snooze &&
+    !!snoozeCheck?.available &&
+    snoozeCheck.ref === reminderRef &&
+    snoozeCheck.revision === reminderRevision &&
+    snoozeCheck.attempt === reminderAttempt;
+
+  useEffect(() => {
+    if (!canSnooze || !reminderRef || reminderRevision === undefined) return;
+    let active = true;
+    void canSnooze(reminderRef).then(
+      (available) => {
+        if (active)
+          setSnoozeCheck({
+            ref: reminderRef,
+            revision: reminderRevision,
+            attempt: reminderAttempt,
+            available,
+          });
+      },
+      () => {
+        // A failed eligibility check must not offer an action that cannot run.
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [canSnooze, reminderRef, reminderRevision, reminderAttempt]);
 
   useEffect(() => {
     if (!reminderRef || reminderRevision === undefined) return;
@@ -151,8 +204,10 @@ export function PlanDetail({
     };
     refresh();
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active")
+      if (state === "active") {
+        setReminderAttempt((n) => n + 1);
         void refreshReminderDelivery().then(refresh, refresh);
+      }
     });
     return () => {
       active = false;
@@ -171,6 +226,25 @@ export function PlanDetail({
     } finally {
       inFlight.current = false;
       setBusy(false);
+      setReminderAttempt((n) => n + 1);
+    }
+  }
+
+  async function snoozeReminder() {
+    if (!item || !snooze || !snoozeAvailable || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await snooze(item.ref, item.revision);
+      await settleReminderSave(item.ref, false);
+      setNotice("Reminder snoozed. Due time stays the same.");
+    } catch {
+      setError("The reminder could not be snoozed. Refresh and try again.");
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+      setAttempt((n) => n + 1);
       setReminderAttempt((n) => n + 1);
     }
   }
@@ -311,6 +385,13 @@ export function PlanDetail({
             item.reminderOffsetMinutes !== undefined ? (
               <>
                 <Body>{reminderStatusLabel(item, presentation)}</Body>
+                {snoozeAvailable ? (
+                  <TextAction
+                    label="Snooze reminder by 10 min"
+                    disabled={busy}
+                    onPress={() => void snoozeReminder()}
+                  />
+                ) : null}
                 {presentation?.action ? (
                   <TextAction
                     label={

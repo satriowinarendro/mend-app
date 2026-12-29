@@ -10,6 +10,11 @@ const { checkJournal } = require("./journal-checks.cjs");
 const { checkCapacity } = require("./capacity-checks.cjs");
 const { checkBrowse } = require("./browse-checks.cjs");
 const { checkReminders } = require("./reminder-checks.cjs");
+const { checkSettings } = require("./settings-checks.cjs");
+const {
+  checkReminderDestinations,
+} = require("./reminder-destination-checks.cjs");
+const { choosePlanTime, checkPlanPickers } = require("./picker-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = process.env.MEND_UI_OUTPUT_DIR
@@ -71,6 +76,9 @@ async function buildHarness() {
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve({ filter: /\/PlanPickerDialog$/ }, () => ({
+            path: path.join(root, "src/screens/plans/PlanPickerDialog.web.tsx"),
+          }));
           build.onResolve({ filter: /\/storage\/noteRepository$/ }, () => ({
             path: path.join(__dirname, "note-fixture.js"),
           }));
@@ -283,14 +291,12 @@ async function checkInteractions(page, origin) {
     path: path.join(output, "plan-title-error-320x640-1.4.png"),
   });
   await title.fill("Bring the library book");
-  await page
-    .getByRole("textbox", { name: "Due time (optional)" })
-    .fill("19:00");
+  await choosePlanTime(page, "19:00");
   await page.getByRole("button", { name: "Save plan", exact: true }).click();
   await page
     .getByRole("button", { name: "Choose another time", exact: true })
     .click();
-  await page.getByRole("textbox", { name: "Due time (optional)" }).fill("");
+  await page.getByRole("button", { name: "Set to Anytime" }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("button", { name: "Discard changes", exact: true })
@@ -532,6 +538,9 @@ async function main() {
       if (message.type() === "error") errors.push(message.text());
     });
     if (process.argv.includes("--reminder")) {
+      await checkPlanPickers(page, origin, output);
+      await checkSettings(page, origin, output);
+      await checkReminderDestinations(page, origin, output);
       await checkReminders(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
       return;
@@ -560,6 +569,9 @@ async function main() {
     await checkJournal(page, origin, output);
     await checkBrowse(page, origin, output);
     await checkCapacity(page, origin, output);
+    await checkPlanPickers(page, origin, output);
+    await checkSettings(page, origin, output);
+    await checkReminderDestinations(page, origin, output);
     await checkReminders(page, origin, output);
     assert.deepEqual(errors, [], "Browser errors or external requests");
     await fs.writeFile(

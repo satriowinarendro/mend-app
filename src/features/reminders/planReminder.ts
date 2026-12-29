@@ -14,6 +14,21 @@ export interface PlanReminderIntent {
 }
 
 export const REMINDER_MAX_LATENESS_MS = 60 * 60 * 1000;
+export const PLAN_SNOOZE_MS = 10 * 60 * 1000;
+
+/** Snooze only within the original alert's validity interval. */
+export function nextPlanSnooze(
+  now: number,
+  trigger: number,
+  snooze: number | null,
+  expires: number,
+): number | null {
+  const effective = snooze ?? trigger;
+  const next = Math.max(now, effective) + PLAN_SNOOZE_MS;
+  return Number.isSafeInteger(next) && now < expires && next < expires
+    ? next
+    : null;
+}
 /** Resolve the due instant first, then subtract elapsed time across DST. */
 export function relativeReminderInstant(
   day: string | null,
@@ -55,7 +70,23 @@ export function planReminderIntent(
     | "fixedInstant"
   >,
 ): PlanReminderIntent | null {
-  if (!item.day || item.weekdays.length) return null;
+  if (item.weekdays.length) return null;
+  return occurrenceReminderIntent(item);
+}
+
+/** Resolve a single immutable occurrence, including an instance of a series. */
+export function occurrenceReminderIntent(
+  item: Pick<
+    PlanItem,
+    | "ref"
+    | "day"
+    | "time"
+    | "reminderTime"
+    | "reminderOffsetMinutes"
+    | "fixedInstant"
+  >,
+): PlanReminderIntent | null {
+  if (!item.day) return null;
   const relative = item.reminderOffsetMinutes !== undefined;
   const trigger = relative
     ? relativeReminderInstant(

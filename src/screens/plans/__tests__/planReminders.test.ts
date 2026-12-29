@@ -18,10 +18,24 @@ jest.mock("../../../runtime/reminders/reminderUi", () => ({
   performReminderAction: jest.fn(),
   settleReminderSave: jest.fn(),
 }));
+jest.mock("../PlanPickerDialog", () => ({
+  PlanPickerDialog: (props: object) =>
+    jest
+      .requireActual<typeof import("react")>("react")
+      .createElement("PlanPickerDialog", {
+        ...props,
+        testID: "plan-picker",
+      }),
+}));
 jest.mock("../../notes/PlanNoteLinks", () => ({ PlanNoteLinks: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+
+async function pick(label: string, value: string) {
+  await fireEvent.press(screen.getByRole("button", { name: label }));
+  await fireEvent(screen.getByTestId("plan-picker"), "confirm", value);
+}
 
 const item: PlanItem = {
   title: "Fictional plan",
@@ -144,11 +158,8 @@ it("F11: relative presets follow due edits across dates and survive a move", asy
       cancel: jest.fn(),
     }),
   );
-  await fireEvent.changeText(screen.getByLabelText("Date"), "2026-12-23");
-  await fireEvent.changeText(
-    screen.getByLabelText("Due time (optional)"),
-    "00:15",
-  );
+  await pick("Date", "2026-12-23");
+  await pick("Due time (optional)", "00:15");
   await fireEvent.press(screen.getByRole("button", { name: "Save move" }));
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -252,26 +263,22 @@ it("F11: a move removes an unanchored relative reminder only on save", async () 
       cancel: jest.fn(),
     }),
   );
-  await fireEvent.changeText(
-    screen.getByLabelText("Due time (optional)"),
-    "00:",
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Due time (optional)" }),
   );
-  await fireEvent.press(screen.getByRole("button", { name: "Save move" }));
-  expect(save).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText("Due time (optional)"), "");
+  await fireEvent(screen.getByTestId("plan-picker"), "dismiss");
+  expect(screen.queryByTestId("plan-picker")).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "Set to Anytime" }));
   expect(
     screen.getByText("Removing the date or due time will remove the reminder."),
   ).toBeTruthy();
-  await fireEvent.changeText(
-    screen.getByLabelText("Due time (optional)"),
-    "00:15",
-  );
+  await pick("Due time (optional)", "00:15");
   await fireEvent.press(screen.getByRole("button", { name: "Save move" }));
   expect(save).toHaveBeenLastCalledWith(
     expect.objectContaining({ reminderOffsetMinutes: 30 }),
     false,
   );
-  await fireEvent.changeText(screen.getByLabelText("Due time (optional)"), "");
+  await fireEvent.press(screen.getByRole("button", { name: "Set to Anytime" }));
   await fireEvent.press(screen.getByRole("button", { name: "Save move" }));
   expect(save).toHaveBeenLastCalledWith(
     expect.objectContaining({ time: null, reminderTime: null }),
@@ -290,7 +297,7 @@ it("F11: moving an absolute reminder to Later removes it, while changing due tim
       cancel: jest.fn(),
     }),
   );
-  await fireEvent.changeText(screen.getByLabelText("Due time (optional)"), "");
+  await fireEvent.press(screen.getByRole("button", { name: "Set to Anytime" }));
   await fireEvent.press(screen.getByRole("button", { name: "Save move" }));
   expect(save).toHaveBeenLastCalledWith(
     expect.objectContaining({ reminderTime: 780 }),
@@ -323,4 +330,105 @@ it("F11: reselecting a relative preset explicitly requests delivery", async () =
     expect.objectContaining({ reminderOffsetMinutes: 30 }),
     true,
   );
+});
+
+it("F07: date and time picks cancel without changing the draft and preserve Later", async () => {
+  const save = jest.fn(async () => undefined);
+  await render(
+    React.createElement(PlanEditor, {
+      today: item.day!,
+      initial: { ...item, reminderTime: null },
+      sourceLinked: true,
+      save,
+      cancel: jest.fn(),
+    }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Date" }));
+  expect(screen.getByTestId("plan-picker").props.value).toBe(item.day);
+  await fireEvent(screen.getByTestId("plan-picker"), "dismiss");
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Due time (optional)" }),
+  );
+  expect(screen.getByTestId("plan-picker").props.value).toBe("14:00");
+  await fireEvent(screen.getByTestId("plan-picker"), "dismiss");
+  await fireEvent.press(screen.getByRole("button", { name: "Save plan" }));
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ day: item.day, time: 840 }),
+    false,
+  );
+  await fireEvent.press(screen.getByRole("switch", { name: "Set a date" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Save plan" }));
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ day: null, time: null }),
+    false,
+  );
+});
+
+it("F11: explicitly selecting a reminder activates a repeating plan", async () => {
+  const save = jest.fn(async () => undefined);
+  await render(
+    React.createElement(PlanEditor, {
+      today: item.day!,
+      initial: { ...item, reminderTime: null, weekdays: [2, 4] },
+      save,
+      cancel: jest.fn(),
+    }),
+  );
+  await pick("Start date", "2026-12-24");
+  await pick("Due time (optional)", "00:15");
+  await fireEvent.press(screen.getByRole("button", { name: "Reminder" }));
+  await fireEvent.press(
+    screen.getByRole("radio", { name: "30 minutes before" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Save plan" }));
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      day: "2026-12-24",
+      time: 15,
+      weekdays: [2, 4],
+      reminderOffsetMinutes: 30,
+    }),
+    true,
+  );
+});
+
+it("F11: snoozing changes only the reminder and refreshes detail", async () => {
+  const snooze = jest.fn(async (_ref: string, _revision: number) => undefined);
+  const canSnooze = jest.fn(async () => true);
+  let current = item;
+  jest
+    .mocked(reminderPresentation)
+    .mockResolvedValue({ state: "scheduled", action: null });
+  await render(
+    React.createElement(PlanDetail, {
+      refId: item.ref,
+      today: item.day!,
+      readOccurrence: async () => current,
+      edit: jest.fn(),
+      record: jest.fn(),
+      close: jest.fn(),
+      canSnooze,
+      snooze: async (ref, revision) => {
+        await snooze(ref, revision);
+        current = {
+          ...item,
+          revision: 2,
+          reminderSnoozeInstant: Date.parse("2026-12-22T13:10:00Z"),
+        };
+      },
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Snooze reminder by 10 min" }),
+    ).toBeTruthy(),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Snooze reminder by 10 min" }),
+  );
+  expect(snooze).toHaveBeenCalledWith(item.ref, item.revision);
+  await waitFor(() =>
+    expect(screen.getByText(/Reminder snoozed until/)).toBeTruthy(),
+  );
+  expect(current.time).toBe(item.time);
 });

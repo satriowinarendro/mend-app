@@ -775,9 +775,10 @@ async function executeCapacity(
   await touch(db, note, now, false);
 }
 
-export function applyCapacityCommand(
+/** Capture the command before queueing. Invoke only on the protected database queue. */
+export function prepareCapacityCommand(
   input: CapacityCommand,
-): Promise<CapacityDay> {
+): (db: SQLiteDatabase) => Promise<CapacityDay> {
   const command = JSON.parse(JSON.stringify(input)) as CapacityCommand;
   requireId(command.id);
   requireDay(command.day);
@@ -793,7 +794,7 @@ export function applyCapacityCommand(
     if (authorizedLog && priorCapture === undefined)
       capturedLogs.set(input, signatureText);
   }
-  return withProtectedDatabase(async (db) => {
+  return async (db) => {
     const fingerprint = await Crypto.digestStringAsync(
       Crypto.CryptoDigestAlgorithm.SHA256,
       signatureText,
@@ -827,7 +828,13 @@ export function applyCapacityCommand(
     });
     if (!result) throw new Error("Capacity unavailable");
     return result;
-  });
+  };
+}
+
+export function applyCapacityCommand(
+  input: CapacityCommand,
+): Promise<CapacityDay> {
+  return withProtectedDatabase(prepareCapacityCommand(input));
 }
 
 export function applyJournalCommand(

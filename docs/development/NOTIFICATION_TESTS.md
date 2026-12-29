@@ -1,6 +1,6 @@
 # Android notification acceptance tests
 
-**Status.** The matrix describes required coverage, not completed device results. The first real-app slice covers one-time timed plan reminders. Broader grouping, recurrence, transition, recovery and import cases remain planned. These extend [D15](DATABASE_TESTS.md) and [S05](../architecture/STATE_MANAGEMENT.md#acceptance-checks). The [delivery contract](../architecture/NOTIFICATIONS.md) defines eligibility and proposed pilot defaults.
+**Status.** The matrix describes required coverage, not completed device results. Host tests cover explicit one-time and recurring plan reminders, scoped snooze, private transitions and protected group resolution. Device, recovery and import evidence remains pending. These extend [D15](DATABASE_TESTS.md) and [S05](../architecture/STATE_MANAGEMENT.md#acceptance-checks). The [delivery contract](../architecture/NOTIFICATIONS.md) defines eligibility and proposed pilot defaults.
 
 ## First feasibility check
 
@@ -8,7 +8,7 @@ Use a signed, offline installed Mend build with synthetic data and the actual pl
 
 Record registration, receiver invocation, visible display and tap handling separately. Android may restrict delivery and DND may silence or suppress presentation according to device settings. Use an eligible positive control. Test that no private content appears and a stale tap cannot write or open an obsolete item. Keep device observations separate from host rule tests. The historical [E3b.1 probe](REMINDER_PROBE.md) tested a different inexact and quiet-hours design.
 
-Inspect the merged release manifest and packaged components. Allow `SCHEDULE_EXACT_ALARM` for explicitly timed plan reminders and `POST_NOTIFICATIONS` where required. Reject `USE_EXACT_ALARM`, internet access, alarm-clock or battery-exemption dependencies. Review boot receivers only when their milestone is approved. Inspect logs, alarm extras, notification history, backup rules and the stored delivery snapshot. The receiver must not load journal data or require an unlocked Mend session to access the main database.
+Inspect the merged release manifest and packaged components. Allow `SCHEDULE_EXACT_ALARM` for explicitly timed plan and transition reminders, `POST_NOTIFICATIONS` where required and `RECEIVE_BOOT_COMPLETED` for recovery. Reject `USE_EXACT_ALARM`, internet access, alarm-clock or battery-exemption dependencies. Inspect logs, alarm extras, notification history, backup rules and the stored delivery snapshot. The receiver must not load journal data or require an unlocked Mend session to access the main database.
 
 ## Due-relative alert checks
 
@@ -40,6 +40,26 @@ Verify the selection and return flow in the browser and on Android. Browser resu
 | N12 · F11, F12b | Restore a valid edited JSON file, cancel a separate restore, then Delete all with an alarm pending and a notification already displayed. | Confirmed restore rejects old tokens and awaits review. Cancellation preserves current requests. Deletion removes snapshot, key, alarm and displayed notifications. |
 | N13 · F07, F11 | Interrupt before commit, after commit, after native registration and after claiming an alert. Race a stale publish against Pause all. | SQLite remains authoritative. Never post a blocked or duplicate alert. Repair on return. Retry never recreates the plan. Record a possible skipped claim explicitly. |
 | N14 · F11 | Advance through the 30-date horizon, include a distant explicit one-off and trigger delayed general and explicit groups together through both callbacks. | One eligible explicit group wins with no duplicates. Coverage end is accurate. The one-off survives. Reopening replenishes future recurrence without replaying old slots. |
+
+## Current host checks
+
+Run `npm test` and `bash scripts/check-reminders.sh` from the repository root with the pinned dependencies and a JDK installed. The latter checks pure native rules and manifest policy on the host.
+
+| Coverage | Host evidence and current limits | Remaining checks |
+|---|---|---|
+| N01, N02, N06 | Explicit activation, denied access, retry and pause rules. Native permission and channel checks are implemented. | Android settings, permission revocation, channel, DND and positive delivery controls |
+| N03 | Independent occurrence intents and scoped snooze preserve siblings and due times. Pure native rules cover latest-group selection and duplicate suppression. | One visible notification and interruption per group, including simultaneous callbacks |
+| N04, N05 | Private transitions survive contact pause, full pause suppresses them, and edits or deletion preserve journal events. Protected capacity writes recheck membership. | Generic notification, gated picker, Skip and dismissal without a new event |
+| N07 | General prompt scheduling and its daily budget remain outside the approved plan and transition slice. | Implement and validate when general prompt policy is approved |
+| N08 | Recovery receiver and pure boot and package-replacement clock rules are implemented. Recovery stops at its slot or time bound. | Reboot after unlock, package upgrade, excess slots and foreground repair |
+| N09 | Foreground refresh re-arms compatible future requests. | Force-stop, manual return and restricted battery behavior |
+| N10 | Host tests cover stale zone suppression and no past catch-up. Automatic rebasing of prepared wall-time slots remains pending. | Clock and zone changes, missing and repeated hours, fixed instants and deliberate review |
+| N11 | Protected resolution rejects stale times, completed or deleted targets, denied access and pauses. Native token rules and gated navigation have host tests. | Locked cold start, warm start, duplicate taps and stale taps on Android |
+| N12 | Restore and Delete all are planned for E7. | Confirmed and cancelled restore, stale tokens, deletion of keys and requests |
+| N13 | Migration rollback, cancellation failure, command retry and guarded transition writes have host tests. Native claims fail closed on write failure. | Process death at each boundary and native races against pauses or edits |
+| N14 | Rolling 30-date expansion, long offsets, distant one-offs and prepared coverage are tested. Native rules select the latest still-valid group. General alerts are outside this slice. | Unattended horizon, OS alarm limits, delayed callbacks and future general-versus-explicit arbitration |
+
+The JavaScript scheduler is mocked and the Java checks exercise pure rules. Neither establishes alarm registration, receiver invocation, visible delivery, native token consumption or Android lifecycle behavior. Record those observations separately before declaring the milestone complete. Prepared coverage describes expanded dates only and does not establish OS registration.
 
 ## Evidence and release decision
 

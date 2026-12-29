@@ -55,6 +55,7 @@ interface Options {
   onConflict?: () => void;
   onStartEdit?: () => void;
   onEditorBlocked?: () => void;
+  onClose?: () => void;
   refresh?: () => Promise<void>;
   readOnly?: boolean;
   visible?: boolean;
@@ -149,6 +150,7 @@ export function useCapacityFlow(options: Options) {
       cancelFailure();
     }
     setSheet(null);
+    current.current.onClose?.();
   }
 
   function open(next: Exclude<CapacitySheetState, null>) {

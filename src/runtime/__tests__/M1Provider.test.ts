@@ -4,6 +4,7 @@ import { ActionButton, Body } from "../../components/ui";
 import { readM1State } from "../../storage/m1Repository";
 import type { M1State } from "../../features/practices/types";
 import { M1Provider } from "../M1Provider";
+import { reconcileReminders } from "../reminders/reminderCoordinator";
 
 jest.mock("../../storage/m1Repository", () => ({
   readM1State: jest.fn(),
@@ -67,6 +68,28 @@ test("M0.3: retry opens storage again and shows the existing loading gate on a f
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
     expect(readM1State).toHaveBeenCalledTimes(3);
     expect(screen.getByText("Ready")).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("F11: an active app refreshes recurring coverage when the local date changes", async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 23, 23, 59, 50));
+  try {
+    jest.mocked(readM1State).mockResolvedValue(initial);
+    jest.mocked(reconcileReminders).mockClear();
+    const providerProps = {
+      fallback: () => null,
+      children: React.createElement(Body, null, "Ready"),
+    };
+    await render(React.createElement(M1Provider, providerProps));
+    expect(reconcileReminders).toHaveBeenCalled();
+    const calls = jest.mocked(reconcileReminders).mock.calls.length;
+    await act(async () => jest.advanceTimersByTime(15_000));
+    expect(jest.mocked(reconcileReminders).mock.calls.length).toBeGreaterThan(
+      calls,
+    );
   } finally {
     jest.useRealTimers();
   }

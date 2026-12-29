@@ -20,7 +20,16 @@ export default function MainLayout() {
       <Stack.Screen name="note/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="notes/archive" options={{ headerShown: false }} />
       <Stack.Screen name="plan/[ref]" options={{ title: "Plan details" }} />
+      <Stack.Screen
+        name="reminders"
+        options={{ title: "Reminders", presentation: "modal" }}
+      />
       <Stack.Screen name="help" options={{ title: "Help" }} />
+      <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
+      <Stack.Screen
+        name="settings/transitions"
+        options={{ title: "Transition reminders" }}
+      />
       <Stack.Screen name="[screen]" options={{ title: "Mend" }} />
     </Stack>
   );

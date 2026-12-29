@@ -41,6 +41,8 @@ import {
 } from "./note-fixture";
 import { createJournalFixture } from "./journal-fixture";
 import { createCapacityServices } from "./capacity-storage";
+import { BrowserSettings, BrowserTransitions } from "./settings-harness";
+import { BrowserReminderDestination } from "./reminder-destination-harness";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "welcome";
@@ -326,6 +328,9 @@ function Harness() {
     const names = {
       "/add": "add",
       "/help": "help",
+      "/settings": "settings",
+      "/settings/transitions": "transitions",
+      "/[screen]": params?.screen,
       "/capture/plan": "planEditor",
       "/capture/note": "noteCapture",
       "/today": "today",
@@ -491,6 +496,15 @@ function Harness() {
                 capacityServices={capacityServices}
                 foreground={index === stack.length - 1}
               />
+            ) : entry.screen === "reminderDestination" ? (
+              <BrowserReminderDestination
+                capacity={capacityServices}
+                close={() => navigate("today")}
+              />
+            ) : entry.screen === "settings" ? (
+              <BrowserSettings />
+            ) : entry.screen === "transitions" ? (
+              <BrowserTransitions />
             ) : entry.screen === "add" ? (
               <AddRoute />
             ) : entry.screen === "noteCapture" ? (

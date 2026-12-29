@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import android.provider.Settings;
 import java.util.TimeZone;
 import java.util.UUID;
 
@@ -26,8 +27,24 @@ public final class ReminderDelivery {
   private static final long MAX_VALIDITY = 60 * 60 * 1000L;
   private static final String NOTIFICATION_TAG = "mend-reminder-time:";
   private static final Object LOCK = new Object();
+  private static final int MAX_REPAIR_SLOTS = 128;
+  private static final int MAX_DELIVERY_SLOTS = 256;
 
   private ReminderDelivery() {}
+
+  private static int bootCount(Context context) {
+    try {
+      return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+    } catch (RuntimeException exception) {
+      return -1;
+    }
+  }
+
+  private static void checkDeadline(long deadline) {
+    if (SystemClock.elapsedRealtime() >= deadline) {
+      throw new IllegalStateException("Reminder work expired");
+    }
+  }
 
   public static boolean canScheduleExact(Context context) {
     try {
@@ -161,10 +178,13 @@ public final class ReminderDelivery {
     } catch (RuntimeException ignored) {}
   }
 
-  private static void attachLauncher(Context context, Notification.Builder builder) {
+  private static void attachLauncher(Context context, Notification.Builder builder, String group) {
     try {
       Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
       if (launch == null) return;
+      // PendingIntent identity includes the action. No URL, record reference,
+      // time or notification content is carried into the activity.
+      launch.setAction(ReminderGroup.action(group)).setData(null);
       PendingIntent open = PendingIntent.getActivity(context, OPEN_REQUEST, launch,
           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
       if (open != null) builder.setContentIntent(open);
@@ -208,6 +228,15 @@ public final class ReminderDelivery {
     String slot = ReminderSlot.fromReference(reference);
     if (slot == null) return "invalid";
     synchronized (LOCK) {
+      try {
+        java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
+        if (slots.size() > MAX_DELIVERY_SLOTS ||
+            (slots.size() == MAX_DELIVERY_SLOTS && !slots.contains(slot))) {
+          return cancelWithResult(context, slot, "failed");
+        }
+      } catch (Exception exception) {
+        return "failed";
+      }
       ReminderSnapshotStore store = new ReminderSnapshotStore(context, slot);
       ReminderSnapshotStore.Snapshot previous;
       try {
@@ -256,7 +285,7 @@ public final class ReminderDelivery {
       if (!"available".equals(notificationState(context))) return "notifications_required";
       String token = UUID.randomUUID().toString();
       ReminderSnapshotStore.Snapshot snapshot = new ReminderSnapshotStore.Snapshot(
-          token, "ARMED", triggerMillis, expiresMillis, zone, wall, elapsed, consumed);
+          token, "ARMED", triggerMillis, expiresMillis, zone, wall, elapsed, consumed, bootCount(context));
       try {
         store.write(snapshot);
         if (System.currentTimeMillis() >= triggerMillis) {
@@ -270,6 +299,57 @@ public final class ReminderDelivery {
       } catch (Exception exception) {
         cancelSlot(context, slot);
         return canScheduleExact(context) ? "failed" : "exact_alarm_required";
+      }
+    }
+  }
+
+  /** Restore only future, already-authorized snapshots after a system lifecycle event. */
+  static void repairFuture(Context context, boolean boot, long deadline) {
+    synchronized (LOCK) {
+      if (!canScheduleExact(context) || !"available".equals(notificationState(context))) return;
+      int currentBoot = bootCount(context);
+      try {
+        checkDeadline(deadline);
+        java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
+        if (slots.size() > MAX_REPAIR_SLOTS) return;
+        for (String id : slots) {
+          checkDeadline(deadline);
+          ReminderSnapshotStore store = new ReminderSnapshotStore(context, id);
+          try {
+            ReminderSnapshotStore.Snapshot snapshot = store.readIfPresent();
+            if (snapshot == null || !"ARMED".equals(snapshot.state)) continue;
+            long wall = System.currentTimeMillis();
+            long elapsed = SystemClock.elapsedRealtime();
+            ReminderRecovery.Decision decision = ReminderRecovery.decide(boot, snapshot.state,
+                snapshot.triggerMillis, snapshot.expiresMillis, snapshot.zoneId, snapshot.wallMillis,
+                snapshot.elapsedMillis, snapshot.originalWallMillis, snapshot.originalElapsedMillis,
+                snapshot.bootCount, currentBoot, wall, elapsed, TimeZone.getDefault().getID(),
+                snapshot.consumed(snapshot.triggerMillis));
+            if (decision == ReminderRecovery.Decision.REJECT) {
+              store.writeExisting(snapshot.withState("CANCELLED"));
+              cancelPlatform(context, id);
+              continue;
+            }
+            if (decision == ReminderRecovery.Decision.REBASE) {
+              snapshot = snapshot.rebase(wall, elapsed, currentBoot);
+              store.writeExisting(snapshot);
+            }
+            // A slow keystore operation must never turn repair into a past alert.
+            if (System.currentTimeMillis() >= snapshot.triggerMillis ||
+                evaluate(snapshot) != ReminderGate.Decision.EARLY ||
+                !canScheduleExact(context) || !"available".equals(notificationState(context))) {
+              store.writeExisting(snapshot.withState("CANCELLED"));
+              cancelPlatform(context, id);
+              continue;
+            }
+            armPlatform(context, id, snapshot.token, snapshot.triggerMillis);
+          } catch (Exception exception) {
+            // Never create a key or post here. Foreground reconciliation can retry.
+            try { cancelPlatform(context, id); } catch (RuntimeException ignored) {}
+          }
+        }
+      } catch (Exception ignored) {
+        // Inaccessible storage remains closed until foreground reconciliation.
       }
     }
   }
@@ -299,11 +379,112 @@ public final class ReminderDelivery {
     }
   }
 
-  static void receive(Context context, String slot, String token) {
+  private static final class Member {
+    final ReminderSnapshotStore store;
+    final ReminderSnapshotStore.Snapshot snapshot;
+
+    Member(ReminderSnapshotStore store, ReminderSnapshotStore.Snapshot snapshot) {
+      this.store = store;
+      this.snapshot = snapshot;
+    }
+  }
+
+  /** Read all slots under LOCK using one clock sample. Corrupt state fails closed. */
+  private static java.util.List<Member> groupCandidates(Context context, long deadline) throws Exception {
+    java.util.List<Member> eligible = new java.util.ArrayList<>();
+    long now = System.currentTimeMillis();
+    long elapsed = SystemClock.elapsedRealtime();
+    String zone = TimeZone.getDefault().getID();
+    long latest = -1;
+    checkDeadline(deadline);
+    java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
+    if (slots.size() > MAX_DELIVERY_SLOTS) throw new IllegalStateException("Reminder scan exceeds limit");
+    for (String id : slots) {
+      checkDeadline(deadline);
+      ReminderSnapshotStore store = new ReminderSnapshotStore(context, id);
+      ReminderSnapshotStore.Snapshot snapshot = store.readIfPresent();
+      if (snapshot == null) continue;
+      if (!("ARMED".equals(snapshot.state) || "CLAIMED".equals(snapshot.state) ||
+          "POSTED".equals(snapshot.state) || "SUPPRESSED".equals(snapshot.state))) continue;
+      if (ReminderGate.evaluate(snapshot.triggerMillis, snapshot.expiresMillis, snapshot.zoneId,
+          snapshot.wallMillis, snapshot.elapsedMillis, now, elapsed, zone) == ReminderGate.Decision.ALLOW) {
+        eligible.add(new Member(store, snapshot));
+        latest = ReminderGroup.latest(latest, snapshot.triggerMillis);
+      }
+    }
+    java.util.List<Member> members = new java.util.ArrayList<>();
+    boolean alreadyClaimed = false;
+    for (Member member : eligible) {
+      checkDeadline(deadline);
+      ReminderSnapshotStore.Snapshot snapshot = member.snapshot;
+      if (snapshot.triggerMillis == latest && snapshot.consumed(latest)) alreadyClaimed = true;
+    }
+    for (Member member : eligible) {
+      checkDeadline(deadline);
+      ReminderSnapshotStore.Snapshot snapshot = member.snapshot;
+      if (!"ARMED".equals(snapshot.state)) continue;
+      // Persist skipped older slots before posting the latest group. If a
+      // write fails, no notification is posted by this callback.
+      if (ReminderGroup.skip(snapshot.triggerMillis, latest, alreadyClaimed)) {
+        member.store.write(snapshot.consume("SUPPRESSED"));
+      } else {
+        members.add(member);
+      }
+    }
+    return members;
+  }
+
+  /**
+   * Resolve an opaque tap only against current, unexpired native snapshots.
+   * The app must separately check its protected database before navigation.
+   */
+  public static java.util.List<java.util.Map<String, Object>> resolveGroup(
+      Context context, String group, boolean opening) {
+    java.util.List<java.util.Map<String, Object>> result = new java.util.ArrayList<>();
+    if (!ReminderGroup.valid(group)) return result;
+    long deadline = SystemClock.elapsedRealtime() + 6_000L;
+    synchronized (LOCK) {
+      try {
+        checkDeadline(deadline);
+        if (!canScheduleExact(context) || !"available".equals(notificationState(context))) return result;
+        java.util.List<Member> members = new java.util.ArrayList<>();
+        java.util.Set<String> slots = ReminderSnapshotStore.slots(context);
+        if (slots.size() > MAX_DELIVERY_SLOTS) return result;
+        for (String id : slots) {
+          checkDeadline(deadline);
+          ReminderSnapshotStore store = new ReminderSnapshotStore(context, id);
+          ReminderSnapshotStore.Snapshot snapshot = store.readIfPresent();
+          if (snapshot == null || !group.equals(snapshot.group)) continue;
+          // A partial open must never be returned as a successful open.
+          if (opening && snapshot.opened) return new java.util.ArrayList<>();
+          if (!ReminderGroup.matches(group, snapshot.group, snapshot.state, snapshot.opened, !opening) ||
+              evaluate(snapshot) != ReminderGate.Decision.ALLOW) continue;
+          members.add(new Member(store, snapshot));
+          java.util.Map<String, Object> member = new java.util.HashMap<>();
+          member.put("slot", id);
+          member.put("trigger", (double) snapshot.triggerMillis);
+          result.add(member);
+        }
+        if (opening) {
+          // Persist the one-shot marker before returning anything to JavaScript.
+          for (Member member : members) {
+            checkDeadline(deadline);
+            member.store.write(member.snapshot.markOpened());
+          }
+        }
+        return result;
+      } catch (Exception exception) {
+        return new java.util.ArrayList<>();
+      }
+    }
+  }
+
+  static void receive(Context context, String slot, String token, long deadline) {
     if (!ReminderSlot.validId(slot)) return;
     synchronized (LOCK) {
       ReminderSnapshotStore store = new ReminderSnapshotStore(context, slot);
       try {
+        checkDeadline(deadline);
         ReminderSnapshotStore.Snapshot snapshot = store.read();
         if (!ReminderGate.canClaim(snapshot.token, token, snapshot.state)) return;
         ReminderGate.Decision decision = evaluate(snapshot);
@@ -316,9 +497,16 @@ public final class ReminderDelivery {
           store.write(snapshot.consume("SUPPRESSED"));
           return;
         }
-        // Persist the claim before calling the notification service.
-        ReminderSnapshotStore.Snapshot claimed = snapshot.consume("CLAIMED");
-        store.write(claimed);
+        // Claim every eligible member before a single generic notification.
+        // A failed write leaves the claimed instant consumed and no alert posted.
+        java.util.List<Member> members = groupCandidates(context, deadline);
+        if (members.isEmpty()) return;
+        long trigger = members.get(0).snapshot.triggerMillis;
+        String group = ReminderGroup.create();
+        for (Member member : members) {
+          checkDeadline(deadline);
+          member.store.write(member.snapshot.claimGroup(group));
+        }
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
@@ -332,16 +520,28 @@ public final class ReminderDelivery {
             .setLocalOnly(true)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true);
-        attachLauncher(context, builder);
+        attachLauncher(context, builder, group);
         Notification notification = builder.build();
         // Storage and platform calls may take time. Recheck expiry and permissions.
-        if (evaluate(snapshot) != ReminderGate.Decision.ALLOW || !canScheduleExact(context) ||
+        boolean valid = true;
+        for (Member member : members) {
+          checkDeadline(deadline);
+          if (evaluate(member.snapshot) != ReminderGate.Decision.ALLOW) valid = false;
+        }
+        if (!valid || !canScheduleExact(context) ||
             !"available".equals(notificationState(context))) {
-          store.write(claimed.withState("SUPPRESSED"));
+          for (Member member : members) {
+            ReminderSnapshotStore.Snapshot current = member.store.read();
+            member.store.write(current.withState("SUPPRESSED"));
+          }
           return;
         }
-        manager.notify(NOTIFICATION_TAG + snapshot.triggerMillis, NOTIFICATION_ID, notification);
-        store.write(claimed.withState("POSTED"));
+        checkDeadline(deadline);
+        manager.notify(NOTIFICATION_TAG + trigger, NOTIFICATION_ID, notification);
+        for (Member member : members) {
+          ReminderSnapshotStore.Snapshot current = member.store.read();
+          member.store.write(current.withState("POSTED"));
+        }
       } catch (Exception exception) {
         // Missing keys, corrupt state and platform failures never authorize a post.
       }
