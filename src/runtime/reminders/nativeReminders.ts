@@ -14,6 +14,7 @@ export type ScheduleResult =
   | "invalid"
   | "consumed"
   | "failed";
+export type ReminderKind = "plan" | "transition";
 export interface ReminderCapabilities {
   exactAlarms: boolean;
   notifications: NotificationCapability;
@@ -28,6 +29,7 @@ interface NativeReminders {
     ref: string,
     trigger: number,
     expires: number,
+    kind: ReminderKind,
   ): Promise<ScheduleResult>;
   scheduleDaily(
     ref: string,
@@ -88,9 +90,12 @@ export const reminders = {
     ref: string,
     trigger: number,
     expires: number,
+    kind: ReminderKind,
   ): Promise<ScheduleResult> {
     try {
-      return native ? await native.schedule(ref, trigger, expires) : "failed";
+      return native
+        ? await native.schedule(ref, trigger, expires, kind)
+        : "failed";
     } catch {
       return "failed";
     }

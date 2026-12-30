@@ -114,11 +114,11 @@ class MendRemindersModule : Module() {
       }
     }
 
-    AsyncFunction("schedule") { reference: String, triggerMillis: Double, expiresMillis: Double ->
+    AsyncFunction("schedule") { reference: String, triggerMillis: Double, expiresMillis: Double, kind: String ->
       val context = appContext.reactContext?.applicationContext
       if (context == null) "failed"
       else if (!isTimestamp(triggerMillis) || !isTimestamp(expiresMillis)) "invalid"
-      else ReminderDelivery.schedule(context, reference, triggerMillis.toLong(), expiresMillis.toLong())
+      else ReminderDelivery.schedule(context, reference, triggerMillis.toLong(), expiresMillis.toLong(), kind)
     }
 
     AsyncFunction("scheduleDaily") { reference: String, triggerMillis: Double, expiresMillis: Double ->

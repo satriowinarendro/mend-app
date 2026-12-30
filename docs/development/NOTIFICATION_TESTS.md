@@ -28,7 +28,7 @@ Verify the selection and return flow in the browser and on Android. Browser resu
 |---|---|---|
 | N01 · F01, F11 | Install cleanly. Skip setup, save a plan without an alert, then enable a reminder. Dismiss, deny, allow and revoke on separate runs. | No request on start. One contextual request where supported. No repeat loop. A denied action keeps the plan, honest status and manual controls. |
 | N02 · F11 | Mute the Reminders channel, disable app notifications and return through Android Settings. Test with Do Not Disturb. | Respect each OS choice. Do not create a replacement channel or bypass silence. Re-enable only eligible future requests. |
-| N03 · F04, F07, Q155 | Two items due together with different alert times, then four items due separately sharing one alert. Snooze one and complete another. | Group by effective alert instant. One generic notification per group. Other members, original deadlines and outcomes remain correct. |
+| N03 · F04, F07, Q155 | Two items due together with different alert times, then four items due separately sharing one alert. Snooze one and complete another. | Group by effective alert instant. One private notification per group with the title for the claimed members. Other members, original deadlines and outcomes remain correct. |
 | N04 · F05b, Q253 | Mix a contact reminder and private transition. Pause contact, add Pause all, then lift only the full pause. | Private transition alone, then silence, then private transition alone for future slots. No contact cue, catch-up or forced timer. |
 | N05 · F05, Q245–253 | Open a transition, skip, dismiss, edit and delete the schedule. Log all four levels and a deliberate repeat. | No automatic entry or pause. Preserve five events, earlier prose, pending reminders and practice wording. |
 | N06 · F11 | Enable an explicitly timed one-time plan reminder. Test exact access denial and revocation, notification denial, an explicit pause, expiry and cancellation. Test DND separately. | No launch prompt, silent inexact fallback, early alert or replay after expiry. No suppressed-scope posting. DND follows device settings. Include the positive control above. |
@@ -49,7 +49,7 @@ Run `npm test` and `bash scripts/check-reminders.sh` from the repository root wi
 |---|---|---|
 | N01, N02, N06 | Explicit activation, denied access, retry and pause rules. Native permission and channel checks are implemented. | Android settings, permission revocation, channel, DND and positive delivery controls |
 | N03 | Independent occurrence intents and scoped snooze preserve siblings and due times. Pure native rules cover latest-group selection and duplicate suppression. | One visible notification and interruption per group, including simultaneous callbacks |
-| N04, N05 | Private transitions survive contact pause, full pause suppresses them, and edits or deletion preserve journal events. Protected capacity writes recheck membership. | Generic notification, gated picker, Skip and dismissal without a new event |
+| N04, N05 | Private transitions survive contact pause, full pause suppresses them, and edits or deletion preserve journal events. Protected capacity writes recheck membership. | Capacity check-in notification, gated picker, Skip and dismissal without a new event |
 | N07 | General prompt scheduling and its daily budget remain outside the approved plan and transition slice. | Implement and validate when general prompt policy is approved |
 | N08 | Recovery receiver and pure boot and package-replacement clock rules are implemented. Recovery stops at its slot or time bound. | Reboot after unlock, package upgrade, excess slots and foreground repair |
 | N09 | Foreground refresh re-arms compatible future requests. | Force-stop, manual return and restricted battery behavior |
@@ -79,3 +79,13 @@ Block release on exposed content, suppressed-scope delivery, duplicate actions, 
 | N18 - F11, F12b | Change the time after a claim, roll back the clock, change zone and cross a daylight saving gap. Restore or delete with a pending or displayed alert. | No second alert for a claimed date. No missing-time catch-up. Imported preference requires review. Delete clears delivery state and displayed notifications. |
 
 Host tests cover scheduling rules, migration and protected resolution. Installed Android testing is still required for system permission, alarm delivery, lock, reboot and tap behavior.
+
+## Category titles and upgrade
+
+| Case | Exercise | Required result |
+|---|---|---|
+| N19 - F11 | Deliver daily-only, transition-only, plan-only and mixed groups at the same effective instant. Include expired, paused, older and already claimed members. | One notification for the selected instant. Only actually claimed members select the title. Daily only uses Practice check-in, transitions only use Capacity check-in, and plans, mixed or unknown categories use Mend reminder. The body is Ready when you are. |
+| N20 - F11, F12 | Upgrade with version 2, 3 and 4 snapshots, a future alarm, a consumed slot and an already displayed alert. Test both delivery before foreground refresh and compatible reconciliation after refresh. | Legacy delivery uses Mend reminder until refreshed. A compatible future alarm gains its category without changing token, slot or history. Posted alerts stay unchanged. No replay or duplicate. Unknown category codes use the generic title and corrupt authenticated state never posts. |
+| N21 - F11, F12 | Inspect a locked and unlocked shade, alarm extras, tap intents, logs, encrypted snapshots and backup exclusions. Tap a mixed group and a stale group. | Private visibility and the existing channel remain in force. Only fixed copy is exposed. No record text or labels appear in delivery state. Unlock and resolve current members through the existing destination flow. |
+
+The host Java checks exercise versioned decoding, category retention and selection. The Android upgrade, visibility, actual notification and tap checks remain pending installed-device verification.

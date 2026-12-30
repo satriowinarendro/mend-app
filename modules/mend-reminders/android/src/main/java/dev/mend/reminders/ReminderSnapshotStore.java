@@ -4,10 +4,7 @@ import android.content.Context;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -30,83 +27,6 @@ final class ReminderSnapshotStore {
   private final AtomicFile file;
   private final String alias;
 
-  static final class Snapshot {
-    final String token;
-    final String state;
-    final long triggerMillis;
-    final long expiresMillis;
-    final String zoneId;
-    final long wallMillis;
-    final long elapsedMillis;
-    final long[] consumedTriggers;
-    final String group;
-    final boolean opened;
-    final int bootCount;
-    final long originalWallMillis;
-    final long originalElapsedMillis;
-
-    Snapshot(String token, String state, long triggerMillis, long expiresMillis,
-        String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers) {
-      this(token, state, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          consumedTriggers, null, false, -1, wallMillis, elapsedMillis);
-    }
-
-    Snapshot(String token, String state, long triggerMillis, long expiresMillis,
-        String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers, int bootCount) {
-      this(token, state, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          consumedTriggers, null, false, bootCount, wallMillis, elapsedMillis);
-    }
-
-    Snapshot(String token, String state, long triggerMillis, long expiresMillis,
-        String zoneId, long wallMillis, long elapsedMillis, long[] consumedTriggers,
-        String group, boolean opened, int bootCount, long originalWallMillis, long originalElapsedMillis) {
-      this.token = token;
-      this.state = state;
-      this.triggerMillis = triggerMillis;
-      this.expiresMillis = expiresMillis;
-      this.zoneId = zoneId;
-      this.wallMillis = wallMillis;
-      this.elapsedMillis = elapsedMillis;
-      this.consumedTriggers = consumedTriggers.clone();
-      this.group = group;
-      this.opened = opened;
-      this.bootCount = bootCount;
-      this.originalWallMillis = originalWallMillis;
-      this.originalElapsedMillis = originalElapsedMillis;
-    }
-
-    Snapshot withState(String newState) {
-      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          consumedTriggers, group, opened, bootCount, originalWallMillis, originalElapsedMillis);
-    }
-
-    boolean consumed(long trigger) {
-      return ReminderHistory.contains(consumedTriggers, trigger);
-    }
-
-    Snapshot consume(String newState) {
-      long[] next = ReminderHistory.consume(consumedTriggers, triggerMillis);
-      return new Snapshot(token, newState, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          next, group, opened, bootCount, originalWallMillis, originalElapsedMillis);
-    }
-
-    Snapshot claimGroup(String generation) {
-      if (!ReminderGroup.valid(generation)) throw new IllegalArgumentException("Invalid group");
-      long[] next = ReminderHistory.consume(consumedTriggers, triggerMillis);
-      return new Snapshot(token, "CLAIMED", triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          next, generation, false, bootCount, originalWallMillis, originalElapsedMillis);
-    }
-
-    Snapshot markOpened() {
-      return new Snapshot(token, state, triggerMillis, expiresMillis, zoneId, wallMillis, elapsedMillis,
-          consumedTriggers, group, true, bootCount, originalWallMillis, originalElapsedMillis);
-    }
-
-    Snapshot rebase(long wall, long elapsed, int boot) {
-      return new Snapshot(token, state, triggerMillis, expiresMillis, zoneId, wall, elapsed,
-          consumedTriggers, group, opened, boot, originalWallMillis, originalElapsedMillis);
-    }
-  }
 
   ReminderSnapshotStore(Context context, String slot) {
     if (!ReminderSlot.validId(slot)) throw new IllegalArgumentException("Invalid reminder slot");
@@ -160,33 +80,7 @@ final class ReminderSnapshotStore {
     return generator.generateKey();
   }
 
-  private static byte[] encode(Snapshot snapshot) throws IOException {
-    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-    try (DataOutputStream out = new DataOutputStream(bytes)) {
-      out.writeInt(4);
-      out.writeUTF(snapshot.token);
-      out.writeUTF(snapshot.state);
-      out.writeLong(snapshot.triggerMillis);
-      out.writeLong(snapshot.expiresMillis);
-      out.writeUTF(snapshot.zoneId);
-      out.writeLong(snapshot.wallMillis);
-      out.writeLong(snapshot.elapsedMillis);
-      out.writeInt(snapshot.consumedTriggers.length);
-      for (long trigger : snapshot.consumedTriggers) out.writeLong(trigger);
-      out.writeBoolean(snapshot.group != null);
-      if (snapshot.group != null) {
-        if (!ReminderGroup.valid(snapshot.group)) throw new IOException("Invalid reminder group");
-        out.writeUTF(snapshot.group);
-        out.writeBoolean(snapshot.opened);
-      }
-      out.writeInt(snapshot.bootCount);
-      out.writeLong(snapshot.originalWallMillis);
-      out.writeLong(snapshot.originalElapsedMillis);
-    }
-    return bytes.toByteArray();
-  }
-
-  Snapshot read() throws GeneralSecurityException, IOException {
+  ReminderSnapshotFormat.Snapshot read() throws GeneralSecurityException, IOException {
     SecretKey key = key(false);
     if (key == null) throw new IOException("Snapshot key unavailable");
     byte[] encrypted;
@@ -205,53 +99,25 @@ final class ReminderSnapshotStore {
     cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, encrypted, 0, IV_BYTES));
     cipher.updateAAD(AAD);
     byte[] plaintext = cipher.doFinal(encrypted, IV_BYTES, encrypted.length - IV_BYTES);
-    try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(plaintext))) {
-      int version = in.readInt();
-      if (version != 2 && version != 3 && version != 4) throw new IOException("Unknown snapshot version");
-      String token = in.readUTF(), state = in.readUTF();
-      long trigger = in.readLong(), expires = in.readLong();
-      String zone = in.readUTF();
-      long wall = in.readLong(), elapsed = in.readLong();
-      int count = in.readInt();
-      if (count < 0 || count > ReminderHistory.MAX_CONSUMED) throw new IOException("Invalid reminder history");
-      long[] consumed = new long[count];
-      for (int i = 0; i < count; i++) {
-        consumed[i] = in.readLong();
-        if (consumed[i] < 0) throw new IOException("Invalid consumed trigger");
-      }
-      String group = null;
-      boolean opened = false;
-      if (version >= 3 && in.readBoolean()) {
-        group = in.readUTF();
-        if (!ReminderGroup.valid(group)) throw new IOException("Invalid reminder group");
-        opened = in.readBoolean();
-      }
-      int boot = version >= 4 ? in.readInt() : -1;
-      long originalWall = version >= 4 ? in.readLong() : wall;
-      long originalElapsed = version >= 4 ? in.readLong() : elapsed;
-      Snapshot snapshot = new Snapshot(token, state, trigger, expires, zone, wall, elapsed, consumed,
-          group, opened, boot, originalWall, originalElapsed);
-      if (in.read() != -1) throw new IOException("Trailing snapshot data");
-      return snapshot;
-    }
+    return ReminderSnapshotFormat.decode(plaintext);
   }
 
-  Snapshot readIfPresent() throws GeneralSecurityException, IOException {
+  ReminderSnapshotFormat.Snapshot readIfPresent() throws GeneralSecurityException, IOException {
     File base = file.getBaseFile();
     if (!base.exists() && !new File(base.getPath() + ".bak").exists()) return null;
     return read();
   }
 
-  void write(Snapshot snapshot) throws GeneralSecurityException, IOException {
+  void write(ReminderSnapshotFormat.Snapshot snapshot) throws GeneralSecurityException, IOException {
     write(snapshot, true);
   }
 
-  void writeExisting(Snapshot snapshot) throws GeneralSecurityException, IOException {
+  void writeExisting(ReminderSnapshotFormat.Snapshot snapshot) throws GeneralSecurityException, IOException {
     write(snapshot, false);
   }
 
-  private void write(Snapshot snapshot, boolean createKey) throws GeneralSecurityException, IOException {
-    byte[] plaintext = encode(snapshot);
+  private void write(ReminderSnapshotFormat.Snapshot snapshot, boolean createKey) throws GeneralSecurityException, IOException {
+    byte[] plaintext = ReminderSnapshotFormat.encode(snapshot);
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     SecretKey secret = key(createKey);
     if (secret == null) throw new IOException("Snapshot key unavailable");
@@ -272,7 +138,7 @@ final class ReminderSnapshotStore {
       if (output != null) file.failWrite(output);
     }
     // AtomicFile.finishWrite can report failures through logging. Verify the committed file.
-    if (!Arrays.equals(plaintext, encode(read()))) throw new IOException("Snapshot readback failed");
+    if (!Arrays.equals(plaintext, ReminderSnapshotFormat.encode(read()))) throw new IOException("Snapshot readback failed");
   }
 
   void clear() throws GeneralSecurityException, IOException {

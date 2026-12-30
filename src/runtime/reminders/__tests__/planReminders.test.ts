@@ -302,6 +302,7 @@ it("F11: relative reminders can fire before the due date and follow only actual 
     first.ref,
     trigger,
     expect.any(Number),
+    "plan",
   );
   const intent = () =>
     fixture.native
@@ -605,7 +606,15 @@ it("F05/F11: transitions start empty and private slots survive contact pause but
   );
   expect(await readTransitionReminderState(transition.id)).toBe("scheduled");
   const calls = jest.mocked(reminders.schedule).mock.calls;
-  expect(calls.some(([ref]) => ref.startsWith(transition.id + "~"))).toBe(true);
+  expect(
+    calls.some(
+      ([ref, , , kind]) =>
+        ref.startsWith(transition.id + "~") && kind === "transition",
+    ),
+  ).toBe(true);
+  expect(
+    calls.some(([ref, , , kind]) => ref === plan.ref && kind === "plan"),
+  ).toBe(true);
   expect(JSON.stringify(calls)).not.toContain("Private synthetic label");
   await applyM1Command({ type: "setPause", scope: "contact", endsAt: null });
   expect(await readReminderState(plan.ref)).toBe("paused");
