@@ -34,6 +34,7 @@ Host and browser evidence does not establish installed Android behavior.
 | Scoped checks | `./node_modules/.bin/tsc --noEmit` passed. Scoped Jest for `src/features/today/__tests__/rules.test.ts`, `src/components/__tests__/layoutMath.test.ts`, `src/runtime/__tests__/AppLock.test.ts` and `src/screens/__tests__/todayPolish.test.ts` passed 18 tests. Scoped Prettier and ESLint on changed code and JSON passed. `git diff --check` passed. |
 | Today browser | `MEND_CHROMIUM_EXECUTABLE=/tmp/chromium MEND_UI_OUTPUT_DIR=<evidence-directory> node scripts/verify-ui/run.cjs --daily-use` passed the daily setup and reminder flows, Today practice and timed-plan variants, reflection, rest, and multi-plan navigation at 390 × 844 and 320 × 640 with enlarged text. The hero surface contrast was 10.42 and the artwork did not overlap its heading. The focused tests also cover an Anytime plan with and without a practice. |
 | Review | The diff contains no new runtime dependencies. Version 0.1.3 and Android version code 5 are set. Browser adapters use synthetic data. Installed Android behavior and the signed owner build remain separate checks. |
+| Enlarged capacity labels | The picker uses two columns when the available width and system text scale make four columns too narrow. The four levels keep their order, artwork and touch targets. `node scripts/verify-ui/run.cjs --capacity` checks four columns at 390 × 844 and two at 320 × 640 with 1.4× text in Today and the capacity sheet. Android font scaling and TalkBack still need device verification. |
 
 ## Guidance and decisions
 
