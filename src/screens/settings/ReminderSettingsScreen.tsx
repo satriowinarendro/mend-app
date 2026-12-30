@@ -144,7 +144,7 @@ export function ReminderSettingsScreen({
         }}
       />
       <SettingsRow
-        label="Transition reminders"
+        label="Capacity reminders"
         description={
           count === null
             ? "Checking reminders…"

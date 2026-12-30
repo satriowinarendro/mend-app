@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { Modal, Platform, View, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButton, Body, TextAction } from "../../components/ui";
 import { colors, spacing } from "../../theme";
 import {
@@ -24,6 +25,7 @@ export function PlanPickerDialog({
   onDismiss,
 }: PlanPickerDialogProps) {
   const [selection, setSelection] = useState(value);
+  const insets = useSafeAreaInsets();
   const date = mode === "date" ? pickerDate(selection) : pickerTime(selection);
   const bounds =
     mode === "date"
@@ -52,8 +54,25 @@ export function PlanPickerDialog({
 
   // On iOS the picker is inline, so keep changes local until confirmed.
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onDismiss}>
-      <View style={styles.overlay}>
+    <Modal
+      visible
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onDismiss}
+    >
+      <View
+        style={[
+          styles.overlay,
+          {
+            paddingTop: Math.max(insets.top, spacing.lg),
+            paddingBottom: Math.max(insets.bottom, spacing.lg),
+            paddingLeft: Math.max(insets.left, spacing.lg),
+            paddingRight: Math.max(insets.right, spacing.lg),
+          },
+        ]}
+      >
         <View style={styles.dialog} accessibilityViewIsModal>
           <Body>{mode === "date" ? "Choose a date" : "Choose a due time"}</Body>
           <DateTimePicker

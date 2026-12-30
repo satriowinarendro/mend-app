@@ -34,7 +34,7 @@ export function ReminderTapProvider({
     let active = true;
     let work = Promise.resolve();
 
-    async function consume(initial: boolean) {
+    async function consume() {
       let opened: { generation: string } | null = null;
       try {
         const targets = await resolveReminderGroup(async () => {
@@ -53,21 +53,28 @@ export function ReminderTapProvider({
         const result = opened as { generation: string } | null;
         if (!active || !result) return;
         if (!targets.length) {
-          if (initial) router.replace("/today");
+          router.replace("/today");
+          return;
+        }
+        if (targets.length === 1 && targets[0].kind === "daily_check_in") {
+          router.push({
+            pathname: "/journal/[day]",
+            params: { day: targets[0].day, quickCheckIn: "1" },
+          });
           return;
         }
         pending.current.push(result.generation);
         router.push("/reminders");
       } catch {
-        if (active && initial && opened) router.replace("/today");
+        if (active && opened) router.replace("/today");
       }
     }
 
-    function enqueue(initial: boolean) {
-      work = work.then(() => (active ? consume(initial) : undefined));
+    function enqueue() {
+      work = work.then(() => (active ? consume() : undefined));
     }
-    const subscription = reminderOpenBridge.subscribe(() => enqueue(false));
-    enqueue(true);
+    const subscription = reminderOpenBridge.subscribe(enqueue);
+    enqueue();
     return () => {
       active = false;
       subscription.remove();

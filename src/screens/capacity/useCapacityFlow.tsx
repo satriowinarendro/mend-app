@@ -137,10 +137,13 @@ export function useCapacityFlow(options: Options) {
     if (queue.current.length) void run();
   }
 
-  function close() {
+  function close(discardFailed = false) {
     Keyboard.dismiss();
     if (sheet?.kind === "thought") {
-      thoughtDrafts.current.delete(sheet.event.id);
+      // Ordinary dismissal keeps the draft for this moment in this session.
+      // Cancel save explicitly abandons the failed command and its draft.
+      if (discardFailed && failed.current?.purpose === "thought")
+        thoughtDrafts.current.delete(sheet.event.id);
       for (const task of queue.current) {
         if (task.purpose === "thought" && task.eventId === sheet.event.id)
           dismissed.current.add(task.command.id);
@@ -155,6 +158,7 @@ export function useCapacityFlow(options: Options) {
 
   function open(next: Exclude<CapacitySheetState, null>) {
     if (failed.current || needsRefresh.current) return;
+    Keyboard.dismiss();
     if (next.kind === "thought")
       setDraft(thoughtDrafts.current.get(next.event.id) ?? "");
     setSheet(next);
@@ -434,7 +438,8 @@ export function useCapacityFlow(options: Options) {
       readOnly={options.readOnly}
       thoughtPending={busy || errorKind === "save"}
       visible={active && options.visible !== false}
-      onClose={close}
+      onClose={() => close()}
+      onCancelSave={() => close(true)}
       onLog={log}
       onInspect={(event) => open({ kind: "inspect", event })}
       onEdit={(event) => {

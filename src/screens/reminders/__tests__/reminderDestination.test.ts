@@ -12,6 +12,7 @@ import { ReminderDestinationScreen } from "../ReminderDestinationScreen";
 import { CapacityEditorBlocked } from "../../capacity/useCapacityFlow";
 
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
@@ -63,6 +64,7 @@ it("F11: a stale grouped selection exposes no previous titles or actions", async
       guardedLog: jest.fn(),
       makeId: () => "id",
       close: jest.fn(),
+      openDailyCheckIn: jest.fn(),
     }),
   );
   await waitFor(() =>
@@ -87,6 +89,7 @@ it("F11: opening and skipping a transition writes nothing", async () => {
       guardedLog: jest.fn(),
       makeId: () => "id",
       close,
+      openDailyCheckIn: jest.fn(),
     }),
   );
   await waitFor(() =>
@@ -113,6 +116,7 @@ it("F11: a transition that becomes stale before logging writes nothing", async (
       }),
       makeId: () => "id",
       close: jest.fn(),
+      openDailyCheckIn: jest.fn(),
     }),
   );
   await waitFor(() =>
@@ -125,4 +129,88 @@ it("F11: a transition that becomes stale before logging writes nothing", async (
     ).toBeTruthy(),
   );
   expect(capacity.applyCapacity).not.toHaveBeenCalled();
+});
+
+const daily = {
+  kind: "daily_check_in" as const,
+  id: "daily-check-in" as const,
+  day: localClock(new Date()).day,
+  revision: 1,
+  trigger: 10,
+};
+
+it("opens the current daily check-in only after revalidating a grouped choice", async () => {
+  const resolve = jest.fn(async () => [plan, daily]);
+  const openDailyCheckIn = jest.fn();
+  await render(
+    React.createElement(ReminderDestinationScreen, {
+      resolve,
+      renderPlan,
+      capacity: services(),
+      guardedLog: jest.fn(),
+      makeId: () => "id",
+      close: jest.fn(),
+      openDailyCheckIn,
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Daily check-in, Quick check-in" }),
+    ).toBeTruthy(),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Daily check-in, Quick check-in" }),
+  );
+  await waitFor(() =>
+    expect(openDailyCheckIn).toHaveBeenCalledWith(daily.day, true),
+  );
+  expect(resolve).toHaveBeenCalledTimes(2);
+});
+
+it("returns a stale daily choice to Today without opening the journal", async () => {
+  const resolve = jest
+    .fn()
+    .mockResolvedValueOnce([plan, daily])
+    .mockResolvedValue([]);
+  const openDailyCheckIn = jest.fn();
+  await render(
+    React.createElement(ReminderDestinationScreen, {
+      resolve,
+      renderPlan,
+      capacity: services(),
+      guardedLog: jest.fn(),
+      makeId: () => "id",
+      close: jest.fn(),
+      openDailyCheckIn,
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Daily check-in, Quick check-in" }),
+    ).toBeTruthy(),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Daily check-in, Quick check-in" }),
+  );
+  await waitFor(() =>
+    expect(openDailyCheckIn).toHaveBeenCalledWith(null, false),
+  );
+});
+
+it("opens a single validated daily reminder directly", async () => {
+  const openDailyCheckIn = jest.fn();
+  await render(
+    React.createElement(ReminderDestinationScreen, {
+      resolve: async () => [daily],
+      renderPlan,
+      capacity: services(),
+      guardedLog: jest.fn(),
+      makeId: () => "id",
+      close: jest.fn(),
+      openDailyCheckIn,
+    }),
+  );
+  await waitFor(() =>
+    expect(openDailyCheckIn).toHaveBeenCalledWith(daily.day, false),
+  );
 });

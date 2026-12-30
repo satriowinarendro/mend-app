@@ -12,6 +12,11 @@ import {
   PLAN_REMINDER_COVERAGE_DAYS,
 } from "../../storage/planReminderExpansion";
 import { expandTransitionReminders } from "../../storage/transitionReminderExpansion";
+import {
+  expandDailyCheckIn,
+  hasActivePractices,
+  type DailyCheckInRow,
+} from "../../storage/dailyCheckInExpansion";
 import { reminders, type ScheduleResult } from "./nativeReminders";
 
 interface IntentRow {
@@ -21,7 +26,7 @@ interface IntentRow {
   zone: string;
   outcome: string | null;
   snooze_ms: number | null;
-  kind: "plan" | "transition";
+  kind: "plan" | "transition" | "daily";
 }
 interface PauseRow {
   scope: "contact" | "full";
@@ -56,6 +61,12 @@ async function intents(
     SELECT ref, trigger_ms, expires_ms, zone, NULL AS snooze_ms, NULL AS outcome, 'transition' AS kind
     FROM transition_reminder_intents r JOIN transition_reminders s ON s.id = r.schedule_id
     WHERE s.enabled = 1 AND s.reminder_review_required = 0
+    UNION ALL
+    SELECT r.ref, r.trigger_ms, r.expires_ms, r.zone, NULL AS snooze_ms, NULL AS outcome, 'daily' AS kind
+    FROM daily_check_in_intents r JOIN daily_check_in s ON s.id = 1 AND s.revision = r.revision
+    WHERE s.enabled = 1 AND s.review_required = 0
+      AND EXISTS(SELECT 1 FROM practice_periods WHERE end_ms IS NULL)
+      AND EXISTS(SELECT 1 FROM preferences WHERE id = 1 AND setup_complete = 1)
   )`;
   if (targets === "all")
     return liveAfter === undefined
@@ -223,6 +234,7 @@ async function reconcileInQueue(
   const added = [
     ...(await expandPlanReminders(db, now, plans)),
     ...(await expandTransitionReminders(db, now)),
+    ...(await expandDailyCheckIn(db, now)),
   ];
   if (targets === "all") {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -273,12 +285,15 @@ async function reconcileInQueue(
       row.expires_ms <= row.trigger_ms ||
       !caps.exactAlarms ||
       caps.notifications !== "available" ||
-      paused(trigger, row.kind === "transition" ? "private" : "contact")
+      paused(trigger, row.kind === "plan" ? "contact" : "private")
     ) {
       await reminders.cancel(row.ref);
       continue;
     }
-    const result = await reminders.schedule(row.ref, trigger, row.expires_ms);
+    const result =
+      row.kind === "daily"
+        ? await reminders.scheduleDaily(row.ref, trigger, row.expires_ms)
+        : await reminders.schedule(row.ref, trigger, row.expires_ms);
     results.set(row.ref, result);
   }
 }
@@ -312,7 +327,7 @@ export async function reminderSafeMutation<T>(
   const any =
     targets === "all"
       ? await db.getFirstAsync<{ found: number }>(
-          "SELECT EXISTS(SELECT 1 FROM plan_reminder_intents UNION ALL SELECT 1 FROM transition_reminder_intents) AS found",
+          "SELECT EXISTS(SELECT 1 FROM plan_reminder_intents UNION ALL SELECT 1 FROM transition_reminder_intents UNION ALL SELECT 1 FROM daily_check_in_intents) AS found",
         )
       : null;
   if (affected.length || any?.found) {
@@ -495,6 +510,58 @@ export function readReminderCoverage(): Promise<{ throughDay: string } | null> {
     );
     return row && row.zone === Intl.DateTimeFormat().resolvedOptions().timeZone
       ? { throughDay: row.through_day }
+      : null;
+  });
+}
+
+/** Aggregate only future prepared daily slots. Never report a delivery as guaranteed. */
+export function readDailyCheckInState(): Promise<
+  DeliveryState | "no_practices"
+> {
+  return withProtectedDatabase(async (db) => {
+    const schedule = await db.getFirstAsync<DailyCheckInRow>(
+      "SELECT * FROM daily_check_in WHERE id = 1",
+    );
+    if (!schedule?.enabled || schedule.review_required) return "dormant";
+    if (!(await hasActivePractices(db))) return "no_practices";
+    const rows = await db.getAllAsync<IntentRow>(
+      `SELECT ref, trigger_ms, expires_ms, zone, NULL AS snooze_ms, NULL AS outcome, 'daily' AS kind
+       FROM daily_check_in_intents WHERE revision = ? AND trigger_ms > ? ORDER BY trigger_ms`,
+      schedule.revision,
+      Date.now(),
+    );
+    if (!rows.length) return "needs_attention";
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (rows.some((row) => row.zone !== zone)) return "zone_changed";
+    const paused = await readReminderPausePolicy(db);
+    const eligible = rows.filter(
+      (row) => row.zone === zone && !paused(row.trigger_ms, "private"),
+    );
+    if (!eligible.length) return "paused";
+    // A changed time after today's claim cannot produce a second alert.
+    // Native history reports that date as consumed while future dates remain armed.
+    const pending = eligible.filter(
+      (row) => results.get(row.ref) !== "consumed",
+    );
+    return pending.length > 0 &&
+      pending.every((row) => results.get(row.ref) === "scheduled")
+      ? "scheduled"
+      : "needs_attention";
+  });
+}
+
+/** The daily schedule has its own prepared window, including skipped DST dates. */
+export function readDailyCheckInCoverage(): Promise<string | null> {
+  return withProtectedDatabase(async (db) => {
+    const row = await db.getFirstAsync<{
+      through_day: string | null;
+      coverage_zone: string | null;
+    }>(
+      "SELECT through_day, coverage_zone FROM daily_check_in WHERE id = 1 AND enabled = 1 AND review_required = 0",
+    );
+    return row?.coverage_zone ===
+      Intl.DateTimeFormat().resolvedOptions().timeZone
+      ? row.through_day
       : null;
   });
 }

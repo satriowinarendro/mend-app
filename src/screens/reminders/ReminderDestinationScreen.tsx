@@ -47,7 +47,11 @@ function sameTarget(a: ReminderGroupTarget, b: ReminderGroupTarget) {
     a.trigger === b.trigger &&
     (a.kind === "plan" && b.kind === "plan"
       ? a.ref === b.ref
-      : a.kind === "transition" && b.kind === "transition" && a.id === b.id)
+      : a.kind === "transition" && b.kind === "transition"
+        ? a.id === b.id
+        : a.kind === "daily_check_in" &&
+          b.kind === "daily_check_in" &&
+          a.day === b.day)
   );
 }
 
@@ -58,6 +62,7 @@ export function ReminderDestinationScreen({
   guardedLog,
   makeId,
   close,
+  openDailyCheckIn,
 }: {
   resolve: Resolve;
   renderPlan: (
@@ -69,6 +74,7 @@ export function ReminderDestinationScreen({
   guardedLog: GuardedCapacityLog;
   makeId: () => string;
   close: () => void;
+  openDailyCheckIn: (day: string | null, grouped: boolean) => void;
 }) {
   const [targets, setTargets] = useState<ReminderGroupTarget[] | null>(null);
   const [selected, setSelected] = useState<ReminderGroupTarget | null>(null);
@@ -141,6 +147,10 @@ export function ReminderDestinationScreen({
     void resolve().then(
       (current) => {
         if (!active) return;
+        if (current.length === 1 && current[0].kind === "daily_check_in") {
+          openDailyCheckIn(current[0].day, false);
+          return;
+        }
         setTargets(current);
         setSelected(current.length === 1 ? current[0] : null);
         setError("");
@@ -152,7 +162,7 @@ export function ReminderDestinationScreen({
     return () => {
       active = false;
     };
-  }, [resolve, attempt]);
+  }, [resolve, attempt, openDailyCheckIn]);
 
   useEffect(() => {
     // Keep visible reminders current without discarding an unsaved plan draft.
@@ -221,9 +231,16 @@ export function ReminderDestinationScreen({
       const current = await resolve();
       setTargets(current);
       const match = current.find((item) => sameTarget(item, target));
+      if (target.kind === "daily_check_in") {
+        setSelected(null);
+        if (match?.kind === "daily_check_in") openDailyCheckIn(match.day, true);
+        else openDailyCheckIn(null, false);
+        return;
+      }
       setSelected(match ?? null);
       setError(match ? "" : "This reminder is no longer available.");
     } catch {
+      if (target.kind === "daily_check_in") openDailyCheckIn(null, false);
       setTargets([]);
       setSelected(null);
       setError("Reminders could not be checked. Try again.");
@@ -271,9 +288,17 @@ export function ReminderDestinationScreen({
               label={
                 target.kind === "plan"
                   ? target.title
-                  : target.label || "Transition reminder"
+                  : target.kind === "daily_check_in"
+                    ? "Daily check-in"
+                    : target.label || "Capacity reminder"
               }
-              description={target.kind === "plan" ? "Plan" : "Check capacity"}
+              description={
+                target.kind === "plan"
+                  ? "Plan"
+                  : target.kind === "daily_check_in"
+                    ? "Quick check-in"
+                    : "Check capacity"
+              }
               disabled={busy}
               onPress={() => void choose(target)}
             />

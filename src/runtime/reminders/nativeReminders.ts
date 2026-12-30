@@ -29,6 +29,11 @@ interface NativeReminders {
     trigger: number,
     expires: number,
   ): Promise<ScheduleResult>;
+  scheduleDaily(
+    ref: string,
+    trigger: number,
+    expires: number,
+  ): Promise<ScheduleResult>;
   cancel(ref: string): Promise<boolean>;
   cancelAll(): Promise<boolean>;
 }
@@ -86,6 +91,19 @@ export const reminders = {
   ): Promise<ScheduleResult> {
     try {
       return native ? await native.schedule(ref, trigger, expires) : "failed";
+    } catch {
+      return "failed";
+    }
+  },
+  async scheduleDaily(
+    ref: string,
+    trigger: number,
+    expires: number,
+  ): Promise<ScheduleResult> {
+    try {
+      return native
+        ? await native.scheduleDaily(ref, trigger, expires)
+        : "failed";
     } catch {
       return "failed";
     }

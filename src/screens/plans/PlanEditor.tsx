@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Pressable,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import { FormTextInput as TextInput } from "../../components/layout";
 import type { TextInputInstance } from "react-native";
 import { SymbolView } from "expo-symbols";
 import {
@@ -592,7 +593,10 @@ export function PlanEditor({
             value={formatDay(form.day)}
             mode="date"
             disabled={busy}
-            onPress={() => setPicker("date")}
+            onPress={() => {
+              Keyboard.dismiss();
+              setPicker("date");
+            }}
             error={errorField === "day" ? error : undefined}
           />
           <PickerField
@@ -604,7 +608,10 @@ export function PlanEditor({
             }
             mode="time"
             disabled={busy}
-            onPress={() => setPicker("time")}
+            onPress={() => {
+              Keyboard.dismiss();
+              setPicker("time");
+            }}
             error={errorField === "time" ? error : undefined}
           />
           {form.time ? (

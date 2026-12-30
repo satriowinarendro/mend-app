@@ -66,14 +66,14 @@ Run the [storage failure matrix](../development/DATABASE_TESTS.md) at each bound
 
 ## Personal backup v1
 
-The [wire allowlist](../../src/storage/portableSchema.ts) defines the fields and types. A UTF-8 JSON object contains exactly `format` (`mend-backup`), `version` (1), `exportedAt` (canonical UTC ISO timestamp) and `records`. All 20 collections are required, including empty ones. The [validator](../../src/storage/portableValidation.ts) rejects unknown fields, duplicate keys including escaped equivalents, dangling references and inconsistent domain records. The limits are 4 MiB of UTF-8, 20,000 total rows and JSON depth 8. Individual field limits are in the allowlist. Calendar dates range from 1900 through 9998. Plan and transition IDs use the lowercase UUID form required by the native adapter.
+The [wire allowlist](../../src/storage/portableSchema.ts) defines the fields and types. A UTF-8 JSON object contains exactly `format` (`mend-backup`), `version` (1), `exportedAt` (canonical UTC ISO timestamp) and `records`. All current collections are required, including empty ones. Earlier v1 files without `daily_check_in` are read with an empty daily collection. The [validator](../../src/storage/portableValidation.ts) rejects unknown fields, duplicate keys including escaped equivalents, dangling references and inconsistent domain records. The limits are 4 MiB of UTF-8, 20,000 total rows and JSON depth 8. Individual field limits are in the allowlist. Calendar dates range from 1900 through 9998. Plan and transition IDs use the lowercase UUID form required by the native adapter.
 
 | Collections | Content |
 |---|---|
 | `preferences`, `discovery_preferences`, `practice_selections`, `practice_periods` | Setup, discovery, private practice overrides and dated history |
 | `pauses`, `day_choices`, `daily_offers` | Safety pauses, rest, day choices and reservations |
 | `plans`, `plan_versions`, `plan_occurrences`, `plan_occurrence_overrides` | Definitions, stable source slots, exceptions and outcomes |
-| `plan_reminder_choices`, `transition_reminders` | Explicit one-time choices, snoozes and transition definitions |
+| `plan_reminder_choices`, `transition_reminders`, `daily_check_in` | Explicit one-time choices, snoozes, transition definitions and daily check-in preferences |
 | `notes`, `note_blocks`, `note_tags`, `note_plan_links` | Writing, original answer snapshots, labels and links |
 | `capacity_events`, `assessments`, `legacy_context` | Independent capacity moments, impressions and explicitly typed historical context |
 

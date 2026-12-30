@@ -13,6 +13,7 @@ import { getPractice } from "../features/practices/catalog";
 import { localClock, pauseStatus } from "../features/today/rules";
 import { withProtectedDatabase } from "./database";
 import { reminderSafeMutation } from "../runtime/reminders/reminderCoordinator";
+import { hasActivePractices } from "./dailyCheckInExpansion";
 
 export type {
   DiscoveryKey,
@@ -350,7 +351,21 @@ export function applyM1Command(command: M1Command): Promise<M1State> {
       });
       return true;
     };
-    if (
+    if (command.type === "setPractices") {
+      const hadPractices = await hasActivePractices(db);
+      const willHavePractices =
+        Array.isArray(command.ids) && command.ids.length > 0;
+      if (hadPractices !== willHavePractices) {
+        const refs = await db.getAllAsync<{ ref: string }>(
+          "SELECT ref FROM daily_check_in_intents",
+        );
+        await reminderSafeMutation(
+          db,
+          apply,
+          refs.map((row) => row.ref),
+        );
+      } else await apply();
+    } else if (
       command.type === "setPause" ||
       command.type === "endPause" ||
       command.type === "setDayChoice"

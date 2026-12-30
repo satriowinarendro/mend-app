@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
+import * as Crypto from "expo-crypto";
 import { noteSearchKey, noteTagKey } from "../features/notes/search";
 import { localClock } from "../features/today/rules";
 import {
@@ -53,8 +54,13 @@ function validateBackup(value: unknown): PortableBackup {
     !validTimestamp(value.exportedAt)
   )
     return invalidBackup();
-  validateRecords(value.records);
-  return value as unknown as PortableBackup;
+  // Earlier v1 backups predate daily check-ins and have no such collection.
+  const records =
+    isObject(value.records) && !("daily_check_in" in value.records)
+      ? { ...value.records, daily_check_in: [] }
+      : value.records;
+  validateRecords(records);
+  return { ...value, records } as unknown as PortableBackup;
 }
 export function decodePortableBackup(text: string): PortableBackup {
   return validateBackup(parseUniqueJson(text));
@@ -172,7 +178,10 @@ async function insertRow(
     fields.push(key);
     values.push(value);
   };
-  if (name === "plan_versions") {
+  if (name === "daily_check_in") {
+    add("slot_id", Crypto.randomUUID());
+    add("review_required", row.enabled === 1 ? 1 : 0);
+  } else if (name === "plan_versions") {
     add(
       "next_source_day",
       row.active === 1 && row.promise === 1 && row.weekdays !== 0

@@ -54,7 +54,7 @@ export default function TransitionRemindersRoute() {
   );
   return (
     <>
-      <Stack.Screen options={{ title: "Transition reminders" }} />
+      <Stack.Screen options={{ title: "Capacity reminders" }} />
       <TransitionRemindersScreen
         list={listTransitionReminders}
         save={save}

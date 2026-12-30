@@ -13,6 +13,7 @@ import {
 } from "../useCapacityFlow";
 
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
@@ -133,6 +134,23 @@ it("Q247: cancelling a failed thought cannot save it on a later capacity action"
   expect(service.applyThought).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole("button", { name: "Thought" }));
   expect(screen.getByLabelText("Write in your journal").props.value).toBe("");
+  await screen.unmount();
+});
+
+it("keeps an unsaved capacity thought when the sheet is dismissed", async () => {
+  const service = services();
+  const screen = await render(React.createElement(Flow, { service }));
+  await fireEvent.press(screen.getByRole("button", { name: "Thought" }));
+  await fireEvent.changeText(
+    screen.getByLabelText("Write in your journal"),
+    "Draft",
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+  expect(service.applyThought).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole("button", { name: "Thought" }));
+  expect(screen.getByLabelText("Write in your journal").props.value).toBe(
+    "Draft",
+  );
   await screen.unmount();
 });
 

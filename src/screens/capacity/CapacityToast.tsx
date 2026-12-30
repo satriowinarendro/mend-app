@@ -1,22 +1,18 @@
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, spacing } from "../../theme";
 
 export function CapacityToast({
-  inTabs = false,
   onUndo,
 }: {
   inTabs?: boolean;
   onUndo: () => void;
 }) {
-  const insets = useSafeAreaInsets();
-  // Android native tabs already reserve their bottom inset for screen content.
-  const bottomInset = inTabs && Platform.OS === "android" ? 0 : insets.bottom;
+  // Both the journal frame and the tab bar already own the bottom inset.
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.toast, { bottom: spacing.base + bottomInset }]}
+      style={[styles.toast, { bottom: spacing.base }]}
     >
       <Text
         pointerEvents="none"

@@ -6,6 +6,10 @@ export default function MainLayout() {
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
+        name="finish-setup"
+        options={{ title: "Finish setup", headerShown: false }}
+      />
+      <Stack.Screen
         name="add"
         options={{ title: "Add", presentation: "modal", headerShown: false }}
       />
@@ -29,7 +33,7 @@ export default function MainLayout() {
       <Stack.Screen name="settings/privacy" options={{ title: "Privacy" }} />
       <Stack.Screen
         name="settings/transitions"
-        options={{ title: "Transition reminders" }}
+        options={{ title: "Capacity reminders" }}
       />
       <Stack.Screen name="[screen]" options={{ title: "Mend" }} />
     </Stack>

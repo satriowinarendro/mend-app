@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
+import { FormTextInput as TextInput } from "../components/layout";
 import {
   M1ScreenProps,
   Page,
@@ -163,6 +164,7 @@ export function PracticeDetailScreen({
   back,
   params,
   setupDiscovery,
+  setupHandoff,
 }: M1ScreenProps) {
   const now = useNow();
   const safety = safetyFor(state, now);
@@ -185,6 +187,8 @@ export function PracticeDetailScreen({
   const existing = state.activeIds.indexOf(practice.id);
   const saved = existing >= 0 || state.savedIds.includes(practice.id);
   async function commit(change: Proposal) {
+    const firstMain = !state.setupComplete && change.expected.length === 0;
+    if (firstMain) setupHandoff?.arm(change.ids[0]);
     const ok = await write({
       type: "setPractices",
       ids: change.ids,
@@ -192,10 +196,19 @@ export function PracticeDetailScreen({
       expectedActiveIds: change.expected,
       discovery: !state.setupComplete ? setupDiscovery : undefined,
     });
-    if (ok) navigate("today");
+    if (!ok && firstMain) setupHandoff?.cancel();
+    if (ok) {
+      if (params?.returnTo === "finish-setup") navigate("finishSetup");
+      else navigate("today");
+    }
   }
   function choose(target: number) {
     if (!practice || busy) return;
+    if (
+      params?.returnTo === "finish-setup" &&
+      (target !== state.activeIds.length || target > 2)
+    )
+      return;
     const change = proposePracticeChange(state.activeIds, practice.id, target);
     if (!change) return;
     if (change.needsConfirmation) setProposal(change);
@@ -297,7 +310,7 @@ export function PracticeDetailScreen({
       ) : existing >= 0 ? (
         <Section title="Practicing now">
           <Copy>This practice is already active.</Copy>
-          {existing > 0 && (
+          {existing > 0 && params?.returnTo !== "finish-setup" && (
             <Action
               label="Make this the main practice"
               disabled={busy}
@@ -307,7 +320,8 @@ export function PracticeDetailScreen({
         </Section>
       ) : (
         <Section title="Start this practice">
-          {params?.slot !== undefined &&
+          {params?.returnTo !== "finish-setup" &&
+          params?.slot !== undefined &&
           params.slot < state.activeIds.length ? (
             <Action
               primary
@@ -322,7 +336,7 @@ export function PracticeDetailScreen({
               disabled={busy}
               onPress={() => choose(params?.slot ?? state.activeIds.length)}
             />
-          ) : (
+          ) : params?.returnTo === "finish-setup" ? null : (
             <>
               <Copy>Choose which practice to replace.</Copy>
               {state.activeIds.map((id, index) => (

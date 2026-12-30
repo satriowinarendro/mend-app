@@ -150,3 +150,9 @@ See [upgrade and replacement protocol](STORAGE_RECOVERY.md) and [acceptance evid
 ## V11 portable recovery
 
 V11 adds local reminder review flags, explicit `plan_reminder_choices` and typed `legacy_context`. The migration preserves a configured one-time choice when an existing intent proves explicit activation, including pre-V9 intents without an activation flag. It does not create new delivery intents. Recurring projections remain derived, and deliberate snoozes are retained independently. Restores set review flags before the candidate is exposed. See [the portable format](STORAGE_RECOVERY.md#personal-backup-v1) for the full field allowlist and exclusions.
+
+## V12 daily practice check-in
+
+V12 adds an optional singleton `daily_check_in` preference and disposable `daily_check_in_intents` for the rolling local-date window. Existing databases receive no enabled schedule. The preference stores the selected minute, enabled state, revision and a device-local review flag. A random local slot ID supports the existing native group protocol. A separate prepared-through date and zone describe daily coverage. These local fields and generated intents do not transfer.
+
+The daily schedule requires at least one active practice. Removing the last practice invalidates only daily alarms. A full pause suppresses delivery. Editing or disabling a schedule invalidates its native slots before the transaction. Native claim history prevents a second alert for the same local date after a clock-time edit. The protected resolver checks the current date and schedule without creating a journal entry.

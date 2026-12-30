@@ -4,14 +4,14 @@ Design around what a person wants to do. Every first action should make sense wi
 
 | Where | What the person can do |
 |---|---|
-| Today | See the upcoming time group or next action, open My practices directly, log capacity in the journal, pause reminders, open Today’s journal any time or review the week |
+| Today | See the upcoming time group or next action, open My practices directly, start a Quick check-in or manage its daily reminder, log capacity in the journal, manage capacity reminders, pause reminders, open Today’s journal any time or review the week |
 | Plans | Manage things to do once or repeatedly, including promises, habits and follow-ups. Edit repeating plans here. |
 | Notes | Search notes or open Journal to return to today’s entry and browse saved dates |
 | Add on every tab | Two actions only. Plan something or Save a note. |
 | Help on every tab | Reach a brief calming suggestion or safety guidance without saving a record |
 | Settings | Manage schedule, notifications, app lock, backup, restore and delete all |
-| First launch | Open Find a practice. Skip to Today, browse practices, import a JSON backup or optionally choose preferences and situations for suggestions. |
-| Notification | Validate the current item after unlock. Open the destination or return safely to Today. |
+| First launch | Open Find a practice. Skip to Today, browse practices, import a JSON backup or optionally choose preferences and situations for suggestions. After explicitly saving the main practice, Finish setup offers optional additional practices and reminders before Continue to Today. |
+| Notification | Validate the current item after unlock. A daily check-in opens the current day’s Quick check-in picker. Open other validated destinations or return safely to Today. |
 
 ## Interaction rules
 

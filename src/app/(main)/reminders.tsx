@@ -40,6 +40,21 @@ export default function ReminderRoute() {
     if (router.canGoBack()) router.back();
     else router.replace("/today");
   }, [router]);
+  const openDailyCheckIn = useCallback(
+    (day: string | null, grouped: boolean) => {
+      if (!day) {
+        router.replace("/today");
+        return;
+      }
+      const href = {
+        pathname: "/journal/[day]" as const,
+        params: { day, quickCheckIn: "1" },
+      };
+      if (grouped) router.push(href);
+      else router.replace(href);
+    },
+    [router],
+  );
   const renderPlan = useCallback(
     (
       ref: string,
@@ -82,6 +97,7 @@ export default function ReminderRoute() {
           guardedLog={guardedLog}
           makeId={Crypto.randomUUID}
           close={close}
+          openDailyCheckIn={openDailyCheckIn}
         />
       )}
     </>

@@ -16,6 +16,7 @@ import {
   View,
   type ListRenderItemInfo,
 } from "react-native";
+import { KeyboardFlatList } from "../../components/layout";
 import type { NoteListQuery, NotePreview } from "../../features/notes/types";
 import { ActionButton, Body, Heading, TextAction } from "../../components/ui";
 import { colors, fonts, radius, spacing } from "../../theme";
@@ -450,7 +451,7 @@ export function NotesBrowser({
   );
 
   return (
-    <FlatList
+    <KeyboardFlatList
       ref={list}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"

@@ -1,17 +1,12 @@
 import React, { useRef, useState, useSyncExternalStore } from "react";
-import {
-  AppState,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { DiscoveryKey, M1Command, M1State } from "../features/practices/types";
 import type { SituationKey } from "../features/practices/catalog";
 import { safetyForState } from "../features/today/rules";
 import { colors, fonts } from "../theme";
 import { ActionButton } from "../components/ui";
+import type { SetupHandoff } from "../runtime/SetupHandoff";
+import { KeyboardScrollView, SafeAreaFrame } from "../components/layout";
 
 export type M1Route =
   | "today"
@@ -25,11 +20,13 @@ export type M1Route =
   | "day"
   | "review"
   | "history"
-  | "restore";
+  | "restore"
+  | "finishSetup";
 
 export interface M1Params {
   id?: string;
   slot?: number;
+  returnTo?: "finish-setup";
 }
 
 export interface M1ScreenProps {
@@ -38,6 +35,7 @@ export interface M1ScreenProps {
   navigate: (route: M1Route, params?: M1Params) => void;
   back: () => void;
   params?: M1Params;
+  setupHandoff?: SetupHandoff;
   setupDiscovery?: DiscoveryKey[];
   setSetupDiscovery?: (keys: DiscoveryKey[]) => void;
   setupSituations?: SituationKey[];
@@ -135,16 +133,18 @@ export function Page({
   children,
 }: React.PropsWithChildren<{ title: string }>) {
   return (
-    <ScrollView
-      style={styles.page}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      {children}
-    </ScrollView>
+    <SafeAreaFrame edges={["left", "right", "bottom"]} style={styles.page}>
+      <KeyboardScrollView
+        style={styles.page}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="never"
+      >
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+        {children}
+      </KeyboardScrollView>
+    </SafeAreaFrame>
   );
 }
 

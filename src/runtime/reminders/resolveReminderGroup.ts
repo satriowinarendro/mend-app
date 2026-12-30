@@ -2,6 +2,11 @@ import * as Crypto from "expo-crypto";
 import type { SQLiteDatabase } from "expo-sqlite";
 import { localPlanInstant, planWeekday } from "../../features/plans/rules";
 import { occurrenceReminderIntent } from "../../features/reminders/planReminder";
+import { localClock } from "../../features/today/rules";
+import {
+  dailyCheckInRef,
+  hasActivePractices,
+} from "../../storage/dailyCheckInExpansion";
 import { withProtectedDatabase } from "../../storage/database";
 import { reminders } from "./nativeReminders";
 import { readReminderPausePolicy } from "./reminderCoordinator";
@@ -25,6 +30,13 @@ export type ReminderGroupTarget =
       kind: "transition";
       id: string;
       label: string;
+      revision: number;
+      trigger: number;
+    }
+  | {
+      kind: "daily_check_in";
+      id: "daily-check-in";
+      day: string;
       revision: number;
       trigger: number;
     };
@@ -210,6 +222,48 @@ export async function resolveReminderGroupInQueue(
         label: row.label,
         revision: row.revision,
         trigger,
+      },
+      order: Number.MAX_SAFE_INTEGER,
+    });
+  }
+  // The daily target never writes a journal entry. Only today's currently
+  // reviewed schedule and active practices can open the check-in picker.
+  const today = localClock(new Date(now)).day;
+  const daily = await db.getFirstAsync<{
+    ref: string;
+    day: string;
+    trigger_ms: number;
+    expires_ms: number;
+    zone: string;
+    revision: number;
+    slot_id: string;
+    minute: number;
+  }>(
+    `SELECT r.ref, r.day, r.trigger_ms, r.expires_ms, r.zone, r.revision, s.slot_id, s.minute
+     FROM daily_check_in_intents r JOIN daily_check_in s
+       ON s.id = 1 AND s.revision = r.revision
+     WHERE r.day = ? AND s.enabled = 1 AND s.review_required = 0`,
+    today,
+  );
+  if (
+    daily &&
+    daily.zone === zone &&
+    daily.trigger_ms <= now &&
+    Date.now() < daily.expires_ms &&
+    daily.ref === dailyCheckInRef(daily.slot_id, today) &&
+    localPlanInstant(today, daily.minute) === daily.trigger_ms &&
+    slots.get(await slotFor(daily.ref)) === daily.trigger_ms &&
+    !paused(now, "private") &&
+    !paused(daily.trigger_ms, "private") &&
+    (await hasActivePractices(db))
+  ) {
+    found.push({
+      target: {
+        kind: "daily_check_in",
+        id: "daily-check-in",
+        day: today,
+        revision: daily.revision,
+        trigger: daily.trigger_ms,
       },
       order: Number.MAX_SAFE_INTEGER,
     });

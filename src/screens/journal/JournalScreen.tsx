@@ -11,16 +11,19 @@ import {
   AppState,
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type TextInputInstance,
   type TextInputSelectionChangeEvent,
 } from "react-native";
 import { Action, Copy } from "../M1Shared";
 import { TextAction } from "../../components/ui";
+import {
+  FormTextInput as TextInput,
+  KeyboardScrollView,
+  SafeAreaFrame,
+} from "../../components/layout";
 import { colors, fonts, radius, spacing } from "../../theme";
 import { localClock } from "../../features/today/rules";
 import type { Safety } from "../../features/practices/catalog";
@@ -71,6 +74,7 @@ export interface JournalScreenProps {
   onCommitted?: (entry: JournalDay | null) => void;
   now?: () => number;
   foreground?: boolean;
+  initialQuickCheckIn?: boolean;
 }
 
 export interface JournalScreenHandle {
@@ -252,7 +256,11 @@ export const JournalScreen = forwardRef<
   const [editing, setEditing] = useState(
     () => day === today && !entry?.archived,
   );
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(() =>
+    props.initialQuickCheckIn && day === today && !entry?.archived
+      ? "quick"
+      : null,
+  );
   const [initialPracticeId, setInitialPracticeId] = useState<
     string | undefined
   >();
@@ -738,7 +746,7 @@ export const JournalScreen = forwardRef<
     return <View style={styles.mask} accessibilityLabel="Journal hidden" />;
 
   return (
-    <View style={styles.root}>
+    <SafeAreaFrame edges={["left", "right", "bottom"]} style={styles.root}>
       <View
         style={[styles.root, (panel || recovery) && styles.hidden]}
         pointerEvents={panel || recovery ? "none" : "auto"}
@@ -773,7 +781,7 @@ export const JournalScreen = forwardRef<
             />
           </View>
         </View>
-        <ScrollView
+        <KeyboardScrollView
           style={styles.root}
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
@@ -1089,7 +1097,7 @@ export const JournalScreen = forwardRef<
               ) : null}
             </>
           ) : null}
-        </ScrollView>
+        </KeyboardScrollView>
       </View>
       {!panel && !recovery ? capacity.notification : null}
       {capacity.overlay}
@@ -1119,7 +1127,7 @@ export const JournalScreen = forwardRef<
       ) : null}
       {recovery ? (
         <View style={styles.overlay}>
-          <ScrollView
+          <KeyboardScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
           >
@@ -1188,10 +1196,10 @@ export const JournalScreen = forwardRef<
                 }}
               />
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       ) : null}
-    </View>
+    </SafeAreaFrame>
   );
 });
 
@@ -1200,11 +1208,7 @@ const styles = StyleSheet.create({
   mask: { flex: 1, backgroundColor: colors.canvas },
   hidden: { display: "none" },
   overlay: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
+    flex: 1,
     backgroundColor: colors.canvas,
   },
   content: {

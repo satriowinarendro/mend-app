@@ -51,6 +51,8 @@ import { BrowserReview } from "./review-harness";
 import { createReviewFixture } from "./review-fixture";
 import { BrowserM1Provider } from "./m1-fixture";
 import { BrowserPrivacy, BrowserRestore } from "./privacy-harness";
+import { FinishSetupScreen } from "../../src/screens/settings/FinishSetupScreen";
+import { createSetupHandoff } from "../../src/runtime/SetupHandoff";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "setupFind";
@@ -201,6 +203,10 @@ function EvidenceTabs({
               openPlan={openPlan}
               openPlans={openPlans}
               openJournal={openJournal}
+              openQuickCheckIn={(day) =>
+                navigate("journal", { day, quickCheckIn: "1" })
+              }
+              openCapacityReminders={() => navigate("transitions")}
               readNotes={readTodayNotes}
               openNote={(id) => navigate("noteDetail", { id })}
             />
@@ -319,6 +325,8 @@ function Harness() {
             : undefined,
     },
   ]);
+  const [setupHandoff] = useState(createSetupHandoff);
+  const selectedMain = useRef(null);
   const stackRef = useRef(stack);
   useEffect(() => {
     stackRef.current = stack;
@@ -326,6 +334,22 @@ function Harness() {
   const [guards] = useState(() => new Map());
   const navigate = useCallback(
     (next, params) => {
+      if (
+        next === "today" &&
+        setupHandoff.enterFromToday(selectedMain.current)
+      ) {
+        setStack([{ screen: "finishSetup" }]);
+        return;
+      }
+      if (next === "finishSetup") {
+        setStack((previous) => {
+          const index = previous.findLastIndex(
+            (entry) => entry.screen === "finishSetup",
+          );
+          return index >= 0 ? previous.slice(0, index + 1) : previous;
+        });
+        return;
+      }
       setStack((previous) => [
         ...previous,
         next === "history"
@@ -333,7 +357,7 @@ function Harness() {
           : { screen: next, params },
       ]);
     },
-    [setStack],
+    [setStack, setupHandoff],
   );
   const pop = useCallback(() => {
     setStack((previous) =>
@@ -345,6 +369,18 @@ function Harness() {
     if (guard) guard(pop);
     else pop();
   }, [guards, pop]);
+  const openDailyCheckIn = useCallback(
+    (day, grouped) => {
+      const entry = day
+        ? { screen: "journal", params: { day, quickCheckIn: "1" } }
+        : { screen: "today" };
+      setStack((previous) => [
+        ...(grouped ? previous : previous.slice(0, -1)),
+        entry,
+      ]);
+    },
+    [setStack],
+  );
   const routeEntry = useCallback((path) => {
     const pathname = typeof path === "string" ? path : path.pathname;
     const params = typeof path === "string" ? undefined : path.params;
@@ -474,6 +510,7 @@ function Harness() {
         case "completeSetup":
           return { ...previous, setupComplete: true };
         case "setPractices":
+          selectedMain.current = command.ids[0];
           return {
             ...previous,
             setupComplete: true,
@@ -548,6 +585,22 @@ function Harness() {
                 <BrowserReminderDestination
                   capacity={capacityServices}
                   close={() => navigate("today")}
+                  openDailyCheckIn={openDailyCheckIn}
+                />
+              ) : entry.screen === "finishSetup" ? (
+                <FinishSetupScreen
+                  activeIds={state.activeIds}
+                  addPractice={() =>
+                    navigate("catalog", {
+                      slot: state.activeIds.length,
+                      returnTo: "finish-setup",
+                    })
+                  }
+                  openCapacityReminders={() => navigate("transitions")}
+                  continueToToday={() => {
+                    setupHandoff.finish();
+                    setStack([{ screen: "today" }]);
+                  }}
                 />
               ) : entry.screen === "settings" ? (
                 <BrowserSettings />
@@ -614,6 +667,7 @@ function Harness() {
                   key={entry.params.day}
                   day={entry.params.day}
                   today={today}
+                  initialQuickCheckIn={entry.params?.quickCheckIn === "1"}
                   zone="UTC"
                   entry={journal.read(entry.params.day)}
                   neighbors={journal.neighbors(entry.params.day)}
@@ -642,6 +696,12 @@ function Harness() {
                   dispatch={dispatch}
                   navigate={navigate}
                   back={back}
+                  setupHandoff={setupHandoff}
+                  openQuickCheckIn={(day) =>
+                    navigate("journal", { day, quickCheckIn: "1" })
+                  }
+                  openCapacityReminders={() => navigate("transitions")}
+                  openJournal={openJournal}
                   params={entry.params}
                   setupDiscovery={setupDiscovery}
                   setSetupDiscovery={setSetupDiscovery}

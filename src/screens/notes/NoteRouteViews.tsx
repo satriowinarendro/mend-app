@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaFrame } from "../../components/layout";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import {
   Stack,
@@ -607,7 +607,10 @@ export function NoteDetailView({
     </Screen>
   );
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
+    <SafeAreaFrame
+      edges={["top", "left", "right", "bottom"]}
+      style={styles.root}
+    >
       <Stack.Screen options={{ headerShown: false }} />
       <View
         style={[styles.root, !foreground && styles.hidden]}
@@ -621,7 +624,7 @@ export function NoteDetailView({
           <Body>Note hidden while Mend is in the background.</Body>
         </Screen>
       ) : null}
-    </SafeAreaView>
+    </SafeAreaFrame>
   );
 }
 

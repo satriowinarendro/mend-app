@@ -16,7 +16,7 @@ async function checkSettings(page, origin, output) {
     await button(page, "Help").waitFor();
     await button(page, "Settings").click();
     await page.getByText("Permission needed", { exact: true }).waitFor();
-    await row(page, "Transition reminders").click();
+    await row(page, "Capacity reminders").click();
     await page.getByText("No reminders set.", { exact: true }).waitFor();
     if (output)
       await page.screenshot({
@@ -60,7 +60,7 @@ async function checkSettings(page, origin, output) {
       .waitFor();
     await page.getByText("Allowed", { exact: true }).waitFor();
     await page.getByText(/Repeating reminders checked through/).waitFor();
-    await row(page, "Transition reminders").click();
+    await row(page, "Capacity reminders").click();
     await row(page, "Evening").click();
     await button(page, "Remove reminder").click();
     await button(page, "Confirm removal").click();

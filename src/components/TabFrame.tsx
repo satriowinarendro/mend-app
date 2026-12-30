@@ -1,9 +1,9 @@
 import React, { type ReactNode } from "react";
 import { useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, radius, spacing } from "../theme";
+import { SafeAreaFrame } from "./layout";
 
 export type MendTabName = "today" | "plans" | "notes";
 export type MendTabItem = {
@@ -27,7 +27,11 @@ const tabIcons: Record<MendTabName, SymbolViewProps["name"]> = {
 export function TabFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   return (
-    <SafeAreaView edges={["top"]} style={styles.root}>
+    <SafeAreaFrame
+      edges={["top", "left", "right"]}
+      handledByParent={["bottom"]}
+      style={styles.root}
+    >
       <View style={styles.header}>
         <View style={styles.brandGroup}>
           <SymbolView
@@ -83,7 +87,7 @@ export function TabFrame({ children }: { children: ReactNode }) {
         </View>
       </View>
       <View style={styles.content}>{children}</View>
-    </SafeAreaView>
+    </SafeAreaFrame>
   );
 }
 
@@ -96,7 +100,7 @@ export function MendTabBarView({
   onAdd: () => void;
 }) {
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.barSafe}>
+    <SafeAreaFrame edges={["bottom", "left", "right"]} style={styles.barSafe}>
       <View style={styles.bar}>
         <View role="tablist" style={styles.tabGroup}>
           {(["today", "plans", "notes"] as const).map((tabName) => {
@@ -145,7 +149,7 @@ export function MendTabBarView({
           <Text style={styles.addText}>Add</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </SafeAreaFrame>
   );
 }
 

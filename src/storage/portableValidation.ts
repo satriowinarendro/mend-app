@@ -189,7 +189,8 @@ function validateRelations(r: PortableRecords): void {
   ): PortableRow => map.get(key) ?? invalidBackup();
   const number = (v: string | number | null) => v as number;
   const str = (v: string | number | null) => v as string;
-  if (r.preferences.length !== 1) invalidBackup();
+  if (r.preferences.length !== 1 || r.daily_check_in.length > 1)
+    invalidBackup();
   unique(r.discovery_preferences, "key");
   const selections = index(r.practice_selections, "id");
   unique(r.practice_selections, "sort_order");

@@ -7,7 +7,7 @@ import { CaptureChoice } from "../../screens/notes/CaptureChoices";
 export default function AddRoute() {
   const router = useRouter();
   return (
-    <Screen>
+    <Screen safeTop>
       <View style={styles.header}>
         <Heading>Add</Heading>
         <TextAction

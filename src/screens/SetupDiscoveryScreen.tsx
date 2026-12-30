@@ -7,7 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaFrame } from "../components/layout";
 import { DISCOVERY_KEYS, type DiscoveryKey } from "../features/practices/types";
 import {
   suggestPractices,
@@ -190,7 +190,7 @@ export function SetupDiscoveryScreen({
   }
 
   return (
-    <SafeAreaView
+    <SafeAreaFrame
       edges={["top", "bottom", "left", "right"]}
       style={styles.root}
     >
@@ -358,7 +358,7 @@ export function SetupDiscoveryScreen({
         )}
         <ErrorText error={error} />
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaFrame>
   );
 }
 

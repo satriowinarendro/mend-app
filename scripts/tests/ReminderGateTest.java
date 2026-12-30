@@ -168,6 +168,9 @@ public final class ReminderGateTest {
     long[] consumed = ReminderHistory.consume(new long[0], trigger);
     consumed = ReminderHistory.consume(consumed, end);
     check(ReminderHistory.contains(consumed, trigger), "old trigger retained after rescheduling");
+    check(ReminderHistory.alreadyConsumed(consumed, end + 1, true), "daily slot cannot repeat after time edit");
+    check(!ReminderHistory.alreadyConsumed(consumed, end + 1, false), "other reminders may change time");
+    check(!ReminderHistory.alreadyConsumed(new long[0], trigger, true), "unclaimed daily slot may be armed");
     check(ReminderHistory.consume(consumed, trigger).length == 2, "repeated claim is idempotent");
     for (int i = 2; i < ReminderHistory.MAX_CONSUMED; i++) consumed = ReminderHistory.consume(consumed, i);
     check(consumed.length == ReminderHistory.MAX_CONSUMED, "history bound");

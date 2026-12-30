@@ -3,6 +3,8 @@ import { createTestDatabase } from "./sqliteTestAdapter";
 
 function removeV11(test: ReturnType<typeof createTestDatabase>): void {
   test.native.exec(`
+    DROP TABLE daily_check_in_intents;
+    DROP TABLE daily_check_in;
     DROP TABLE plan_reminder_choices;
     DROP TABLE legacy_context;
     ALTER TABLE plan_versions DROP COLUMN reminder_review_required;
@@ -71,7 +73,7 @@ it("upgrades v1 without losing the protected fixture", async () => {
     `);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 11,
+      user_version: 12,
     });
     expect(test.native.prepare("SELECT body FROM fixture").get()).toMatchObject(
       {
@@ -110,12 +112,12 @@ it("rolls back schema and version on failure and rejects unknown versions", asyn
         .prepare("SELECT name FROM sqlite_master WHERE name = 'preferences'")
         .get(),
     ).toBeUndefined();
-    test.native.exec("PRAGMA user_version = 12");
+    test.native.exec("PRAGMA user_version = 13");
     await expect(migrateDatabase(test.db, false)).rejects.toThrow(
       "Storage recovery required",
     );
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 12,
+      user_version: 13,
     });
   } finally {
     test.close();
@@ -128,7 +130,7 @@ it("creates fresh stores only when explicitly initializing", async () => {
     await expect(migrateDatabase(test.db, false)).rejects.toThrow();
     await migrateDatabase(test.db, true);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 11,
+      user_version: 12,
     });
     expect(test.native.prepare("SELECT * FROM fixture").all()).toHaveLength(0);
   } finally {
@@ -196,7 +198,7 @@ it("D03 upgrades v2 atomically and preserves M1 records across an interrupted v3
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 11,
+      user_version: 12,
     });
     expect(
       test.native.prepare("SELECT setup_complete FROM preferences").get(),
@@ -323,7 +325,7 @@ it("D03 / D10 upgrades v3 atomically without changing M1 or plan history", async
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 11,
+      user_version: 12,
     });
     expect(snapshot()).toEqual(original);
     expect(
@@ -452,7 +454,7 @@ it("D12 upgrades v4 atomically without changing journal, plan or M1 records", as
     await migrateDatabase(test.db, false);
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 11,
+      user_version: 12,
     });
     expect(snapshot()).toEqual(original);
     expect(test.native.prepare("SELECT * FROM capacity_events").all()).toEqual(
@@ -604,7 +606,7 @@ it("F11: V7 preserves legacy preferences and existing activation receipts when u
     test.failAfter();
     await migrateDatabase(test.db, false);
     expect(test.native.prepare("PRAGMA user_version").get()).toMatchObject({
-      user_version: 11,
+      user_version: 12,
     });
     const after = snapshot();
     expect(after[0]).toEqual([
