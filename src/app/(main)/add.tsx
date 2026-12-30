@@ -1,5 +1,5 @@
 import React from "react";
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Heading, Screen, TextAction } from "../../components/ui";
 import { CaptureChoice } from "../../screens/notes/CaptureChoices";
@@ -8,7 +8,6 @@ export default function AddRoute() {
   const router = useRouter();
   return (
     <Screen>
-      <Stack.Screen options={{ title: "Add", headerShown: false }} />
       <View style={styles.header}>
         <Heading>Add</Heading>
         <TextAction

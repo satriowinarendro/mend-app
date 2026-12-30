@@ -12,17 +12,10 @@ import { ActionButton, Body, Heading, Screen } from "../components/ui";
 import { useM1 } from "./M1Provider";
 import { useM1Navigation } from "./useM1Navigation";
 import { useSetupDraft } from "./SetupDraft";
-import {
-  SetupPreferencesScreen,
-  SetupSituationsScreen,
-  SetupSuggestionsScreen,
-} from "../screens/SetupDiscoveryScreen";
 
 const screens = {
   practices: PracticesScreen,
   discover: DiscoveryScreen,
-  situations: SetupSituationsScreen,
-  suggestions: SetupSuggestionsScreen,
   catalog: CatalogScreen,
   detail: PracticeDetailScreen,
   pause: PauseScreen,
@@ -31,8 +24,6 @@ const screens = {
 const titles: Record<keyof typeof screens, string> = {
   practices: "My practices",
   discover: "Find a practice",
-  situations: "A situation to consider",
-  suggestions: "Practices to try",
   catalog: "Browse practices",
   detail: "Practice details",
   pause: "Pause reminders",
@@ -50,11 +41,7 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
   const setupDraft = useSetupDraft();
   const allowed =
     Object.prototype.hasOwnProperty.call(screens, screen) &&
-    (setup
-      ? ["discover", "situations", "suggestions", "catalog", "detail"].includes(
-          screen,
-        )
-      : !["situations", "suggestions"].includes(screen));
+    (!setup || ["catalog", "detail"].includes(screen));
   if (!allowed) {
     return (
       <Screen>
@@ -65,8 +52,7 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
     );
   }
   const key = screen as keyof typeof screens;
-  const Component =
-    setup && key === "discover" ? SetupPreferencesScreen : screens[key];
+  const Component = screens[key];
   const parsedSlot = slot === undefined ? undefined : Number(slot);
   const params = {
     id: typeof id === "string" ? id : undefined,
@@ -80,14 +66,7 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
   };
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: titles[key],
-          headerShown: !(
-            setup && ["discover", "situations", "suggestions"].includes(key)
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: titles[key] }} />
       <Component
         state={state}
         dispatch={dispatch}
