@@ -28,8 +28,27 @@ async function capture(page, output, name, target) {
   await page.screenshot({ path: path.join(output, name) });
 }
 
-async function checkPicker(page) {
+async function checkPicker(page, columns = 4) {
   const levels = ["Plenty", "Enough", "Low", "Drained"];
+  const tiles = await Promise.all(
+    levels.map((level) => button(page, level).elementHandle()),
+  );
+  await page.waitForFunction(
+    ({ tiles, columns }) => {
+      if (tiles.some((tile) => !tile)) return false;
+      const boxes = tiles.map((tile) => tile.getBoundingClientRect());
+      return boxes.every((box, index) => {
+        const rowStart = Math.floor(index / columns) * columns;
+        return (
+          Math.abs(box.top - boxes[rowStart].top) < 1 &&
+          (index === rowStart || box.left > boxes[index - 1].left) &&
+          (rowStart === 0 || box.top > boxes[0].top)
+        );
+      });
+    },
+    { tiles, columns },
+  );
+  await Promise.all(tiles.map((tile) => tile.dispose()));
   for (const level of levels) {
     const tile = button(page, level);
     await tile.waitFor();
@@ -117,17 +136,25 @@ async function checkCapacity(page, origin, output) {
   await page.goto(origin + "/?screen=busy&evidence=1");
   await cue.waitFor();
   const plans = page.getByRole("button", {
-    name: /Ask about the appointment|Prep tomorrow/,
+    name: /^Open plan$|Prep tomorrow/,
   });
+  const title = heading(page, "Ask about the appointment");
+  await title.waitFor();
   const before = await plans.allTextContents();
   assert.equal(before.length, 2, "Both due plans are present");
+  const titleBox = await title.boundingBox();
+  const secondBox = await button(page, /Prep tomorrow/).boundingBox();
+  assert.ok(
+    titleBox && secondBox && titleBox.y < secondBox.y,
+    "The featured plan precedes the second plan",
+  );
   const tileBefore = await button(page, "Low").boundingBox();
   await button(page, "Low").click();
   await button(page, "Add a thought").waitFor();
   const undo = button(page, "Undo last capacity entry");
   await undo.waitFor();
   const toastBox = await undo.boundingBox();
-  const primaryBefore = await button(page, /View all 4 plans/).boundingBox();
+  const primaryBefore = await button(page, "Open plan").boundingBox();
   assert.ok(
     toastBox && toastBox.y >= 0 && toastBox.y + toastBox.height <= 844,
     "Undo stays on screen",
@@ -146,7 +173,7 @@ async function checkCapacity(page, origin, output) {
   await capture(page, output, "evidence-capacity-undo.png");
   await undo.waitFor({ state: "hidden", timeout: 7000 });
   assert.deepEqual(
-    await button(page, /View all 4 plans/).boundingBox(),
+    await button(page, "Open plan").boundingBox(),
     primaryBefore,
     "Toast does not move plan actions",
   );
@@ -283,7 +310,7 @@ async function checkCapacity(page, origin, output) {
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(origin + "/?screen=today&evidence=1&scale=1.4");
-  await checkPicker(page);
+  await checkPicker(page, 2);
   await capture(
     page,
     output,
@@ -293,7 +320,7 @@ async function checkCapacity(page, origin, output) {
   await button(page, "Today’s journal").click();
   await button(page, "Log now").click();
   await heading(page, "My capacity now").waitFor();
-  await checkPicker(page);
+  await checkPicker(page, 2);
   await capture(
     page,
     output,

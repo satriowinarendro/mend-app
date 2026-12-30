@@ -18,6 +18,11 @@ export const CAPACITY_LEVELS: readonly CapacityLevel[] = [
   "drained",
 ];
 
+const labelSize = { standard: 14, compact: 13 } as const;
+const compactTileGap = 5;
+// Allow 3.85 em for the widest bundled DM Sans semibold capacity label.
+const labelWidthEm = 3.85;
+
 const levels = {
   plenty: {
     label: "Plenty",
@@ -85,12 +90,14 @@ function CapacityTile({
   level,
   mode,
   compact,
+  twoColumns,
   selected,
   onSelect,
 }: {
   level: CapacityLevel;
   mode: CapacityPickerProps["mode"];
   compact: boolean;
+  twoColumns: boolean;
   selected: boolean;
   onSelect: (level: CapacityLevel) => void;
 }) {
@@ -118,6 +125,7 @@ function CapacityTile({
       style={({ pressed }) => [
         styles.tile,
         compact && styles.compactTile,
+        twoColumns && styles.twoColumnTile,
         mode === "plans"
           ? styles.plansTile
           : mode === "sheet"
@@ -190,18 +198,38 @@ export function CapacityPicker({
   onPause,
   onInspectLatest,
 }: CapacityPickerProps) {
-  const { width } = useWindowDimensions();
-  const [compactContent, setCompactContent] = useState(false);
-  const compact = width <= 359 || compactContent;
+  const { width, fontScale } = useWindowDimensions();
+  const [layout, setLayout] = useState<{
+    width: number;
+    windowWidth: number;
+  } | null>(null);
+  // Start with the standard screen gutter while waiting for the parent layout.
+  const contentWidth =
+    layout?.windowWidth === width
+      ? layout.width
+      : width - 2 * (width <= 359 ? spacing.base : spacing.lg);
+  const compact = width <= 359 || contentWidth <= 330;
+  const gap = compact ? compactTileGap : spacing.sm;
+  const widestLabel =
+    (compact ? labelSize.compact : labelSize.standard) *
+    fontScale *
+    labelWidthEm;
+  const fourColumnWidth = (contentWidth - gap * 3) / 4;
+  const useTwoColumns = fourColumnWidth < widestLabel + (compact ? 0 : 4);
   return (
     <View
       style={[
         styles.picker,
         width <= 359 && mode !== "sheet" && styles.compactSection,
       ]}
-      onLayout={(event) =>
-        setCompactContent(event.nativeEvent.layout.width <= 330)
-      }
+      onLayout={(event) => {
+        const measured = event.nativeEvent.layout.width;
+        setLayout((current) =>
+          current?.width === measured && current.windowWidth === width
+            ? current
+            : { width: measured, windowWidth: width },
+        );
+      }}
     >
       {mode !== "sheet" && (
         <View style={styles.header}>
@@ -223,13 +251,20 @@ export function CapacityPicker({
           )}
         </View>
       )}
-      <View style={[styles.tiles, compact && styles.compactTiles]}>
+      <View
+        style={[
+          styles.tiles,
+          compact && styles.compactTiles,
+          useTwoColumns && styles.twoColumnTiles,
+        ]}
+      >
         {CAPACITY_LEVELS.map((level) => (
           <CapacityTile
             key={level}
             level={level}
             mode={mode}
             compact={compact}
+            twoColumns={useTwoColumns}
             selected={mode === "sheet" && selectedLevel === level}
             onSelect={onSelect}
           />
@@ -295,7 +330,8 @@ const styles = StyleSheet.create({
   },
   heading: { color: colors.text, fontFamily: fonts.strong, fontSize: 20 },
   tiles: { flexDirection: "row", gap: spacing.sm, alignItems: "stretch" },
-  compactTiles: { gap: 5 },
+  compactTiles: { gap: compactTileGap },
+  twoColumnTiles: { flexWrap: "wrap" },
   tile: {
     flex: 1,
     minWidth: 0,
@@ -322,15 +358,16 @@ const styles = StyleSheet.create({
   compactSection: { marginHorizontal: -spacing.sm },
   plansTile: { minHeight: 72, paddingVertical: 8, gap: 4 },
   compactTile: { paddingHorizontal: 0, borderRadius: 15 },
+  twoColumnTile: { flex: 0, flexBasis: "45%", flexGrow: 1, flexShrink: 0 },
   sheetTile: { minHeight: 96, gap: 9 },
   tileText: {
     fontFamily: fonts.strong,
-    fontSize: 14,
+    fontSize: labelSize.standard,
     textAlign: "center",
     flexShrink: 1,
     maxWidth: "100%",
   },
-  compactText: { fontSize: 13 },
+  compactText: { fontSize: labelSize.compact },
   insetOutline: {
     position: "absolute",
     top: 0,

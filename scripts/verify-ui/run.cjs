@@ -213,8 +213,8 @@ const scenarios = [
   ["plans", 320, 640, 1.4, "Routines"],
   ["planEditor", 390, 844, 1, "Save plan"],
   ["planEditor", 320, 640, 1.4, "Save plan"],
-  ["busy", 390, 844, 1, "Open my practices"],
-  ["busy", 320, 640, 1.4, "Open my practices"],
+  ["busy", 390, 844, 1, "My practices"],
+  ["busy", 320, 640, 1.4, "My practices"],
   ["pausedBusy", 320, 640, 1.4, "Manage my practices"],
 ];
 
