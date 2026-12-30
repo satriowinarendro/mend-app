@@ -164,3 +164,7 @@ For an explicitly timed one-time plan reminder, verify contextual exact access a
 - F05 / Q244. Verify all four names are visible in order, with a distinct fill level for each and a minimum 48 dp tap area. Test zoom, large type, high contrast, focus and reduced motion.
 - Q245 / Q246. Tap the same tile twice. Undo the second save. Check only the surviving entry. Change it from the correction sheet, where the selected tile has a check.
 - Q248 / Q253. Open from a transition, skip, then open from Log now and choose a level. Verify no changes to explicit pauses or due plans. Check that both due rows and the practice cue remain visible in the compact After work example.
+
+## F11 category titles
+
+For each delivery instant, choose the title from the members actually claimed after eligibility checks. Use “Practice check-in” for daily practice only, “Capacity check-in” for transitions only, and “Mend reminder” for plans, mixed groups or unknown categories. Always use “Ready when you are.” as the body. Keep one private notification per instant and validate destinations after unlock. An upgraded alarm may use the generic title until the app reconciles its future slot. Existing posted alerts remain unchanged. See N19 and N20 in [notification tests](../development/NOTIFICATION_TESTS.md).

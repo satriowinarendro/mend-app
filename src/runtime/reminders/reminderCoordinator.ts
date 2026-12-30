@@ -293,7 +293,7 @@ async function reconcileInQueue(
     const result =
       row.kind === "daily"
         ? await reminders.scheduleDaily(row.ref, trigger, row.expires_ms)
-        : await reminders.schedule(row.ref, trigger, row.expires_ms);
+        : await reminders.schedule(row.ref, trigger, row.expires_ms, row.kind);
     results.set(row.ref, result);
   }
 }
