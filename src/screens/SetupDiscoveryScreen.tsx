@@ -53,6 +53,7 @@ function Choice({
       android_ripple={{ color: colors.border }}
       style={({ pressed }) => [
         styles.choice,
+        !compact && styles.gridChoice,
         compact && styles.situation,
         selected && styles.selected,
         pressed && styles.pressed,
@@ -408,7 +409,6 @@ const styles = StyleSheet.create({
   fullCell: { width: "100%" },
   situations: { gap: 8, marginTop: 19 },
   choice: {
-    flex: 1,
     minHeight: 60,
     justifyContent: "center",
     backgroundColor: colors.surface,
@@ -418,7 +418,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 10,
   },
-  situation: { flex: 0, minHeight: 52 },
+  gridChoice: { flexGrow: 1 },
+  situation: { minHeight: 52 },
   selected: {
     backgroundColor: colors.mint,
     borderColor: colors.action,

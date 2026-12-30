@@ -16,6 +16,25 @@ const appearance = (control) =>
     };
   });
 
+async function checkChoiceBounds(page, labels) {
+  for (const label of labels) {
+    const bounds = await button(page, label).evaluate((element) => {
+      const card = element.getBoundingClientRect();
+      const text = element.firstElementChild.getBoundingClientRect();
+      return {
+        top: text.top - card.top,
+        bottom: card.bottom - text.bottom,
+        left: text.left - card.left,
+        right: card.right - text.right,
+      };
+    });
+    assert.ok(
+      Object.values(bounds).every((inset) => inset >= 0),
+      `${label} text extends beyond its card: ${JSON.stringify(bounds)}`,
+    );
+  }
+}
+
 async function checkOnboarding(page, origin, output) {
   for (const [width, height, scale] of [
     [390, 844, 1],
@@ -24,6 +43,14 @@ async function checkOnboarding(page, origin, output) {
     await page.setViewportSize({ width, height });
     await page.goto(`${origin}/?screen=setupFind&scale=${scale}`);
     await heading(page, "Find a practice").waitFor();
+    await checkChoiceBounds(page, [
+      "Rebuild trust",
+      "Feel more connected",
+      "Communicate better",
+      "Become more consistent",
+      "Be a better teammate",
+      "Strengthen our relationship",
+    ]);
     const trust = button(page, "Rebuild trust");
     const unselected = await appearance(trust);
     await trust.click();
@@ -41,12 +68,22 @@ async function checkOnboarding(page, origin, output) {
     }
     await button(page, "Continue").click();
     await heading(page, "A situation to consider").waitFor();
+    await checkChoiceBounds(page, [
+      "I say yes before checking how a plan affects us.",
+      "I go quiet when work gets tiring.",
+      "I start solving things before I listen.",
+      "I forget things I promised to do.",
+      "One of us carries most of the planning.",
+    ]);
     const invitation = button(
       page,
       "I say yes before checking how a plan affects us.",
     );
     const unselectedSituation = await appearance(invitation);
     await invitation.click();
+    await checkChoiceBounds(page, [
+      "I say yes before checking how a plan affects us.",
+    ]);
     const selectedSituation = await appearance(invitation);
     assert.notEqual(
       selectedSituation.background,

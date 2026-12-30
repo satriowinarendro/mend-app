@@ -31,6 +31,18 @@ export function useM1Navigation(setupComplete: boolean) {
         if (setupComplete) router.navigate("/today");
         return;
       }
+      if (!setupComplete && route === "discover") {
+        router.push("/setup/discover");
+        return;
+      }
+      if (!setupComplete && route === "situations") {
+        router.push("/setup/situations");
+        return;
+      }
+      if (!setupComplete && route === "suggestions") {
+        router.push("/setup/suggestions");
+        return;
+      }
       if (route === "review" || route === "history") {
         if (setupComplete) {
           if (route === "review") router.push("/review");
@@ -49,11 +61,7 @@ export function useM1Navigation(setupComplete: boolean) {
       };
       if (setupComplete)
         router.push({ pathname: "/[screen]", params: screenParams });
-      else if (
-        ["discover", "situations", "suggestions", "catalog", "detail"].includes(
-          route,
-        )
-      ) {
+      else if (["catalog", "detail"].includes(route)) {
         router.push({ pathname: "/setup/[screen]", params: screenParams });
       }
     },

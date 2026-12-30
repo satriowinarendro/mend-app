@@ -7,7 +7,7 @@ export default function MainLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
         name="add"
-        options={{ title: "Add", presentation: "modal" }}
+        options={{ title: "Add", presentation: "modal", headerShown: false }}
       />
       <Stack.Screen
         name="capture/[kind]"
