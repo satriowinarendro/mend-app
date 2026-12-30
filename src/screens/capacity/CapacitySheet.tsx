@@ -112,10 +112,7 @@ export function CapacitySheet({
       visible
       onRequestClose={onClose}
     >
-      <KeyboardViewport
-        onScrollBy={onScrollBy}
-        getViewport={getViewport}
-      >
+      <KeyboardViewport onScrollBy={onScrollBy} getViewport={getViewport}>
         <View style={[styles.backdrop, insets.backdrop]}>
           <Pressable
             accessibilityLabel="Close capacity sheet"
