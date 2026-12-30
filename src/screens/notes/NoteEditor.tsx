@@ -4,10 +4,10 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
   type TextInputInstance,
 } from "react-native";
+import { FormTextInput as TextInput } from "../../components/layout";
 import {
   ActionButton,
   Body,

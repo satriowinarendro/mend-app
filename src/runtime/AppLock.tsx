@@ -121,7 +121,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   }
   if (enabled === null)
     return (
-      <Screen>
+      <Screen safeTop>
         <Heading>Mend</Heading>
         <Body>{error || "Checking privacy settings…"}</Body>
         {error ? (
@@ -135,7 +135,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     <>
       {showPrivate ? <View style={{ flex: 1 }}>{children}</View> : null}
       {!showPrivate ? (
-        <Screen>
+        <Screen safeTop>
           <Heading>Mend is locked</Heading>
           <Body>Use your device authentication to open Mend.</Body>
           {error ? <Body accessibilityLiveRegion="polite">{error}</Body> : null}

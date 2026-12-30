@@ -14,6 +14,7 @@ const { checkReview } = require("./review-checks.cjs");
 const { checkSettings } = require("./settings-checks.cjs");
 const { checkPrivacy } = require("./privacy-checks.cjs");
 const { checkOnboarding } = require("./onboarding-checks.cjs");
+const { checkDailyUse } = require("./daily-use-checks.cjs");
 const {
   checkReminderDestinations,
 } = require("./reminder-destination-checks.cjs");
@@ -79,6 +80,19 @@ async function buildHarness() {
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve(
+            { filter: /\/runtime\/reminders\/dailyCheckIn$/ },
+            () => ({
+              path: path.join(__dirname, "daily-check-in-fixture.js"),
+            }),
+          );
+          build.onResolve(
+            { filter: /\/storage\/transitionReminderRepository$/ },
+            (args) =>
+              args.importer.endsWith("DailyCheckInControls.tsx")
+                ? { path: path.join(__dirname, "daily-check-in-fixture.js") }
+                : undefined,
+          );
           build.onResolve({ filter: /\/runtime\/backupWorkflow$/ }, () => ({
             path: path.join(__dirname, "privacy-workflow.js"),
           }));
@@ -564,6 +578,11 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+    if (process.argv.includes("--daily-use")) {
+      await checkDailyUse(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--privacy")) {
       await checkPrivacy(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
@@ -598,6 +617,7 @@ async function main() {
       return;
     }
     await checkOnboarding(page, origin, output);
+    await checkDailyUse(page, origin, output);
     await checkTodayPlans(page, origin);
     for (const [screen, width, height, scale, label] of scenarios) {
       const name = `${screen}-${width}x${height}-${scale}`;

@@ -1,13 +1,15 @@
 import React, { useState } from "react";
 import {
-  FlatList,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ListRenderItem,
 } from "react-native";
+import {
+  FormTextInput as TextInput,
+  KeyboardFlatList,
+} from "../../components/layout";
 import { groupLabels } from "../M1Shared";
 import {
   canBrowsePractice,
@@ -628,7 +630,7 @@ export function JournalGuidancePanel({
         {!rootPage ? <GuidanceAction label="Back" onPress={goBack} /> : null}
         <GuidanceAction label="Close" onPress={onClose} />
       </View>
-      <FlatList
+      <KeyboardFlatList
         key={page}
         data={rows}
         keyExtractor={rowKey}

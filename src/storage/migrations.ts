@@ -420,6 +420,36 @@ CREATE TABLE legacy_context (
 );
 `;
 
+// Daily check-ins are disabled until explicitly enabled. Delivery intents are
+// disposable and never exported. An imported preference requires review.
+const V12 = `
+CREATE TABLE daily_check_in (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  slot_id TEXT NOT NULL UNIQUE,
+  minute INTEGER NOT NULL CHECK (typeof(minute) = 'integer' AND minute BETWEEN 0 AND 1439),
+  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+  review_required INTEGER NOT NULL CHECK (review_required IN (0, 1)),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  through_day TEXT,
+  coverage_zone TEXT,
+  CHECK ((through_day IS NULL) = (coverage_zone IS NULL))
+);
+CREATE TABLE daily_check_in_intents (
+  ref TEXT PRIMARY KEY,
+  day TEXT NOT NULL UNIQUE,
+  trigger_ms INTEGER NOT NULL CHECK (typeof(trigger_ms) = 'integer' AND trigger_ms >= 0),
+  expires_ms INTEGER NOT NULL CHECK (typeof(expires_ms) = 'integer' AND expires_ms > trigger_ms),
+  zone TEXT NOT NULL CHECK (length(zone) BETWEEN 1 AND 100),
+  revision INTEGER NOT NULL CHECK (revision > 0)
+);
+CREATE INDEX daily_check_in_time ON daily_check_in_intents(trigger_ms);
+`;
+
+async function addDailyCheckIn(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(V12);
+  await db.execAsync("PRAGMA user_version = 12");
+}
+
 async function addPortableRecovery(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(V11);
   await db.execAsync("PRAGMA user_version = 11");
@@ -483,11 +513,25 @@ export async function migrateDatabase(
   const version = (
     await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version")
   )?.user_version;
-  if (version === 11) return;
+  if (version === 12) return;
+  if (version === 11) {
+    await db.withTransactionAsync(async () => {
+      await db.getFirstAsync("SELECT count(*) FROM transition_reminders");
+      await addDailyCheckIn(db);
+      const integrity = await db.getFirstAsync<{ integrity_check: string }>(
+        "PRAGMA integrity_check",
+      );
+      const foreign = await db.getAllAsync("PRAGMA foreign_key_check");
+      if (integrity?.integrity_check !== "ok" || foreign.length)
+        throw new Error("Storage integrity check failed");
+    });
+    return;
+  }
   if (version === 10) {
     await db.withTransactionAsync(async () => {
       await db.getFirstAsync("SELECT count(*) FROM assessments");
       await addPortableRecovery(db);
+      await addDailyCheckIn(db);
       const integrity = await db.getFirstAsync<{ integrity_check: string }>(
         "PRAGMA integrity_check",
       );
@@ -512,6 +556,7 @@ export async function migrateDatabase(
       }
       await addWeekReview(db);
       await addPortableRecovery(db);
+      await addDailyCheckIn(db);
       const integrity = await db.getFirstAsync<{ integrity_check: string }>(
         "PRAGMA integrity_check",
       );
@@ -588,6 +633,7 @@ export async function migrateDatabase(
     await addRecurringReminders(db);
     await addWeekReview(db);
     await addPortableRecovery(db);
+    await addDailyCheckIn(db);
     const integrity = await db.getFirstAsync<{ integrity_check: string }>(
       "PRAGMA integrity_check",
     );

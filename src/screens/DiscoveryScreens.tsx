@@ -1,5 +1,10 @@
 import React, { useState } from "react";
-import { FlatList, Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
+import {
+  FormTextInput as TextInput,
+  KeyboardFlatList,
+  SafeAreaFrame,
+} from "../components/layout";
 import {
   M1ScreenProps,
   Page,
@@ -185,59 +190,62 @@ export function CatalogScreen({ state, navigate, params }: M1ScreenProps) {
   const all = browsePractices(query, safety);
   const list = group ? (groups[group] ?? []) : all;
   return (
-    <FlatList
-      style={styles.page}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      data={list}
-      keyExtractor={(practice) => practice.id}
-      ListHeaderComponent={
-        <View style={styles.section}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Browse practices
-          </Text>
-          <Text style={styles.label}>Search practices</Text>
-          <TextInput
-            accessibilityLabel="Search practices"
-            style={styles.input}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search by practice"
-          />
-          <Section title="Browse groups">
-            <Action
-              label="All practices"
-              selected={group === null}
-              onPress={() => setGroup(null)}
+    <SafeAreaFrame edges={["left", "right", "bottom"]} style={styles.page}>
+      <KeyboardFlatList
+        style={styles.page}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        data={list}
+        keyExtractor={(practice) => practice.id}
+        ListHeaderComponent={
+          <View style={styles.section}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Browse practices
+            </Text>
+            <Text style={styles.label}>Search practices</Text>
+            <TextInput
+              accessibilityLabel="Search practices"
+              style={styles.input}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by practice"
             />
-            {DISCOVERY_KEYS.map((key) => (
+            <Section title="Browse groups">
               <Action
-                key={key}
-                label={groupLabels[key]}
-                selected={group === key}
-                onPress={() => setGroup(key)}
+                label="All practices"
+                selected={group === null}
+                onPress={() => setGroup(null)}
               />
-            ))}
-          </Section>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            Practices
-          </Text>
-        </View>
-      }
-      ListEmptyComponent={
-        <Copy>No matching practices. Try another search or group.</Copy>
-      }
-      renderItem={({ item }) => (
-        <Action
-          label={item.label}
-          onPress={() =>
-            navigate("detail", {
-              id: item.id,
-              slot: params?.slot,
-            })
-          }
-        />
-      )}
-    />
+              {DISCOVERY_KEYS.map((key) => (
+                <Action
+                  key={key}
+                  label={groupLabels[key]}
+                  selected={group === key}
+                  onPress={() => setGroup(key)}
+                />
+              ))}
+            </Section>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              Practices
+            </Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <Copy>No matching practices. Try another search or group.</Copy>
+        }
+        renderItem={({ item }) => (
+          <Action
+            label={item.label}
+            onPress={() =>
+              navigate("detail", {
+                id: item.id,
+                slot: params?.slot,
+                returnTo: params?.returnTo,
+              })
+            }
+          />
+        )}
+      />
+    </SafeAreaFrame>
   );
 }

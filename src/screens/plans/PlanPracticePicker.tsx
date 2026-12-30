@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -92,7 +93,10 @@ export function PlanPracticePicker({
         accessibilityValue={{ text: label }}
         accessibilityState={{ disabled: !!disabled }}
         disabled={disabled}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
         style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
       >
         <View style={styles.triggerText}>
@@ -104,12 +108,14 @@ export function PlanPracticePicker({
         </Text>
       </Pressable>
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={open}
         transparent
         animationType="slide"
         onRequestClose={close}
       >
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { paddingTop: insets.top }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close practice picker"
@@ -120,10 +126,17 @@ export function PlanPracticePicker({
             accessibilityViewIsModal
             style={[
               styles.sheet,
-              { paddingBottom: Math.max(insets.bottom, spacing.base) },
+              {
+                paddingBottom: Math.max(insets.bottom, spacing.base),
+                paddingLeft: insets.left,
+                paddingRight: insets.right,
+              },
             ]}
           >
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView
+              contentInsetAdjustmentBehavior="never"
+              contentContainerStyle={styles.content}
+            >
               <View style={styles.header}>
                 <Heading>Link to a practice</Heading>
                 <TextAction label="Close" onPress={close} />

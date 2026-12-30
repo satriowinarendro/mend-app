@@ -48,7 +48,9 @@ class MendRemindersModule : Module() {
       if (context == null || group == null) null
       else {
         val members = ReminderDelivery.resolveGroup(context, group, true)
-        if (members.isEmpty()) null else mapOf("generation" to group, "members" to members)
+        // Return an empty group for a stale tap so the protected app can
+        // navigate to Today without opening any obsolete destination.
+        mapOf("generation" to group, "members" to members)
       }
     }
 
@@ -117,6 +119,13 @@ class MendRemindersModule : Module() {
       if (context == null) "failed"
       else if (!isTimestamp(triggerMillis) || !isTimestamp(expiresMillis)) "invalid"
       else ReminderDelivery.schedule(context, reference, triggerMillis.toLong(), expiresMillis.toLong())
+    }
+
+    AsyncFunction("scheduleDaily") { reference: String, triggerMillis: Double, expiresMillis: Double ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) "failed"
+      else if (!isTimestamp(triggerMillis) || !isTimestamp(expiresMillis)) "invalid"
+      else ReminderDelivery.scheduleDaily(context, reference, triggerMillis.toLong(), expiresMillis.toLong())
     }
 
     AsyncFunction("cancel") { reference: String ->

@@ -68,3 +68,14 @@ Use a fake clock for the rule matrix, Android integration tests for the receiver
 Record the fixture ID, signed build, OS, device family, permission and battery state, requested time, observed time or absence, app state, revision match, expected result and actual result. Use synthetic data and relative times in shared reports. Track registration, receiver invocation, visible display and tap handling separately. No runtime telemetry.
 
 Block release on exposed content, suppressed-scope delivery, duplicate actions, altered deadlines, stale access or failure to repair on foreground. Record OS-imposed timing limits honestly. If the adapter cannot enforce explicit pauses, expiry and cancellation with React stopped, do not enable that delivery path.
+
+## Daily practice check-in
+
+| Case | Exercise | Required result |
+|---|---|---|
+| N15 - F02, F09, F11 | Start with no practices, then select several. Enable one daily time, edit it and switch it off. | Default off. One shared slot per date. No alarm without active practices. Removing the last practice cancels only daily slots. |
+| N16 - F11 | Deny notification access, revoke exact access, block the channel and return from settings. Test full and contact pauses separately. | No launch prompt or fallback. Retain the preference, suppress full pause and respect private scope. Reconcile future eligible dates after access returns. |
+| N17 - F09, F11 | Tap from locked cold and warm states, then edit, disable, expire or remove practices before opening. Group with a plan or transition. | Authenticate first. Current daily target opens today's Quick check-in without writing. Stale target returns to Today. Group members remain independently validated. |
+| N18 - F11, F12b | Change the time after a claim, roll back the clock, change zone and cross a daylight saving gap. Restore or delete with a pending or displayed alert. | No second alert for a claimed date. No missing-time catch-up. Imported preference requires review. Delete clears delivery state and displayed notifications. |
+
+Host tests cover scheduling rules, migration and protected resolution. Installed Android testing is still required for system permission, alarm delivery, lock, reboot and tap behavior.

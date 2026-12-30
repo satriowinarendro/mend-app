@@ -29,6 +29,7 @@ jest.mock("../PlanPickerDialog", () => ({
 }));
 jest.mock("../../notes/PlanNoteLinks", () => ({ PlanNoteLinks: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
@@ -203,6 +204,11 @@ it("F11: custom choices validate, cancel without activation, and remove explicit
   );
   await fireEvent.press(screen.getByRole("button", { name: "Reminder" }));
   await fireEvent.press(screen.getByRole("radio", { name: /Custom/ }));
+  expect(screen.getByLabelText("Amount").props.value).toBe("53");
+  expect(
+    screen.getByRole("radio", { name: "Weeks" }).props.accessibilityState
+      .checked,
+  ).toBe(true);
   await fireEvent.changeText(screen.getByLabelText("Amount"), "2");
   await fireEvent.press(screen.getByRole("radio", { name: "Days" }));
   await fireEvent.press(

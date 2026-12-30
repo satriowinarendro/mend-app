@@ -18,6 +18,13 @@ const transition = {
   revision: 1,
   trigger: 10,
 };
+const daily = {
+  kind: "daily_check_in",
+  id: "daily-check-in",
+  day: "2026-12-22",
+  revision: 1,
+  trigger: 10,
+};
 const item = {
   ref: plan.ref,
   planId: "fixture-plan",
@@ -48,14 +55,22 @@ const renderPlan = (ref, close) => (
 );
 let serial = 0;
 const makeId = () => "fixture-capacity-" + ++serial;
-export function BrowserReminderDestination({ capacity, close }) {
+export function BrowserReminderDestination({
+  capacity,
+  close,
+  openDailyCheckIn,
+}) {
   const group = new URLSearchParams(location.search).get("group");
   const calls = useRef(0);
   const resolve = useCallback(async () => {
     calls.current++;
-    if (group === "stale" && calls.current > 1) return [];
+    if ((group === "stale" || group === "daily-stale") && calls.current > 1)
+      return [];
     if (group === "plan") return [plan];
     if (group === "transition") return [transition];
+    if (group === "daily") return [daily];
+    if (group === "daily-mixed" || group === "daily-stale")
+      return [plan, daily];
     return [plan, transition];
   }, [group]);
   const guardedLog = useCallback(
@@ -70,6 +85,7 @@ export function BrowserReminderDestination({ capacity, close }) {
       guardedLog={guardedLog}
       makeId={makeId}
       close={close}
+      openDailyCheckIn={openDailyCheckIn}
     />
   );
 }

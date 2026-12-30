@@ -6,9 +6,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import { FormTextInput as TextInput } from "../../components/layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ActionButton,
@@ -261,17 +261,29 @@ export function ReviewWeekScreen({
           />
           {selector ? (
             <Modal
+              statusBarTranslucent
+              navigationBarTranslucent
               visible
               transparent
               animationType="slide"
               onRequestClose={() => setSelector(false)}
             >
-              <View style={styles.backdrop}>
+              <View style={[styles.backdrop, { paddingTop: insets.top }]}>
                 <View
                   accessibilityViewIsModal
-                  style={[styles.sheet, { paddingBottom: insets.bottom }]}
+                  style={[
+                    styles.sheet,
+                    {
+                      paddingBottom: Math.max(insets.bottom, spacing.base),
+                      paddingLeft: insets.left,
+                      paddingRight: insets.right,
+                    },
+                  ]}
                 >
-                  <ScrollView contentContainerStyle={styles.sheetContent}>
+                  <ScrollView
+                    contentInsetAdjustmentBehavior="never"
+                    contentContainerStyle={styles.sheetContent}
+                  >
                     <Heading>Practice</Heading>
                     {(practices ?? []).map((item) => (
                       <ReviewRow

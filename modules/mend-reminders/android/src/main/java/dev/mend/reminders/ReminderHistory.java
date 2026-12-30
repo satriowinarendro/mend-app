@@ -13,6 +13,11 @@ public final class ReminderHistory {
     return false;
   }
 
+  /** A daily slot may be claimed only once even if its clock time changes. */
+  public static boolean alreadyConsumed(long[] consumed, long trigger, boolean daily) {
+    return (daily && consumed.length > 0) || contains(consumed, trigger);
+  }
+
   public static long[] consume(long[] consumed, long trigger) {
     if (trigger < 0) throw new IllegalArgumentException("Invalid trigger");
     if (contains(consumed, trigger)) return consumed.clone();

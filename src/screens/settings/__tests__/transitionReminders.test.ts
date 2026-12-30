@@ -10,6 +10,7 @@ import { ReminderSettingsScreen } from "../ReminderSettingsScreen";
 import type { TransitionReminder } from "../../../storage/transitionReminderRepository";
 
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock("../../plans/PlanPickerDialog", () => ({
@@ -143,7 +144,7 @@ it("Q248: viewing settings never requests notification permission", async () => 
   );
   expect(reviewNotifications).toHaveBeenCalledWith("permission_required");
   await fireEvent.press(
-    screen.getByRole("button", { name: /^Transition reminders,/ }),
+    screen.getByRole("button", { name: /^Capacity reminders,/ }),
   );
   expect(openTransitions).toHaveBeenCalled();
 });

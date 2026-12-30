@@ -12,6 +12,7 @@ import { ActionButton, Body, Heading, Screen } from "../components/ui";
 import { useM1 } from "./M1Provider";
 import { useM1Navigation } from "./useM1Navigation";
 import { useSetupDraft } from "./SetupDraft";
+import { useSetupHandoff } from "./SetupHandoff";
 
 const screens = {
   practices: PracticesScreen,
@@ -31,14 +32,16 @@ const titles: Record<keyof typeof screens, string> = {
 };
 
 export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
-  const { screen, id, slot } = useLocalSearchParams<{
+  const { screen, id, slot, returnTo } = useLocalSearchParams<{
     screen: string;
     id?: string;
     slot?: string;
+    returnTo?: string;
   }>();
   const { state, dispatch } = useM1();
   const navigation = useM1Navigation(state.setupComplete);
   const setupDraft = useSetupDraft();
+  const setupHandoff = useSetupHandoff();
   const allowed =
     Object.prototype.hasOwnProperty.call(screens, screen) &&
     (!setup || ["catalog", "detail"].includes(screen));
@@ -56,6 +59,8 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
   const parsedSlot = slot === undefined ? undefined : Number(slot);
   const params = {
     id: typeof id === "string" ? id : undefined,
+    returnTo:
+      returnTo === "finish-setup" ? ("finish-setup" as const) : undefined,
     slot:
       parsedSlot !== undefined &&
       Number.isInteger(parsedSlot) &&
@@ -70,6 +75,7 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
       <Component
         state={state}
         dispatch={dispatch}
+        setupHandoff={setupHandoff}
         {...navigation}
         {...(setup && setupDraft ? setupDraft : {})}
         params={params}

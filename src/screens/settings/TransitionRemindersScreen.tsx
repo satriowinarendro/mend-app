@@ -1,18 +1,21 @@
 import React, { useEffect, useState } from "react";
 import {
   AppState,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  FormTextInput as TextInput,
+  KeyboardViewport,
+  useSheetInsets,
+  useSheetScroll,
+} from "../../components/layout";
 import {
   ActionButton,
   Body,
@@ -78,7 +81,8 @@ function TransitionEditor({
   ) => Promise<void>;
   remove: (existing: Existing) => Promise<void>;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useSheetInsets();
+  const { attach, onScroll, onScrollBy, getViewport } = useSheetScroll();
   const [baseline] = useState<EditValue>(() =>
     initial
       ? {
@@ -159,193 +163,197 @@ function TransitionEditor({
   }
   return (
     <Modal
+      statusBarTranslucent
+      navigationBarTranslucent
       visible
       transparent
       animationType="slide"
       onRequestClose={requestClose}
     >
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close transition editor"
-          onPress={requestClose}
-          style={StyleSheet.absoluteFill}
-        />
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, spacing.base) },
-          ]}
-        >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={styles.content}
-          >
-            <View style={styles.header}>
-              <Heading>{initial ? "Edit reminder" : "Add reminder"}</Heading>
-              <TextAction
-                label="Close"
-                onPress={requestClose}
-                disabled={busy}
-              />
-            </View>
-            <Text style={styles.label}>Label</Text>
-            <TextInput
-              accessibilityLabel="Label"
-              value={form.label}
-              maxLength={45}
-              editable={!busy}
-              onChangeText={(label) => patch({ label })}
-              placeholder="For example, after work"
-              placeholderTextColor={colors.muted}
-              style={styles.input}
-            />
-            <Text style={styles.label}>Time</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Time"
-              accessibilityValue={{
-                text: form.time
-                  ? formatTime(parseTime(form.time)!)
-                  : "Choose a time",
-              }}
-              disabled={busy}
-              onPress={() => setPicker(true)}
-              style={({ pressed }) => [styles.input, pressed && styles.pressed]}
+      <KeyboardViewport onScrollBy={onScrollBy} getViewport={getViewport}>
+        <View style={[styles.backdrop, insets.backdrop]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close transition editor"
+            onPress={requestClose}
+            style={StyleSheet.absoluteFill}
+          />
+          <View accessibilityViewIsModal style={[styles.sheet, insets.sheet]}>
+            <ScrollView
+              ref={attach}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              keyboardShouldPersistTaps="handled"
+              contentInsetAdjustmentBehavior="never"
+              contentContainerStyle={styles.content}
             >
-              <Text style={styles.value}>
-                {form.time
-                  ? formatTime(parseTime(form.time)!)
-                  : "Choose a time"}
-              </Text>
-            </Pressable>
-            {picker ? (
-              <PlanPickerDialog
-                mode="time"
-                value={form.time || "12:00"}
-                onDismiss={() => setPicker(false)}
-                onConfirm={(time) => {
-                  patch({ time });
-                  setPicker(false);
-                }}
-              />
-            ) : null}
-            <Text style={styles.label}>Repeat</Text>
-            {repeats.map((option) => {
-              const selected = repeatName(form.weekdays) === option.label;
-              return (
-                <Pressable
-                  key={option.label}
-                  accessibilityRole="radio"
-                  accessibilityLabel={option.label}
-                  accessibilityState={{ checked: selected, disabled: busy }}
-                  aria-checked={selected}
+              <View style={styles.header}>
+                <Heading>{initial ? "Edit reminder" : "Add reminder"}</Heading>
+                <TextAction
+                  label="Close"
+                  onPress={requestClose}
                   disabled={busy}
-                  onPress={() => patch({ weekdays: option.days })}
-                  style={({ pressed }) => [
-                    styles.option,
-                    selected && styles.selected,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.value}>
-                    {selected ? "✓ " : ""}
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            {form.weekdays.length > 0 &&
-            !repeats.some(
-              (option) => option.label === repeatName(form.weekdays),
-            ) ? (
-              <Body>Current days: {repeatName(form.weekdays)}</Body>
-            ) : null}
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel="Enabled"
-              accessibilityState={{ checked: form.enabled, disabled: busy }}
-              disabled={busy}
-              onPress={() => patch({ enabled: !form.enabled })}
-              style={styles.header}
-            >
-              <Text style={styles.label}>Enabled</Text>
-              <View
-                pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Switch
-                  accessible={false}
-                  value={form.enabled}
-                  trackColor={{ true: colors.action, false: colors.border }}
                 />
               </View>
-            </Pressable>
-            {initial?.reminderReviewRequired ? (
-              <>
-                <Body>Imported reminders stay off until reviewed.</Body>
-                <TextAction
-                  label={
-                    reviewConfirmed ? "Keep reminder off" : "Resume reminder"
-                  }
-                  disabled={busy}
-                  onPress={() => setReviewConfirmed(!reviewConfirmed)}
+              <Text style={styles.label}>Label</Text>
+              <TextInput
+                accessibilityLabel="Label"
+                value={form.label}
+                maxLength={45}
+                editable={!busy}
+                onChangeText={(label) => patch({ label })}
+                placeholder="For example, after work"
+                placeholderTextColor={colors.muted}
+                style={styles.input}
+              />
+              <Text style={styles.label}>Time</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Time"
+                accessibilityValue={{
+                  text: form.time
+                    ? formatTime(parseTime(form.time)!)
+                    : "Choose a time",
+                }}
+                disabled={busy}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPicker(true);
+                }}
+                style={({ pressed }) => [
+                  styles.input,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.value}>
+                  {form.time
+                    ? formatTime(parseTime(form.time)!)
+                    : "Choose a time"}
+                </Text>
+              </Pressable>
+              {picker ? (
+                <PlanPickerDialog
+                  mode="time"
+                  value={form.time || "12:00"}
+                  onDismiss={() => setPicker(false)}
+                  onConfirm={(time) => {
+                    patch({ time });
+                    setPicker(false);
+                  }}
                 />
-              </>
-            ) : null}
-            {error ? (
-              <Body accessibilityLiveRegion="polite">{error}</Body>
-            ) : null}
-            {confirm === "discard" ? (
-              <Card>
-                <Body>Discard your changes?</Body>
-                <ActionButton label="Discard changes" onPress={close} />
-                <TextAction
-                  label="Keep editing"
-                  onPress={() => setConfirm(null)}
-                />
-              </Card>
-            ) : confirm === "remove" ? (
-              <Card>
-                <Body>
-                  Remove this reminder? Saved capacity entries stay intact.
-                </Body>
-                <ActionButton
-                  label="Confirm removal"
-                  onPress={() => void deleteReminder()}
-                  disabled={busy}
-                />
-                <TextAction
-                  label="Cancel removal"
-                  onPress={() => setConfirm(null)}
-                  disabled={busy}
-                />
-              </Card>
-            ) : (
-              <>
-                <ActionButton
-                  label={busy ? "Saving…" : "Save reminder"}
-                  onPress={() => void submit()}
-                  disabled={busy}
-                />
-                {existing ? (
+              ) : null}
+              <Text style={styles.label}>Repeat</Text>
+              {repeats.map((option) => {
+                const selected = repeatName(form.weekdays) === option.label;
+                return (
+                  <Pressable
+                    key={option.label}
+                    accessibilityRole="radio"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ checked: selected, disabled: busy }}
+                    aria-checked={selected}
+                    disabled={busy}
+                    onPress={() => patch({ weekdays: option.days })}
+                    style={({ pressed }) => [
+                      styles.option,
+                      selected && styles.selected,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.value}>
+                      {selected ? "✓ " : ""}
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {form.weekdays.length > 0 &&
+              !repeats.some(
+                (option) => option.label === repeatName(form.weekdays),
+              ) ? (
+                <Body>Current days: {repeatName(form.weekdays)}</Body>
+              ) : null}
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Enabled"
+                accessibilityState={{ checked: form.enabled, disabled: busy }}
+                disabled={busy}
+                onPress={() => patch({ enabled: !form.enabled })}
+                style={styles.header}
+              >
+                <Text style={styles.label}>Enabled</Text>
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Switch
+                    accessible={false}
+                    value={form.enabled}
+                    trackColor={{ true: colors.action, false: colors.border }}
+                  />
+                </View>
+              </Pressable>
+              {initial?.reminderReviewRequired ? (
+                <>
+                  <Body>Imported reminders stay off until reviewed.</Body>
                   <TextAction
-                    label="Remove reminder"
-                    onPress={() => setConfirm("remove")}
+                    label={
+                      reviewConfirmed ? "Keep reminder off" : "Resume reminder"
+                    }
+                    disabled={busy}
+                    onPress={() => setReviewConfirmed(!reviewConfirmed)}
+                  />
+                </>
+              ) : null}
+              {error ? (
+                <Body accessibilityLiveRegion="polite">{error}</Body>
+              ) : null}
+              {confirm === "discard" ? (
+                <Card>
+                  <Body>Discard your changes?</Body>
+                  <ActionButton label="Discard changes" onPress={close} />
+                  <TextAction
+                    label="Keep editing"
+                    onPress={() => setConfirm(null)}
+                  />
+                </Card>
+              ) : confirm === "remove" ? (
+                <Card>
+                  <Body>
+                    Remove this reminder? Saved capacity entries stay intact.
+                  </Body>
+                  <ActionButton
+                    label="Confirm removal"
+                    onPress={() => void deleteReminder()}
                     disabled={busy}
                   />
-                ) : null}
-              </>
-            )}
-          </ScrollView>
+                  <TextAction
+                    label="Cancel removal"
+                    onPress={() => setConfirm(null)}
+                    disabled={busy}
+                  />
+                </Card>
+              ) : (
+                <>
+                  <ActionButton
+                    label={busy ? "Saving…" : "Save reminder"}
+                    onPress={() => void submit()}
+                    disabled={busy}
+                  />
+                  {existing ? (
+                    <TextAction
+                      label="Remove reminder"
+                      onPress={() => setConfirm("remove")}
+                      disabled={busy}
+                    />
+                  ) : null}
+                </>
+              )}
+            </ScrollView>
+          </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
     </Modal>
   );
 }
@@ -421,7 +429,7 @@ export function TransitionRemindersScreen({
       })
       .catch(() => {
         if (active)
-          setError("Transition reminders could not be loaded. Try again.");
+          setError("Capacity reminders could not be loaded. Try again.");
       });
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") setAttempt((n) => n + 1);
@@ -467,7 +475,7 @@ export function TransitionRemindersScreen({
   }
   return (
     <Screen>
-      <Heading>Transition reminders</Heading>
+      <Heading>Capacity reminders</Heading>
       <Body>
         Choose when to pause and notice your capacity. Each reminder is private
         and optional.

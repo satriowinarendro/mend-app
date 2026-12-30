@@ -1,7 +1,6 @@
 import React, { type ReactNode } from "react";
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -10,17 +9,32 @@ import {
   type ViewStyle,
 } from "react-native";
 import { colors, fonts, radius, spacing } from "../theme";
+import { KeyboardScrollView, SafeAreaFrame } from "./layout";
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({
+  children,
+  safeTop = false,
+}: {
+  children: ReactNode;
+  safeTop?: boolean;
+}) {
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
+    <SafeAreaFrame
+      edges={
+        safeTop
+          ? ["top", "left", "right", "bottom"]
+          : ["left", "right", "bottom"]
+      }
       style={styles.screen}
-      contentContainerStyle={styles.content}
     >
-      {children}
-    </ScrollView>
+      <KeyboardScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="never"
+      >
+        {children}
+      </KeyboardScrollView>
+    </SafeAreaFrame>
   );
 }
 

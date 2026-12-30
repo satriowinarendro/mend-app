@@ -13,16 +13,22 @@ export type M1Route =
   | "day"
   | "review"
   | "history"
-  | "restore";
+  | "restore"
+  | "finishSetup";
 export type M1Params = {
   id?: string;
   slot?: number;
+  returnTo?: "finish-setup";
 };
 
 export function useM1Navigation(setupComplete: boolean) {
   const router = useRouter();
   const navigate = useCallback(
     (route: M1Route, params?: M1Params) => {
+      if (route === "finishSetup") {
+        router.dismissTo("/finish-setup");
+        return;
+      }
       if (route === "restore") {
         router.push("/restore");
         return;
@@ -57,6 +63,7 @@ export function useM1Navigation(setupComplete: boolean) {
       const screenParams = {
         screen: route,
         ...(params?.id ? { id: params.id } : {}),
+        ...(params?.returnTo ? { returnTo: params.returnTo } : {}),
         ...(params?.slot !== undefined ? { slot: String(params.slot) } : {}),
       };
       if (setupComplete)

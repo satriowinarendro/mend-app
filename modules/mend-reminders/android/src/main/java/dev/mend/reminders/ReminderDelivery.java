@@ -321,6 +321,16 @@ public final class ReminderDelivery {
   }
 
   public static String schedule(Context context, String reference, long triggerMillis, long expiresMillis) {
+    return schedule(context, reference, triggerMillis, expiresMillis, false);
+  }
+
+  /** Daily slots retain their claim across changes to the requested clock time. */
+  public static String scheduleDaily(Context context, String reference, long triggerMillis, long expiresMillis) {
+    return schedule(context, reference, triggerMillis, expiresMillis, true);
+  }
+
+  private static String schedule(Context context, String reference, long triggerMillis, long expiresMillis,
+      boolean daily) {
     String slot = ReminderSlot.fromReference(reference);
     if (slot == null) return "invalid";
     synchronized (LOCK) {
@@ -371,7 +381,7 @@ public final class ReminderDelivery {
         return "failed";
       }
       long[] consumed = previous == null ? new long[0] : previous.consumedTriggers;
-      if (ReminderHistory.contains(consumed, triggerMillis)) return "consumed";
+      if (ReminderHistory.alreadyConsumed(consumed, triggerMillis, daily)) return "consumed";
       if (consumed.length >= ReminderHistory.MAX_CONSUMED) return "failed";
       if (!new StorageMarker(context).allowsDelivery()) return "failed";
       long wall = System.currentTimeMillis();

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { FormTextInput as TextInput } from "../../components/layout";
 import { Body, TextAction, ActionButton } from "../../components/ui";
 import { colors, fonts, radius, spacing } from "../../theme";
 import { listNoteTags } from "../../storage/noteRepository";

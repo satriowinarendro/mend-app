@@ -521,6 +521,9 @@ it("keeps optional choices through Back and activates only after viewing and sta
     await press(app, "View practice");
     await expectPath(app, "/setup/detail");
     await press(app, "Start this practice");
+    await expectPath(app, "/finish-setup");
+    expect(app.getByText("Finish setup")).toBeTruthy();
+    await press(app, "Continue to Today");
     await expectPath(app, "/today");
     expect(applyM1Command).toHaveBeenCalledTimes(1);
     expect(applyM1Command).toHaveBeenCalledWith({
@@ -534,6 +537,49 @@ it("keeps optional choices through Back and activates only after viewing and sta
     await app.unmount();
   }
 });
+
+it("returns from the existing catalog to optional setup without replacing the main practice", async () => {
+  const main = PRACTICES[0];
+  const extra = PRACTICES[1];
+  jest.mocked(readM1State).mockResolvedValue(state(false));
+  jest
+    .mocked(applyM1Command)
+    .mockResolvedValueOnce({ ...state(true), activeIds: [main.id] })
+    .mockResolvedValueOnce({
+      ...state(true),
+      activeIds: [main.id, extra.id],
+    });
+  const app = await renderRouter("./src/app");
+  try {
+    await expectPath(app, "/setup/discover");
+    await press(app, "Browse all practices");
+    await expectPath(app, "/setup/catalog");
+    await press(app, main.label);
+    await expectPath(app, "/setup/detail");
+    await press(app, "Start this practice");
+    await expectPath(app, "/finish-setup");
+    await waitFor(() => expect(app.getByText(main.label)).toBeTruthy());
+    await press(app, "Add another practice");
+    await expectPath(app, "/catalog");
+    await press(app, extra.label);
+    await expectPath(app, "/detail");
+    await press(app, "Start this practice");
+    await expectPath(app, "/finish-setup");
+    await waitFor(() => expect(app.getByText(extra.label)).toBeTruthy());
+    expect(applyM1Command).toHaveBeenLastCalledWith({
+      type: "setPractices",
+      ids: [main.id, extra.id],
+      confirmed: false,
+      expectedActiveIds: [main.id],
+      discovery: undefined,
+    });
+    await press(app, "Continue to Today");
+    await expectPath(app, "/today");
+    expect(applyM1Command).toHaveBeenCalledTimes(2);
+  } finally {
+    await app.unmount();
+  }
+}, 30000);
 
 it("skips a selected setup draft without saving it", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(false));
@@ -709,6 +755,46 @@ it("shares today's journal between Today and Notes and preserves the origin", as
     await app.unmount();
   }
 });
+
+it("reopens the same Quick check-in from Today and a notification without writing", async () => {
+  const day = localClock(new Date()).day;
+  jest.mocked(readM1State).mockResolvedValue({
+    ...state(true),
+    activeIds: ["decisions.01"],
+  });
+  const entries = installJournalFixtures();
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Quick check-in");
+    await expectPath(app, "/journal/" + day);
+    await waitFor(() => expect(app.getByText("Quick check-in")).toBeTruthy());
+    await press(app, "Close");
+    await press(app, "Done");
+    await expectPath(app, "/today");
+
+    // A validated notification uses this same route and one-shot parameter.
+    await act(async () =>
+      router.push({
+        pathname: "/journal/[day]",
+        params: { day, quickCheckIn: "1" },
+      }),
+    );
+    await expectPath(app, "/journal/" + day);
+    await waitFor(() => expect(app.getByText("Quick check-in")).toBeTruthy());
+    await press(app, "Close");
+    await press(app, "Done");
+    await expectPath(app, "/today");
+    await press(app, "Quick check-in");
+    await expectPath(app, "/journal/" + day);
+    await waitFor(() => expect(app.getByText("Quick check-in")).toBeTruthy());
+    expect(entries.size).toBe(0);
+    expect(applyJournalCommand).not.toHaveBeenCalled();
+    expect(applyCapacityCommand).not.toHaveBeenCalled();
+  } finally {
+    await app.unmount();
+  }
+}, 30000);
 
 it("reads a saved past day, edits its original date and returns to Notes", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(true));

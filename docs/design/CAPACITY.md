@@ -12,7 +12,7 @@ When work ends, someone might want a few seconds to notice how much energy they 
 | Q245 | A tap saves the local date and time in the same daily journal as writing and practice answers. Show the latest moment with its time and offer Undo. |
 | Q246 | Add another moment whenever useful, including the same level twice. Show them in time order. Tap an existing moment to correct or remove just that one. |
 | Q247 | Offer **Add a thought** after every level. Save it as editable journal prose. Skipping leaves the capacity entry intact. No required follow-up question. |
-| Q248 | Settings → Transition reminders lets someone choose a label, local time and repeat days for each optional reminder. Start with none. |
+| Q248 | Settings → Capacity reminders lets someone choose a label, local time and repeat days for each optional reminder. Start with none. |
 | Q249 | Keep these moments in the journal. Show the [single-day chart](DAILY_JOURNAL.md) per Q254 to Q258. Defer multi-day charts, trends, correlations and weekly analysis. No targets or streaks. |
 | Q250 | Show the same concise reminder on the main card and in the compact row below plans. An explicit edit in practice details changes both. |
 | Q251 | Capacity never adjusts eligibility, timing, wording, plan order, deadlines, visibility of pinned notes, permission, recommendations, discovery, prompts or reporting. |
@@ -54,3 +54,5 @@ Further validation requires real users and an Android implementation. In particu
 ## Approved picker styling
 
 See the [picker example](Mend-Capacity-Picker.png) and [component states](DESIGN_SYSTEM.md). Today, the journal’s Log now sheet, transition reminders and corrections share the same icons and order. Q244 to Q262 retain their existing behavior.
+
+Today’s My capacity section opens the same capacity scheduler through Set a capacity reminder or Manage capacity reminders. Finish setup also offers access to this scheduler. The schedules remain private and optional.

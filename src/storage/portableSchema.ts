@@ -61,6 +61,10 @@ export const PORTABLE_SCHEMA = {
     fields: { id: integer(1, 1), setup_complete: bool },
     order: "id",
   },
+  daily_check_in: {
+    fields: { id: integer(1, 1), minute, enabled: bool, revision: rev },
+    order: "id",
+  },
   discovery_preferences: {
     fields: { key: oneOf(...DISCOVERY_KEYS) },
     order: "key",

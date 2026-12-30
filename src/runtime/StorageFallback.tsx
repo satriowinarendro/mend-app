@@ -41,7 +41,7 @@ export function StorageFallback({
     }
   }
   return (
-    <Screen>
+    <Screen safeTop>
       <Heading>Mend</Heading>
       <Body accessibilityLiveRegion="polite">
         {failure || error || "Opening protected storage…"}

@@ -1,16 +1,19 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  FormTextInput as TextInput,
+  KeyboardViewport,
+  useSheetInsets,
+  useSheetScroll,
+} from "../../components/layout";
 import { ActionButton, Body, Heading, TextAction } from "../../components/ui";
 import {
   isReminderOffset,
@@ -146,18 +149,28 @@ export function ReminderPicker({
   const [amount, setAmount] = useState("1");
   const [unit, setUnit] = useState(60);
   const [error, setError] = useState("");
-  const insets = useSafeAreaInsets();
+  const hasCustomDraft = useRef(false);
+  const insets = useSheetInsets();
+  const { attach, onScroll, onScrollBy, getViewport } = useSheetScroll();
 
   function openPicker() {
+    Keyboard.dismiss();
     setCustom(false);
     setError("");
     setOpen(true);
   }
   function select(next: ReminderChoice) {
+    Keyboard.dismiss();
+    hasCustomDraft.current = false;
     onSelect(next);
     setOpen(false);
   }
   function startCustom() {
+    if (hasCustomDraft.current) {
+      setError("");
+      setCustom(true);
+      return;
+    }
     if (choice.kind === "relative" && choice.minutes > 0) {
       const selectedUnit = [...units]
         .reverse()
@@ -168,6 +181,7 @@ export function ReminderPicker({
       setUnit(60);
       setAmount("1");
     }
+    hasCustomDraft.current = true;
     setError("");
     setCustom(true);
   }
@@ -208,135 +222,150 @@ export function ReminderPicker({
         </Text>
       </Pressable>
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         visible={open}
         animationType="slide"
-        onRequestClose={() => (custom ? setCustom(false) : setOpen(false))}
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          if (custom) setCustom(false);
+          else setOpen(false);
+        }}
       >
-        <KeyboardAvoidingView
-          style={styles.backdrop}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close reminder picker"
-            onPress={() => setOpen(false)}
-            style={StyleSheet.absoluteFill}
-          />
-          <View
-            accessibilityViewIsModal
-            style={[
-              styles.sheet,
-              { paddingBottom: Math.max(insets.bottom, spacing.base) },
-            ]}
-          >
-            <View style={styles.handle} accessible={false} />
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentInsetAdjustmentBehavior="automatic"
-              contentContainerStyle={styles.content}
-            >
-              <View style={styles.header}>
-                <Heading>
-                  {custom ? "Custom reminder" : "Plan reminder"}
-                </Heading>
-                <TextAction label="Close" onPress={() => setOpen(false)} />
-              </View>
-              {custom ? (
-                <>
-                  <Body>
-                    Choose how long before the due time to be reminded.
-                  </Body>
-                  <Text style={styles.triggerLabel}>Amount</Text>
-                  <TextInput
-                    accessibilityLabel="Amount"
-                    keyboardType="number-pad"
-                    value={amount}
-                    onChangeText={(value) => {
-                      setAmount(value);
-                      setError("");
+        <KeyboardViewport onScrollBy={onScrollBy} getViewport={getViewport}>
+          <View style={[styles.backdrop, insets.backdrop]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close reminder picker"
+              onPress={() => {
+                Keyboard.dismiss();
+                setOpen(false);
+              }}
+              style={StyleSheet.absoluteFill}
+            />
+            <View accessibilityViewIsModal style={[styles.sheet, insets.sheet]}>
+              <View style={styles.handle} accessible={false} />
+              <ScrollView
+                ref={attach}
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                keyboardShouldPersistTaps="handled"
+                contentInsetAdjustmentBehavior="never"
+                contentContainerStyle={styles.content}
+              >
+                <View style={styles.header}>
+                  <Heading>
+                    {custom ? "Custom reminder" : "Plan reminder"}
+                  </Heading>
+                  <TextAction
+                    label="Close"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setOpen(false);
                     }}
-                    style={styles.input}
                   />
-                  <Text style={styles.triggerLabel}>Unit</Text>
-                  <View style={styles.units}>
-                    {units.map((option) => (
+                </View>
+                {custom ? (
+                  <>
+                    <Body>
+                      Choose how long before the due time to be reminded.
+                    </Body>
+                    <Text style={styles.triggerLabel}>Amount</Text>
+                    <TextInput
+                      accessibilityLabel="Amount"
+                      keyboardType="number-pad"
+                      value={amount}
+                      onChangeText={(value) => {
+                        setAmount(value);
+                        setError("");
+                      }}
+                      style={styles.input}
+                    />
+                    <Text style={styles.triggerLabel}>Unit</Text>
+                    <View style={styles.units}>
+                      {units.map((option) => (
+                        <RadioRow
+                          key={option.label}
+                          label={option.label}
+                          selected={unit === option.minutes}
+                          onPress={() => setUnit(option.minutes)}
+                        />
+                      ))}
+                    </View>
+                    {error ? (
+                      <Body
+                        accessibilityLiveRegion="polite"
+                        style={styles.error}
+                      >
+                        {error}
+                      </Body>
+                    ) : null}
+                    <ActionButton
+                      label="Use custom reminder"
+                      onPress={applyCustom}
+                    />
+                    <TextAction
+                      label="Back to reminders"
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setCustom(false);
+                        setError("");
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Body>
+                      Choose when to be reminded before the plan is due.
+                    </Body>
+                    {!canUseRelative ? (
+                      <Body>
+                        Set a date and due time to choose a reminder before it.
+                      </Body>
+                    ) : null}
+                    <RadioRow
+                      label="No reminder"
+                      selected={choice.kind === "none"}
+                      onPress={() => select({ kind: "none" })}
+                    />
+                    {choice.kind === "legacy" ? (
                       <RadioRow
-                        key={option.label}
+                        label={reminderChoiceLabel(choice)}
+                        selected
+                        onPress={() => select(choice)}
+                      />
+                    ) : null}
+                    {presets.map((option) => (
+                      <RadioRow
+                        key={option.minutes}
                         label={option.label}
-                        selected={unit === option.minutes}
-                        onPress={() => setUnit(option.minutes)}
+                        selected={
+                          choice.kind === "relative" &&
+                          choice.minutes === option.minutes
+                        }
+                        disabled={!canUseRelative}
+                        onPress={() =>
+                          select({ kind: "relative", minutes: option.minutes })
+                        }
                       />
                     ))}
-                  </View>
-                  {error ? (
-                    <Body accessibilityLiveRegion="polite" style={styles.error}>
-                      {error}
-                    </Body>
-                  ) : null}
-                  <ActionButton
-                    label="Use custom reminder"
-                    onPress={applyCustom}
-                  />
-                  <TextAction
-                    label="Back to reminders"
-                    onPress={() => {
-                      setCustom(false);
-                      setError("");
-                    }}
-                  />
-                </>
-              ) : (
-                <>
-                  <Body>
-                    Choose when to be reminded before the plan is due.
-                  </Body>
-                  {!canUseRelative ? (
-                    <Body>
-                      Set a date and due time to choose a reminder before it.
-                    </Body>
-                  ) : null}
-                  <RadioRow
-                    label="No reminder"
-                    selected={choice.kind === "none"}
-                    onPress={() => select({ kind: "none" })}
-                  />
-                  {choice.kind === "legacy" ? (
                     <RadioRow
-                      label={reminderChoiceLabel(choice)}
-                      selected
-                      onPress={() => select(choice)}
-                    />
-                  ) : null}
-                  {presets.map((option) => (
-                    <RadioRow
-                      key={option.minutes}
-                      label={option.label}
-                      selected={
-                        choice.kind === "relative" &&
-                        choice.minutes === option.minutes
+                      label={
+                        customSelected
+                          ? `Custom · ${reminderChoiceLabel(choice)}`
+                          : "Custom"
                       }
+                      selected={customSelected}
                       disabled={!canUseRelative}
-                      onPress={() =>
-                        select({ kind: "relative", minutes: option.minutes })
-                      }
+                      onPress={startCustom}
                     />
-                  ))}
-                  <RadioRow
-                    label={
-                      customSelected
-                        ? `Custom · ${reminderChoiceLabel(choice)}`
-                        : "Custom"
-                    }
-                    selected={customSelected}
-                    disabled={!canUseRelative}
-                    onPress={startCustom}
-                  />
-                </>
-              )}
-            </ScrollView>
+                  </>
+                )}
+              </ScrollView>
+            </View>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardViewport>
       </Modal>
     </>
   );

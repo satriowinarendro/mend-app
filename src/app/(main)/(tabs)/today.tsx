@@ -54,7 +54,14 @@ export default function TodayRoute() {
         capacityMakeId={Crypto.randomUUID}
         refreshKey={refreshKey}
         enabled={focused}
+        openCapacityReminders={() => router.push("/settings/transitions")}
         openJournal={openJournal}
+        openQuickCheckIn={(day) =>
+          router.push({
+            pathname: "/journal/[day]",
+            params: { day, quickCheckIn: "1" },
+          })
+        }
         readNotes={readTodayNotes}
         openNote={openNote}
         openPlan={openPlan}

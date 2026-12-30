@@ -30,6 +30,10 @@ import { TodayNotes } from "./notes/TodayNotes";
 import type { NotePreview } from "../features/notes/types";
 import { TodayCapacity } from "./capacity/TodayCapacity";
 import type { CapacityServices } from "./capacity/capacityServices";
+import {
+  CapacityReminderAction,
+  DailyCheckInAction,
+} from "./settings/DailyCheckInControls";
 
 const landscapes = {
   morning: require("../../docs/design/landscapes/morning.svg"),
@@ -46,6 +50,8 @@ export interface TodayScreenProps extends M1ScreenProps {
   openPlan?: (ref: string) => void;
   openPlans?: (day: string, section?: "open") => void;
   openJournal?: (day: string) => void;
+  openQuickCheckIn?: (day: string) => void;
+  openCapacityReminders?: () => void;
   readNotes?: () => Promise<NotePreview[]>;
   openNote?: (id: string) => void;
   capacityServices?: CapacityServices;
@@ -64,6 +70,8 @@ export function TodayScreen({
   openPlan = noPlanAction,
   openPlans = noPlanAction,
   openJournal,
+  openQuickCheckIn,
+  openCapacityReminders,
   readNotes,
   openNote,
   capacityServices,
@@ -129,6 +137,15 @@ export function TodayScreen({
         openPlans={openPlans}
       />
     ) : null;
+  const practiceActions = openQuickCheckIn ? (
+    <>
+      <Action
+        label="Quick check-in"
+        onPress={() => openQuickCheckIn(clock.day)}
+      />
+      <DailyCheckInAction refreshKey={refreshKey} today />
+    </>
+  ) : null;
   const content = (capacity: React.ReactNode) => (
     <ScrollView
       style={todayStyles.page}
@@ -148,6 +165,12 @@ export function TodayScreen({
         </Text>
       </View>
       {capacity}
+      {openCapacityReminders ? (
+        <CapacityReminderAction
+          open={openCapacityReminders}
+          refreshKey={refreshKey}
+        />
+      ) : null}
       <Text style={styles.label}>{windowLabels[window]}</Text>
       {readPlans && enabled && !value && !failed ? (
         <Copy>Loading plans…</Copy>
@@ -205,6 +228,7 @@ export function TodayScreen({
               label="Open my practices"
               onPress={() => navigate("practices")}
             />
+            {practiceActions}
           </View>
         ) : (
           <View style={styles.card}>
@@ -216,6 +240,7 @@ export function TodayScreen({
                 onPress={() => navigate("practices")}
               />
             </Section>
+            {practiceActions}
             <Image
               source={landscapes[window]}
               contentFit="cover"

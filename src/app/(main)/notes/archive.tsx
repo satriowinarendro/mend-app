@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaFrame } from "../../../components/layout";
 import { StyleSheet } from "react-native";
 import type { NotePreview } from "../../../features/notes/types";
 import { localClock } from "../../../features/today/rules";
@@ -44,7 +44,10 @@ export default function NoteArchiveRoute() {
   const goBack = useCallback(() => router.back(), [router]);
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
+    <SafeAreaFrame
+      edges={["top", "left", "right", "bottom"]}
+      style={styles.root}
+    >
       <NotesBrowser
         archived
         initialSearch={initialSearch}
@@ -53,7 +56,7 @@ export default function NoteArchiveRoute() {
         openJournal={openJournal}
         goBack={goBack}
       />
-    </SafeAreaView>
+    </SafeAreaFrame>
   );
 }
 

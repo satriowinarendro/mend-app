@@ -36,7 +36,10 @@ interface Loaded {
 }
 
 export default function JournalRoute() {
-  const params = useLocalSearchParams<{ day?: string }>();
+  const params = useLocalSearchParams<{
+    day?: string;
+    quickCheckIn?: string;
+  }>();
   const day =
     typeof params.day === "string" && isCalendarDay(params.day)
       ? params.day
@@ -47,6 +50,8 @@ export default function JournalRoute() {
   const clock = localClock(now);
   const screen = useRef<JournalScreenHandle>(null);
   const generation = useRef(0);
+  const consumedQuick = useRef<string | null>(null);
+  const quickRequested = params.quickCheckIn === "1";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -105,6 +110,18 @@ export default function JournalRoute() {
     }, [day, attempt]),
   );
 
+  useEffect(() => {
+    if (!quickRequested) return;
+    // A delayed notification or midnight rollover must never open an old editor.
+    if (!day || day !== clock.day) {
+      router.replace("/today");
+      return;
+    }
+    if (loaded?.day !== day || failed || consumedQuick.current === day) return;
+    consumedQuick.current = day;
+    router.setParams({ quickCheckIn: "" });
+  }, [quickRequested, day, clock.day, loaded?.day, failed, router]);
+
   const refreshNeighbors = useCallback(() => {
     if (!day) return;
     const request = ++generation.current;
@@ -128,7 +145,11 @@ export default function JournalRoute() {
       <Stack.Screen
         options={{ title: "Journal", headerBackButtonMenuEnabled: false }}
       />
-      {!day ? (
+      {quickRequested && day !== clock.day ? (
+        <Screen>
+          <Body>Returning to Today…</Body>
+        </Screen>
+      ) : !day ? (
         <Screen>
           <Heading>Journal unavailable</Heading>
           <Body>This date is unavailable.</Body>
@@ -165,6 +186,7 @@ export default function JournalRoute() {
           ) : null}
           <JournalScreen
             key={day}
+            initialQuickCheckIn={quickRequested && day === clock.day}
             ref={screen}
             day={day}
             today={clock.day}
