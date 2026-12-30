@@ -7,8 +7,9 @@ import React, {
   useRef,
 } from "react";
 import { useRootNavigationState, useRouter } from "expo-router";
+import { localClock } from "../../features/today/rules";
 import { reminderOpenBridge } from "./reminderOpenBridge";
-import { resolveReminderGroup } from "./resolveReminderGroup";
+import { resolveReminderOpen } from "./resolveReminderGroup";
 
 const SessionContext = createContext<(() => string | null) | null>(null);
 
@@ -34,10 +35,10 @@ export function ReminderTapProvider({
     let active = true;
     let work = Promise.resolve();
 
-    async function consume() {
+    async function consume(initial: boolean) {
       let opened: { generation: string } | null = null;
       try {
-        const targets = await resolveReminderGroup(async () => {
+        const { targets, staleDaily } = await resolveReminderOpen(async () => {
           const group = await reminderOpenBridge.consume();
           if (!group || !active || seen.current.has(group.generation))
             return null;
@@ -53,10 +54,14 @@ export function ReminderTapProvider({
         const result = opened as { generation: string } | null;
         if (!active || !result) return;
         if (!targets.length) {
-          router.replace("/today");
+          if (initial || staleDaily) router.replace("/today");
           return;
         }
         if (targets.length === 1 && targets[0].kind === "daily_check_in") {
+          if (targets[0].day !== localClock(new Date()).day) {
+            router.replace("/today");
+            return;
+          }
           router.push({
             pathname: "/journal/[day]",
             params: { day: targets[0].day, quickCheckIn: "1" },
@@ -66,15 +71,15 @@ export function ReminderTapProvider({
         pending.current.push(result.generation);
         router.push("/reminders");
       } catch {
-        if (active && opened) router.replace("/today");
+        if (active && initial && opened) router.replace("/today");
       }
     }
 
-    function enqueue() {
-      work = work.then(() => (active ? consume() : undefined));
+    function enqueue(initial: boolean) {
+      work = work.then(() => (active ? consume(initial) : undefined));
     }
-    const subscription = reminderOpenBridge.subscribe(enqueue);
-    enqueue();
+    const subscription = reminderOpenBridge.subscribe(() => enqueue(false));
+    enqueue(true);
     return () => {
       active = false;
       subscription.remove();

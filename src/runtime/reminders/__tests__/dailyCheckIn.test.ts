@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { withProtectedDatabase } from "../../../storage/database";
 import { migrateDatabase } from "../../../storage/migrations";
 import { applyM1Command } from "../../../storage/m1Repository";
+import { createPlan } from "../../../storage/planRepository";
 import { saveTransitionReminder } from "../../../storage/transitionReminderRepository";
 import { createTestDatabase } from "../../../storage/__tests__/sqliteTestAdapter";
 import {
@@ -18,7 +19,10 @@ import {
   settleDailyCheckInSave,
 } from "../dailyCheckIn";
 import { reconcileReminders } from "../reminderCoordinator";
-import { resolveReminderGroup } from "../resolveReminderGroup";
+import {
+  resolveReminderGroup,
+  resolveReminderOpen,
+} from "../resolveReminderGroup";
 
 jest.mock("../../../storage/database", () => ({
   withProtectedDatabase: jest.fn(),
@@ -304,6 +308,70 @@ it("F09/F11: protected taps resolve only the current eligible day and never writ
   expect(await resolve()).toEqual([]);
   jest.setSystemTime(new Date(2026, 11, 22, 0));
   expect(await resolve()).toEqual([]);
+  expect(fixture.native.prepare("SELECT count(*) n FROM notes").get()).toEqual({
+    n: 0,
+  });
+});
+
+it("F09/F11: identifies stale daily slots after midnight or disabling without classifying unknown slots", async () => {
+  await selectPractice();
+  await saveDailyCheckIn({ enabled: true, minute: 1080 });
+  const ref = todayRef();
+  const member = memberFor(ref, trigger);
+  const plan = await createPlan(
+    {
+      title: "Fictional plan",
+      day: today,
+      time: 1140,
+      weekdays: [],
+      promise: false,
+      reminderTime: 1080,
+    },
+    "daily-mixed",
+    undefined,
+    true,
+  );
+  jest.setSystemTime(trigger + 60_000);
+  expect(await resolveReminderOpen(async () => [member])).toMatchObject({
+    targets: [{ kind: "daily_check_in", day: today }],
+    staleDaily: false,
+  });
+  // A prior or following local date can differ from the trigger's UTC date.
+  const adjacentDay = new Date(trigger + 86_400_000).toISOString().slice(0, 10);
+  const adjacentRef = ref.slice(0, ref.lastIndexOf("~") + 1) + adjacentDay;
+  expect(
+    await resolveReminderOpen(async () => [memberFor(adjacentRef, trigger)]),
+  ).toEqual({ targets: [], staleDaily: true });
+  const mixed = await resolveReminderOpen(async () => [
+    memberFor(adjacentRef, trigger),
+    memberFor(plan.ref, trigger),
+  ]);
+  expect(mixed).toMatchObject({
+    targets: [{ kind: "plan", ref: plan.ref }],
+    staleDaily: false,
+  });
+  jest.setSystemTime(new Date(2026, 11, 22, 0));
+  expect(await resolveReminderOpen(async () => [member])).toEqual({
+    targets: [],
+    staleDaily: true,
+  });
+  await saveDailyCheckIn({ enabled: false, minute: 1080 });
+  expect(await resolveReminderOpen(async () => [member])).toEqual({
+    targets: [],
+    staleDaily: true,
+  });
+  for (const members of [
+    [memberFor("unrelated", trigger)],
+    [{ ...member, slot: "invalid" }],
+    [member, { ...member, trigger: trigger + 1 }],
+    [{ ...member, trigger: Date.now() + 1 }],
+    [],
+  ]) {
+    expect(await resolveReminderOpen(async () => members)).toEqual({
+      targets: [],
+      staleDaily: false,
+    });
+  }
   expect(fixture.native.prepare("SELECT count(*) n FROM notes").get()).toEqual({
     n: 0,
   });

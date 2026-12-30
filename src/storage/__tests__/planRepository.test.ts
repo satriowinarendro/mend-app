@@ -590,6 +590,8 @@ it("F11: V7 legacy command retries and exact intent survive the V8 upgrade", asy
     .prepare("SELECT * FROM applied_plan_commands ORDER BY id")
     .all();
   fixture.native.exec(`
+    DROP TABLE daily_check_in_intents;
+    DROP TABLE daily_check_in;
     DROP TABLE plan_reminder_choices;
     DROP TABLE legacy_context;
     ALTER TABLE plan_versions DROP COLUMN reminder_review_required;
