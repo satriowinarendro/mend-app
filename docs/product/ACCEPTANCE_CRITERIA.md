@@ -7,7 +7,7 @@ Run on an offline release candidate using synthetic records. Each row is a test,
 | F01 | Skip all optional fields and decline alerts | Today offers a next action with no permission loop |
 | F02 | Promote a fourth practice with three active | Ask which active practice to move to saved, retain enabled habits |
 | F03 | A situational cue never occurs | No scheduled failure or invented miss |
-| F04 | Switch from office to home at midday | Update remaining general windows only, keep explicit deadlines |
+| F04 | Open Today across local time windows, on weekdays and weekends | Use one automatic schedule. Capacity stays first, then the due or near plan and eligible practice. Keep explicit deadlines unchanged. Rest today is controlled from Pause reminders. |
 | F05 | Change Enough to Low with a due promise | Keep the reminder and original due item unchanged. Show both moments in the journal |
 | F05b | Request space with a contact reminder pending | Suppress contact nudge, keep neutral record, show private support |
 | F06 | Start converting a care note and cancel | Original note remains alone |

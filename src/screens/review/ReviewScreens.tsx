@@ -8,8 +8,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { FormTextInput as TextInput } from "../../components/layout";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  FormTextInput as TextInput,
+  useSheetInsets,
+} from "../../components/layout";
 import {
   ActionButton,
   Body,
@@ -141,7 +143,7 @@ export function ReviewWeekScreen({
   close: () => void;
 }) {
   const [end, setEnd] = useState(initialEnd ?? today);
-  const insets = useSafeAreaInsets();
+  const insets = useSheetInsets();
   const previousToday = useRef(today);
   useEffect(() => {
     const previous = previousToday.current;
@@ -268,17 +270,10 @@ export function ReviewWeekScreen({
               animationType="slide"
               onRequestClose={() => setSelector(false)}
             >
-              <View style={[styles.backdrop, { paddingTop: insets.top }]}>
+              <View style={[styles.backdrop, insets.backdrop]}>
                 <View
                   accessibilityViewIsModal
-                  style={[
-                    styles.sheet,
-                    {
-                      paddingBottom: Math.max(insets.bottom, spacing.base),
-                      paddingLeft: insets.left,
-                      paddingRight: insets.right,
-                    },
-                  ]}
+                  style={[styles.sheet, insets.sheet]}
                 >
                   <ScrollView
                     contentInsetAdjustmentBehavior="never"
@@ -914,7 +909,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
   },
-  sheetContent: { padding: spacing.base, gap: spacing.sm },
+  sheetContent: { paddingVertical: spacing.base, gap: spacing.sm },
   row: {
     minHeight: 56,
     padding: spacing.base,

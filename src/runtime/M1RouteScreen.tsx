@@ -28,7 +28,7 @@ const titles: Record<keyof typeof screens, string> = {
   catalog: "Browse practices",
   detail: "Practice details",
   pause: "Pause reminders",
-  day: "Change today’s day",
+  day: "Pause reminders",
 };
 
 export function M1RouteScreen({ setup = false }: { setup?: boolean }) {

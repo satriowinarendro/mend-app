@@ -13,7 +13,7 @@ import {
   suggestPractices,
   type SituationKey,
 } from "../features/practices/catalog";
-import { colors, fonts } from "../theme";
+import { colors, fonts, spacing } from "../theme";
 import {
   ErrorText,
   groupLabels,
@@ -378,13 +378,17 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   nav: {
     minHeight: 48,
-    paddingHorizontal: 23,
+    paddingHorizontal: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
   },
   navEnd: { marginLeft: "auto" },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 23, paddingTop: 14, paddingBottom: 25 },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: 14,
+    paddingBottom: 25,
+  },
   title: {
     color: colors.text,
     fontFamily: fonts.heading,

@@ -81,9 +81,9 @@ export function CapacitySheet({
   onSaveThought,
   onRetry,
 }: Props) {
-  const insets = useSheetInsets();
-  const { attach, onScroll, onScrollBy, getViewport } = useSheetScroll();
   const { width } = useWindowDimensions();
+  const insets = useSheetInsets(width <= 359 ? spacing.base : spacing.lg);
+  const { attach, onScroll, onScrollBy, getViewport } = useSheetScroll();
   if (!sheet || !visible) return null;
   const event = "event" in sheet ? sheet.event : null;
   const title =
@@ -126,10 +126,7 @@ export function CapacitySheet({
               ref={attach}
               onScroll={onScroll}
               scrollEventThrottle={16}
-              contentContainerStyle={[
-                styles.content,
-                width <= 359 && styles.compactContent,
-              ]}
+              contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               contentInsetAdjustmentBehavior="never"
             >
@@ -254,8 +251,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     alignSelf: "center",
   },
-  content: { padding: spacing.lg, gap: spacing.base },
-  compactContent: { paddingHorizontal: 14 },
+  content: { paddingVertical: spacing.lg, gap: spacing.base },
   header: {
     flexDirection: "row",
     alignItems: "center",

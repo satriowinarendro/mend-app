@@ -1,11 +1,5 @@
 import { getPractice, Safety, Practice } from "../practices/catalog";
-import {
-  DayChoice,
-  DayType,
-  M1State,
-  PauseScope,
-  Pause,
-} from "../practices/types";
+import { DayChoice, M1State, PauseScope, Pause } from "../practices/types";
 
 export interface LocalClock {
   day: string;
@@ -58,12 +52,6 @@ export function safetyForState(state: M1State, now: Date): Safety {
     : { ...safety, rest: true };
 }
 
-export function dayTypeFor(now: Date, choice: DayChoice | null): DayType {
-  const clock = localClock(now);
-  if (choice?.day === clock.day && choice.dayType) return choice.dayType;
-  return clock.weekday === 0 || clock.weekday === 6 ? "home" : "office";
-}
-
 export type WindowName = "morning" | "lunch" | "afterWork" | "evening";
 export interface RoutineWindow {
   name: WindowName;
@@ -78,30 +66,8 @@ export const DEFAULT_WINDOWS: readonly RoutineWindow[] = [
   { name: "evening", start: 21 * 60 },
 ];
 
-// Draft home-day starts. Overrides affect general windows for this date only.
-const HOME_WINDOWS: readonly RoutineWindow[] = [
-  { name: "morning", start: 8 * 60 },
-  { name: "lunch", start: 13 * 60 },
-  { name: "afterWork", start: 17 * 60 },
-  { name: "evening", start: 21 * 60 },
-];
-
-export function windowsForDay(
-  now: Date,
-  choice: DayChoice | null,
-): readonly RoutineWindow[] {
-  return dayTypeFor(now, choice) === "home" ? HOME_WINDOWS : DEFAULT_WINDOWS;
-}
-
-export function remainingWindows(
-  now: Date,
-  choice: DayChoice | null,
-): RoutineWindow[] {
-  return windowsForDay(now, choice).filter(
-    (window) => window.start > localClock(now).minute,
-  );
-}
-
+// One automatic local schedule applies to every day. Legacy day choices remain
+// stored for history and backup compatibility, and only rest affects safety.
 export function windowAt(
   minute: number,
   windows: readonly RoutineWindow[] = DEFAULT_WINDOWS,

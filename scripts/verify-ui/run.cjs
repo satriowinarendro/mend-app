@@ -15,6 +15,9 @@ const { checkSettings } = require("./settings-checks.cjs");
 const { checkPrivacy } = require("./privacy-checks.cjs");
 const { checkOnboarding } = require("./onboarding-checks.cjs");
 const { checkDailyUse } = require("./daily-use-checks.cjs");
+const { checkLock } = require("./lock-checks.cjs");
+const { checkSheetGutters } = require("./sheet-gutters-checks.cjs");
+const { checkTodayPolish } = require("./today-polish-checks.cjs");
 const {
   checkReminderDestinations,
 } = require("./reminder-destination-checks.cjs");
@@ -74,12 +77,24 @@ async function buildHarness() {
     bundle: true,
     write: false,
     platform: "browser",
-    loader: { ".svg": "dataurl" },
+    loader: { ".svg": "dataurl", ".png": "dataurl" },
     define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" },
     plugins: [
       {
         name: "browser-only-adapters",
         setup(build) {
+          build.onResolve({ filter: /^expo-local-authentication$/ }, (args) =>
+            args.importer.endsWith("AppLock.tsx")
+              ? { path: path.join(__dirname, "lock-auth.js") }
+              : undefined,
+          );
+          build.onResolve(
+            { filter: /\.\.\/storage\/(backupFile|database)$/ },
+            (args) =>
+              args.importer.endsWith("AppLock.tsx")
+                ? { path: path.join(__dirname, "lock-storage.js") }
+                : undefined,
+          );
           build.onResolve(
             { filter: /\/runtime\/reminders\/dailyCheckIn$/ },
             () => ({
@@ -365,9 +380,12 @@ async function checkInteractions(page, origin) {
 async function checkTodayPlans(page, origin) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/?screen=busy&scale=1&evidence=1");
-  const hero = page.getByRole("heading", { name: /7:00.*4 plans/ });
+  const hero = page.getByRole("heading", {
+    name: "Ask about the appointment",
+    exact: true,
+  });
   await waitForRender(page, hero);
-  const first = page.getByRole("button", { name: /Ask about the appointment/ });
+  const first = page.getByRole("button", { name: "Open plan", exact: true });
   const second = page.getByRole("button", { name: /Prep tomorrow/ });
   await first.waitFor();
   await second.waitFor();
@@ -400,7 +418,9 @@ async function checkTodayPlans(page, origin) {
     .getByRole("heading", { name: "Ask about the appointment", exact: true })
     .waitFor();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByRole("heading", { name: /7:00.*4 plans/ }).waitFor();
+  await page
+    .getByRole("heading", { name: "Ask about the appointment", exact: true })
+    .waitFor();
   await page.getByRole("button", { name: /View all 4 plans/ }).click();
   await page.getByRole("heading", { name: "Plans", exact: true }).waitFor();
   await page.getByRole("button", { name: /Water the plants/ }).waitFor();
@@ -454,7 +474,10 @@ async function checkTodayPlans(page, origin) {
   await page.goto(origin + "/?screen=busy&scale=1.4&evidence=1");
   await waitForRender(
     page,
-    page.getByRole("heading", { name: /7:00.*4 plans/ }),
+    page.getByRole("heading", {
+      name: "Ask about the appointment",
+      exact: true,
+    }),
   );
   await page.screenshot({
     path: path.join(output, "evidence-today-large-text.png"),
@@ -499,12 +522,16 @@ async function checkTodayPlans(page, origin) {
     .waitFor();
 }
 
-// The art sits below the content. Check the actual solid surface contrast
-// and its separation from the image in the browser adapter.
+// Check the solid surface contrast and separation from the decorative art.
 async function checkArtworkContrast(heading) {
   const result = await heading.evaluate((element) => {
     let hero = element.parentElement;
-    while (hero && !hero.querySelector("img")) hero = hero.parentElement;
+    while (
+      hero &&
+      (!hero.querySelector("img") ||
+        getComputedStyle(hero).backgroundColor === "rgba(0, 0, 0, 0)")
+    )
+      hero = hero.parentElement;
     const image = hero?.querySelector("img");
     if (!hero || !image || !image.complete)
       throw Error("Hero artwork not loaded");
@@ -524,7 +551,11 @@ async function checkArtworkContrast(heading) {
         (Math.min(foreground, background) + 0.05),
       separated:
         element.getBoundingClientRect().bottom <=
-        image.getBoundingClientRect().top,
+          image.getBoundingClientRect().top ||
+        element.getBoundingClientRect().right <=
+          image.getBoundingClientRect().left ||
+        image.getBoundingClientRect().right <=
+          element.getBoundingClientRect().left,
     };
   });
   assert.ok(
@@ -580,6 +611,8 @@ async function main() {
     });
     if (process.argv.includes("--daily-use")) {
       await checkDailyUse(page, origin, output);
+      await checkTodayPolish(page, origin, output);
+      await checkTodayPlans(page, origin);
       assert.deepEqual(errors, [], "Browser errors or external requests");
       return;
     }
@@ -599,6 +632,7 @@ async function main() {
       return;
     }
     if (process.argv.includes("--reminder")) {
+      await checkSheetGutters(page, origin, output);
       await checkPlanPickers(page, origin, output);
       await checkSettings(page, origin, output);
       await checkReminderDestinations(page, origin, output);
@@ -618,6 +652,7 @@ async function main() {
     }
     await checkOnboarding(page, origin, output);
     await checkDailyUse(page, origin, output);
+    await checkTodayPolish(page, origin, output);
     await checkTodayPlans(page, origin);
     for (const [screen, width, height, scale, label] of scenarios) {
       const name = `${screen}-${width}x${height}-${scale}`;
@@ -635,6 +670,8 @@ async function main() {
     await checkPlanPickers(page, origin, output);
     await checkSettings(page, origin, output);
     await checkPrivacy(page, origin, output);
+    await checkLock(page, origin, output);
+    await checkSheetGutters(page, origin, output);
     await checkReminderDestinations(page, origin, output);
     await checkReminders(page, origin, output);
     await checkReview(page, origin, output);
@@ -663,6 +700,13 @@ async function main() {
             "evidence-plans.png",
             "evidence-today-large-text.png",
             "evidence-today-practice.png",
+            ...["practice", "plan"].flatMap((variant) =>
+              ["390-1", "320-1.4"].flatMap((size) => [
+                `evidence-today-${variant}-${size}.png`,
+                `evidence-today-${variant}-card-${size}.png`,
+                `evidence-today-${variant}-reflect-${size}.png`,
+              ]),
+            ),
             "evidence-journal-blank.png",
             "evidence-journal-write-preview.png",
             "evidence-journal-populated.png",
@@ -691,6 +735,8 @@ async function main() {
             "evidence-review-days-320-1.4.png",
             "evidence-app-lock-390-1.png",
             "evidence-app-lock-320-1.4.png",
+            "evidence-lock-390-1.png",
+            "evidence-lock-320-1.4.png",
             "evidence-backup-warning-390-1.png",
             "evidence-backup-warning-320-1.4.png",
             "evidence-backup-preview-390-1.png",

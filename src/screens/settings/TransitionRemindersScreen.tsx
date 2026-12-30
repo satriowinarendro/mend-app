@@ -81,7 +81,7 @@ function TransitionEditor({
   ) => Promise<void>;
   remove: (existing: Existing) => Promise<void>;
 }) {
-  const insets = useSheetInsets();
+  const insets = useSheetInsets(spacing.lg);
   const { attach, onScroll, onScrollBy, getViewport } = useSheetScroll();
   const [baseline] = useState<EditValue>(() =>
     initial
@@ -533,7 +533,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.base,
   },
   content: { gap: spacing.md, paddingBottom: spacing.base },

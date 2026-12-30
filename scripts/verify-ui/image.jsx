@@ -14,7 +14,7 @@ export function Image({
       style={{
         ...style,
         ...(style?.position === "absolute"
-          ? { width: "100%", height: "100%" }
+          ? { width: style.width ?? "100%", height: style.height ?? "100%" }
           : {}),
         objectFit: contentFit,
         objectPosition:

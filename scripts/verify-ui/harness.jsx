@@ -53,6 +53,7 @@ import { BrowserM1Provider } from "./m1-fixture";
 import { BrowserPrivacy, BrowserRestore } from "./privacy-harness";
 import { FinishSetupScreen } from "../../src/screens/settings/FinishSetupScreen";
 import { createSetupHandoff } from "../../src/runtime/SetupHandoff";
+import { BrowserLock } from "./lock-harness";
 
 const query = new URLSearchParams(location.search);
 const screen = query.get("screen") || "setupFind";
@@ -119,11 +120,13 @@ const initial = {
   discovery: [],
   activeIds: ["setupFind", "situations", "suggestions"].includes(screen)
     ? []
-    : query.get("journal") === "1" || query.get("review") === "1"
-      ? ["decisions.01", "listen.01"]
-      : ["busy", "pausedBusy"].includes(screen)
-        ? [contactPractice.id]
-        : privateIds.slice(0, 3),
+    : query.get("todayVariant")
+      ? ["reliable.02"]
+      : query.get("journal") === "1" || query.get("review") === "1"
+        ? ["decisions.01", "listen.01"]
+        : ["busy", "pausedBusy"].includes(screen)
+          ? [contactPractice.id]
+          : privateIds.slice(0, 3),
   savedIds: [],
   contexts: ["busy", "pausedBusy"].includes(screen)
     ? { [contactPractice.id]: { cue: contactCue } }
@@ -161,6 +164,7 @@ const screens = {
   detail: PracticeDetailScreen,
   discover: DiscoveryScreen,
   pause: PauseScreen,
+  day: PauseScreen,
 };
 
 // The browser adapter uses the same shared tab bar and feature routes as the app.
@@ -297,7 +301,13 @@ function Harness() {
   const [setupSituations, setSetupSituations] = useState(
     screen === "suggestions" ? ["invitation"] : [],
   );
-  const [plans, setPlans] = useState(examplePlans);
+  const [plans, setPlans] = useState(() =>
+    query.get("todayVariant") === "practice"
+      ? []
+      : query.get("todayVariant") === "plan"
+        ? [examplePlan("p1", "Pick up groceries", today, 1050)]
+        : examplePlans,
+  );
   const [journal] = useState(() => {
     const fixture = createJournalFixture({
       day: today,
@@ -536,6 +546,15 @@ function Harness() {
           delete pauses[command.scope];
           return { ...previous, pauses };
         }
+        case "setDayChoice":
+          return {
+            ...previous,
+            dayChoice: {
+              day: command.day,
+              dayType: command.dayType,
+              rest: command.rest,
+            },
+          };
         default:
           throw new Error(
             "Unsupported browser fixture command: " + command.type,
@@ -551,7 +570,9 @@ function Harness() {
           {stack.map((entry, index) => {
             const Screen = screens[entry.screen] || SetupPreferencesScreen;
             const body =
-              query.get("evidence") === "1" && index === 0 ? (
+              query.get("evidence") === "1" &&
+              index === 0 &&
+              entry.screen !== "lock" ? (
                 <EvidenceTabs
                   state={state}
                   dispatch={dispatch}
@@ -581,6 +602,8 @@ function Harness() {
                   navigate={navigate}
                   back={back}
                 />
+              ) : entry.screen === "lock" ? (
+                <BrowserLock />
               ) : entry.screen === "reminderDestination" ? (
                 <BrowserReminderDestination
                   capacity={capacityServices}

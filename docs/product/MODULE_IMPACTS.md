@@ -7,7 +7,7 @@ Each row starts with a change. Follow it across to see the affected modules and 
 | Setup completed | Optional preferences, situations or direct selection | Opens Today, starting a practice only after selection | No partner, history or permission required | 3 |
 | Main practice changed | Explicit practice selection | Update the Today cue and reorder eligible suggestions | Existing habits, promises and past logs | 1, 6 |
 | Habit edited | Cue, action, days | Refresh affected future occurrences and alerts | Past outcomes keep their original context | 1 |
-| Day type overridden | Office, home, weekend, custom hours | Recalculate windows and upcoming general prompts | Explicit due times | 1, 2 |
+| Rest today | Pause reminders → Rest today or End rest for today | Update eligible suggestions for the current local day | Explicit due times, private reminders, saved records | 1, 2 |
 | Capacity checked | Timed voluntary journal moment | Update journal date, Notes index and latest time on Today | Practice cues, prompts, pinned notes, plans, schedules and review | 2 |
 | Space or rest selected | User's boundary, optional resume choice | Suppress unsuitable suggestions and notifications, keep private support accessible | Due records remain visible without pressure to contact | 5, 7 |
 | Note saved | Text and optional category | Available in Notes, may prefill a new habit or promise on request | No automatic tasks or analysis of text | 4 |

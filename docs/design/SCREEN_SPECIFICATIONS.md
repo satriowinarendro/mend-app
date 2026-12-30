@@ -8,7 +8,7 @@
 | Routine editor | Select days, time windows, preview habits | Conflicting windows, skip |
 | Settings → Capacity reminders | Add, edit, enable, disable or delete a private schedule with a label, local time and repeat days | Empty by default, permission denied, paused, changed zone or retry |
 | Reminder permission | Explain and opt in from an explicit reminder action. Android owns exact-access settings and notification permission. | Denied, revoked, disabled channel, skip, return from Settings and retry |
-| Today | View intention and due item, act or swap | Empty, all done, absent, paused, storage error |
+| Today | Log capacity, manage reminders, open the next plan or practice, and access Journal and Review my week under Reflect | Empty, all done, absent, paused, stale day, storage error |
 | My capacity · Today and journal | One tap saves a timed moment. Optional thought or Undo. | No entry, multiple entries, edit one or remove one |
 | Plans | See dated groups, promises and repeats | No active habits |
 | Plan editor | Set action, optional time, promise, reminder and recurrence. Show the cue for a habit. Keep smaller practice examples in details. | Disabled day, excessive plan warning, reminder inactive without required access |
@@ -18,7 +18,7 @@
 | Daily journal | Shared dated note and daily dot chart. Today opens for writing. Earlier days open for reading with Edit. Previous and Next skip empty dates. | Empty, autosaving, saved, retry, reopen, previous date, archived |
 | Today · Review my week | Open the dates behind journal answers and plans. Optionally assess the week | With zero records allow a self-assessment or exit |
 | Weekly adjustment | Preview impact and accept | Edit or dismiss |
-| Pause reminders and Help | Pause prompts, leave or access guidance | Remain paused without countdown |
+| Pause reminders and Help | Pause prompts, choose Rest today or end rest, leave or access guidance | Remain paused without countdown, retry a failed save |
 | Settings and lock | Change privacy, routine or notifications | Authentication cancelled, permission revoked |
 | Backup and restore | [Warn and save JSON](../privacy/PRIVACY_REQUIREMENTS.md), or choose, validate, preview and confirm replacement | Unsupported version, malformed file, low space, review imported reminders |
 | Delete all | Review scope and confirm separately | Cancel, interrupted cleanup, clean restart |

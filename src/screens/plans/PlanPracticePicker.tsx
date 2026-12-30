@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSheetInsets } from "../../components/layout";
 import { Heading, TextAction } from "../../components/ui";
 import {
   browsePractices,
@@ -49,7 +49,7 @@ export function PlanPracticePicker({
   onSelect: (id: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
+  const insets = useSheetInsets();
   function close() {
     setOpen(false);
   }
@@ -115,24 +115,14 @@ export function PlanPracticePicker({
         animationType="slide"
         onRequestClose={close}
       >
-        <View style={[styles.backdrop, { paddingTop: insets.top }]}>
+        <View style={[styles.backdrop, insets.backdrop]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close practice picker"
             onPress={close}
             style={StyleSheet.absoluteFill}
           />
-          <View
-            accessibilityViewIsModal
-            style={[
-              styles.sheet,
-              {
-                paddingBottom: Math.max(insets.bottom, spacing.base),
-                paddingLeft: insets.left,
-                paddingRight: insets.right,
-              },
-            ]}
-          >
+          <View accessibilityViewIsModal style={[styles.sheet, insets.sheet]}>
             <ScrollView
               contentInsetAdjustmentBehavior="never"
               contentContainerStyle={styles.content}
@@ -180,7 +170,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
   },
-  content: { padding: spacing.base, gap: spacing.sm },
+  content: { paddingVertical: spacing.base, gap: spacing.sm },
   header: {
     flexDirection: "row",
     alignItems: "center",

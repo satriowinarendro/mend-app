@@ -15,6 +15,7 @@ export function TodayCapacity({
   makeId,
   plansPresent,
   pause,
+  reminderAction,
   renderContent,
 }: {
   day: string;
@@ -24,6 +25,7 @@ export function TodayCapacity({
   makeId: () => string;
   plansPresent: boolean;
   pause: () => void;
+  reminderAction?: React.ReactNode;
   renderContent: (capacity: React.ReactNode) => React.ReactNode;
 }) {
   const [loaded, setLoaded] = useState<{
@@ -88,33 +90,36 @@ export function TodayCapacity({
     <View style={{ flex: 1 }}>
       {renderContent(
         <>
-          <CapacityPicker
-            mode={plansPresent ? "plans" : "today"}
-            onSelect={flow.log}
-            onPause={pause}
-            latest={
-              latest
-                ? {
-                    timeLabel: formatCapacityTime(
-                      latest.recordedAt,
-                      latest.zone,
-                      latest.offsetMinutes,
-                    ),
-                    level: latest.level,
-                  }
-                : undefined
-            }
-            onInspectLatest={
-              latest
-                ? () => flow.open({ kind: "edit", event: latest })
-                : undefined
-            }
-            onAddThought={
-              latest
-                ? () => flow.open({ kind: "thought", event: latest })
-                : undefined
-            }
-          />
+          <View>
+            <CapacityPicker
+              mode={plansPresent ? "plans" : "today"}
+              onSelect={flow.log}
+              onPause={pause}
+              latest={
+                latest
+                  ? {
+                      timeLabel: formatCapacityTime(
+                        latest.recordedAt,
+                        latest.zone,
+                        latest.offsetMinutes,
+                      ),
+                      level: latest.level,
+                    }
+                  : undefined
+              }
+              onInspectLatest={
+                latest
+                  ? () => flow.open({ kind: "edit", event: latest })
+                  : undefined
+              }
+              onAddThought={
+                latest
+                  ? () => flow.open({ kind: "thought", event: latest })
+                  : undefined
+              }
+            />
+            {reminderAction}
+          </View>
           {failed ? (
             <>
               <Body accessibilityLiveRegion="polite">

@@ -34,6 +34,7 @@ import {
 import { spacing } from "../theme";
 import {
   focusedScrollDelta,
+  sheetPadding,
   unhandledEdges,
   type SafeEdge,
 } from "./layoutMath";
@@ -281,7 +282,7 @@ export function KeyboardFlatList<T>({
 
 // Native modals have their own window. Read their insets independently of
 // the screen or tab that opened them.
-export function useSheetInsets() {
+export function useSheetInsets(gutter: number = spacing.base) {
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
   useEffect(() => {
@@ -298,11 +299,7 @@ export function useSheetInsets() {
   }, []);
   return {
     backdrop: { paddingTop: insets.top },
-    sheet: {
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: Math.max(keyboard ? 0 : insets.bottom, spacing.base),
-    },
+    sheet: sheetPadding(insets, gutter, keyboard, spacing.base),
   };
 }
 
