@@ -1,4 +1,8 @@
-import { focusedScrollDelta, unhandledEdges } from "../layoutMath";
+import {
+  focusedScrollDelta,
+  sheetPadding,
+  unhandledEdges,
+} from "../layoutMath";
 
 describe("system inset ownership", () => {
   it("applies each requested edge only once across nested surfaces", () => {
@@ -6,6 +10,37 @@ describe("system inset ownership", () => {
       unhandledEdges(["top", "left", "right", "bottom"], ["top", "left"]),
     ).toEqual(["right", "bottom"]);
     expect(unhandledEdges(["bottom"], ["top", "bottom"])).toEqual([]);
+  });
+
+  it.each([
+    [390, 24],
+    [320, 16],
+  ])("keeps the sheet gutter on a %i dp screen", (width, gutter) => {
+    const padding = sheetPadding(
+      { left: 0, right: 0, bottom: 0 },
+      gutter,
+      false,
+      16,
+    );
+    expect(padding.paddingLeft).toBe(gutter);
+    expect(padding.paddingRight).toBe(gutter);
+    expect(width - padding.paddingLeft - padding.paddingRight).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("adds asymmetric system insets once and drops the bottom inset for the keyboard", () => {
+    const insets = { left: 28, right: 4, bottom: 24 };
+    expect(sheetPadding(insets, 16, false, 16)).toEqual({
+      paddingLeft: 44,
+      paddingRight: 20,
+      paddingBottom: 24,
+    });
+    expect(sheetPadding(insets, 16, true, 16)).toEqual({
+      paddingLeft: 44,
+      paddingRight: 20,
+      paddingBottom: 16,
+    });
   });
 });
 

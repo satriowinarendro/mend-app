@@ -3,7 +3,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { DiscoveryKey, M1Command, M1State } from "../features/practices/types";
 import type { SituationKey } from "../features/practices/catalog";
 import { safetyForState } from "../features/today/rules";
-import { colors, fonts } from "../theme";
+import { colors, fonts, spacing } from "../theme";
 import { ActionButton } from "../components/ui";
 import type { SetupHandoff } from "../runtime/SetupHandoff";
 import { KeyboardScrollView, SafeAreaFrame } from "../components/layout";
@@ -222,7 +222,7 @@ export function safetyFor(state: M1State, now: Date) {
 
 export const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.canvas },
-  content: { padding: 24, gap: 16, paddingBottom: 40 },
+  content: { padding: spacing.lg, gap: spacing.base, paddingBottom: 40 },
   title: { fontSize: 30, fontFamily: fonts.heading, color: colors.text },
   sectionTitle: { fontSize: 20, fontFamily: fonts.strong, color: colors.text },
   copy: {

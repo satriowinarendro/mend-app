@@ -13,16 +13,14 @@ import {
   styles,
 } from "./M1Shared";
 import { PauseScope } from "../features/practices/types";
-import {
-  dayTypeFor,
-  localClock,
-  todayCue,
-  windowAt,
-  windowsForDay,
-  remainingWindows,
-} from "../features/today/rules";
+import { localClock, todayCue, windowAt } from "../features/today/rules";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
-import { colors, fonts, spacing } from "../theme";
+import { colors, fonts, radius, spacing } from "../theme";
+import {
+  TodayCheckInAction,
+  TodayQuietAction,
+  TodayReflect,
+} from "./today/TodayActions";
 import type { TodayPlans } from "../features/plans/types";
 import { projectTodayPlans } from "../features/plans/projection";
 import { TodayPlanHero, TodayPlanSummary } from "./plans/TodayPlans";
@@ -83,14 +81,7 @@ export function TodayScreen({
   const safety = safetyFor(state, now);
   const cue = todayCue(state, now);
   const paused = safety.contactPaused || safety.fullPaused || safety.rest;
-  const window =
-    windowAt(clock.minute, windowsForDay(now, state.dayChoice)) ?? "morning";
-  const windowLabels = {
-    morning: "Morning",
-    lunch: "Lunch",
-    afterWork: "After work",
-    evening: "Evening",
-  };
+  const window = windowAt(clock.minute) ?? "morning";
   const [attempt, setAttempt] = useState(0);
   const requestKey = JSON.stringify([
     clock.day,
@@ -120,7 +111,15 @@ export function TodayScreen({
     };
   }, [enabled, readPlans, clock.day, requestKey]);
   const value = enabled && result?.key === requestKey ? result.value : null;
-  const projection = value ? projectTodayPlans(value, clock.day, now) : null;
+  const projectedPlans = value
+    ? projectTodayPlans(value, clock.day, now)
+    : null;
+  // An Anytime group remains available in the summary while the practice
+  // retains the hero when there is no timed plan.
+  const projection =
+    cue && projectedPlans?.hero?.time === null
+      ? { ...projectedPlans, hero: null, laterPreview: projectedPlans.hero }
+      : projectedPlans;
   const hero = projection?.hero;
   const failed = enabled && failedKey === requestKey;
 
@@ -137,15 +136,24 @@ export function TodayScreen({
         openPlans={openPlans}
       />
     ) : null;
-  const practiceActions = openQuickCheckIn ? (
-    <>
-      <Action
-        label="Quick check-in"
-        onPress={() => openQuickCheckIn(clock.day)}
-      />
-      <DailyCheckInAction refreshKey={refreshKey} today />
-    </>
+  const reminderAction = openCapacityReminders ? (
+    <CapacityReminderAction
+      open={openCapacityReminders}
+      refreshKey={refreshKey}
+      today
+    />
   ) : null;
+  const practiceActions = (
+    <View style={todayStyles.practiceLinks}>
+      <TodayQuietAction
+        label="My practices"
+        onPress={() => navigate("practices")}
+      />
+      {openQuickCheckIn ? (
+        <DailyCheckInAction refreshKey={refreshKey} today />
+      ) : null}
+    </View>
+  );
   const content = (capacity: React.ReactNode) => (
     <ScrollView
       style={todayStyles.page}
@@ -165,13 +173,6 @@ export function TodayScreen({
         </Text>
       </View>
       {capacity}
-      {openCapacityReminders ? (
-        <CapacityReminderAction
-          open={openCapacityReminders}
-          refreshKey={refreshKey}
-        />
-      ) : null}
-      <Text style={styles.label}>{windowLabels[window]}</Text>
       {readPlans && enabled && !value && !failed ? (
         <Copy>Loading plans…</Copy>
       ) : null}
@@ -192,7 +193,6 @@ export function TodayScreen({
           openPlans={openPlans}
         />
       ) : null}
-      {hero ? summary : null}
       {state.calendarDay !== clock.day ? (
         <Section title="My practices">
           <Copy>
@@ -218,38 +218,37 @@ export function TodayScreen({
           </Section>
         </View>
       ) : cue ? (
-        hero ? (
-          <View style={todayStyles.compactCue}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              My practices
-            </Text>
-            <Text style={styles.copy}>{cue.text}</Text>
+        <View style={todayStyles.practiceCard}>
+          <Text accessibilityRole="header" style={todayStyles.practiceName}>
+            {cue.practice.label}
+          </Text>
+          <Text style={hero ? todayStyles.compactCue : styles.cue}>
+            {cue.text}
+          </Text>
+          {openQuickCheckIn ? (
+            <TodayCheckInAction
+              primary={!hero}
+              onPress={() => openQuickCheckIn(clock.day)}
+            />
+          ) : (
             <Action
-              label="Open my practices"
+              primary={!hero}
+              label="My practices"
               onPress={() => navigate("practices")}
             />
-            {practiceActions}
-          </View>
-        ) : (
-          <View style={styles.card}>
-            <Section title={cue.practice.label}>
-              <Text style={styles.cue}>{cue.text}</Text>
-              <Action
-                primary
-                label="My practices"
-                onPress={() => navigate("practices")}
-              />
-            </Section>
-            {practiceActions}
+          )}
+          {openQuickCheckIn ? practiceActions : null}
+          {!hero ? (
             <Image
               source={landscapes[window]}
               contentFit="cover"
+              contentPosition="bottom"
               accessible={false}
               importantForAccessibility="no"
-              style={styles.landscape}
+              style={todayStyles.landscapeBand}
             />
-          </View>
-        )
+          ) : null}
+        </View>
       ) : (
         <View style={styles.card}>
           <Section title="Choose a practice">
@@ -273,14 +272,11 @@ export function TodayScreen({
           </Section>
         </View>
       )}
-      {!hero ? summary : null}
-      {openJournal ? (
-        <Action
-          label="Today’s journal"
-          onPress={() => openJournal(clock.day)}
-        />
-      ) : null}
-      <Action label="Review my week" onPress={() => navigate("review")} />
+      {summary}
+      <TodayReflect
+        openJournal={openJournal ? () => openJournal(clock.day) : undefined}
+        openWeek={() => navigate("review")}
+      />
       {readNotes && openNote ? (
         <TodayNotes
           enabled={enabled}
@@ -290,25 +286,6 @@ export function TodayScreen({
           openNote={openNote}
         />
       ) : null}
-      <Section title="Your day">
-        <Copy>
-          {dayTypeFor(now, state.dayChoice) === "office"
-            ? "Office day"
-            : "Home day"}
-        </Copy>
-        {remainingWindows(now, state.dayChoice).length > 0 ? (
-          <Copy>
-            Later windows:{" "}
-            {remainingWindows(now, state.dayChoice)
-              .map((item) => windowLabels[item.name])
-              .join(", ")}
-          </Copy>
-        ) : null}
-        <Action label="Change today’s day" onPress={() => navigate("day")} />
-        {!capacityServices || !capacityMakeId ? (
-          <Action label="Pause reminders" onPress={() => navigate("pause")} />
-        ) : null}
-      </Section>
     </ScrollView>
   );
   return capacityServices && capacityMakeId ? (
@@ -326,10 +303,16 @@ export function TodayScreen({
           projection.catchUpPending)
       }
       pause={() => navigate("pause")}
+      reminderAction={reminderAction}
       renderContent={content}
     />
   ) : (
-    content(null)
+    content(
+      <View>
+        <Action label="Pause reminders" onPress={() => navigate("pause")} />
+        {reminderAction}
+      </View>,
+    )
   );
 }
 
@@ -348,11 +331,36 @@ const todayStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   date: { color: colors.muted, fontFamily: fonts.strong, fontSize: 16 },
-  compactCue: {
+  practiceCard: {
     gap: spacing.md,
     padding: spacing.base,
     backgroundColor: colors.mint,
-    borderRadius: 16,
+    borderRadius: radius.card,
+    borderCurve: "continuous",
+  },
+  practiceName: {
+    color: colors.action,
+    fontFamily: fonts.strong,
+    fontSize: 16,
+  },
+  compactCue: {
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: 22,
+    lineHeight: 30,
+  },
+  practiceLinks: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    columnGap: spacing.md,
+  },
+  landscapeBand: {
+    width: "100%",
+    height: 64,
+    borderRadius: radius.control,
+    borderCurve: "continuous",
   },
 });
 
@@ -361,6 +369,8 @@ export function PauseScreen({ state, dispatch, back }: M1ScreenProps) {
   const safety = safetyFor(state, now);
   const { busy, error, write } = useWrite(dispatch);
   const [scope, setScope] = useState<PauseScope | null>(null);
+  const clock = localClock(now);
+  const current = state.dayChoice?.day === clock.day ? state.dayChoice : null;
   async function pause(scope: PauseScope) {
     if (await write({ type: "setPause", scope, endsAt: null })) setScope(null);
   }
@@ -410,85 +420,29 @@ export function PauseScreen({ state, dispatch, back }: M1ScreenProps) {
           </Section>
         );
       })}
+      <Section title="Rest today">
+        <Copy>
+          Pause suggestions for the rest of today. Your plans and records stay
+          available. Private reminders can still appear.
+        </Copy>
+        <Action
+          label={safety.rest ? "End rest for today" : "Rest today"}
+          disabled={busy || scope !== null}
+          onPress={() =>
+            void write({
+              type: "setDayChoice",
+              day: clock.day,
+              dayType: current?.dayType ?? null,
+              rest: !safety.rest,
+            })
+          }
+        />
+      </Section>
       <Action label="Done" onPress={back} />
       <ErrorText error={error} />
     </Page>
   );
 }
 
-export function DayScreen({ state, dispatch, back }: M1ScreenProps) {
-  const now = useNow();
-  const clock = localClock(now);
-  const { busy, error, write } = useWrite(dispatch);
-  const current = state.dayChoice?.day === clock.day ? state.dayChoice : null;
-  const windowNames = {
-    morning: "Morning",
-    lunch: "Lunch",
-    afterWork: "After work",
-    evening: "Evening",
-  };
-  function describeWindows(dayType: "office" | "home") {
-    return windowsForDay(now, { day: clock.day, dayType, rest: false })
-      .map((window) => {
-        const hour = Math.floor(window.start / 60);
-        const minute = String(window.start % 60).padStart(2, "0");
-        return `${windowNames[window.name]} ${hour % 12 || 12}:${minute} ${hour < 12 ? "am" : "pm"}`;
-      })
-      .join(" · ");
-  }
-  async function setDay(dayType: "office" | "home" | null, rest: boolean) {
-    if (await write({ type: "setDayChoice", day: clock.day, dayType, rest }))
-      back();
-  }
-  if (state.calendarDay !== clock.day) {
-    return (
-      <Page title="Change today’s day">
-        <Copy>Updating your day. Please try again shortly.</Copy>
-        <Action label="Back" onPress={back} />
-      </Page>
-    );
-  }
-  return (
-    <Page title="Change today’s day">
-      <Copy>
-        This applies to today only. Existing plans and deadlines stay the same.
-      </Copy>
-      <Section title="Day windows">
-        <Copy>Office day: {describeWindows("office")}</Copy>
-        <Copy>Home day: {describeWindows("home")}</Copy>
-      </Section>
-      <Action
-        label="Office day"
-        selected={current?.dayType === "office"}
-        disabled={busy}
-        onPress={() => void setDay("office", current?.rest ?? false)}
-      />
-      <Action
-        label="Home day"
-        selected={current?.dayType === "home"}
-        disabled={busy}
-        onPress={() => void setDay("home", current?.rest ?? false)}
-      />
-      <Action
-        label="Rest today"
-        selected={current?.rest ?? false}
-        disabled={busy}
-        onPress={() => void setDay(current?.dayType ?? null, true)}
-      />
-      {current?.rest && (
-        <Action
-          label="End rest for today"
-          disabled={busy}
-          onPress={() => void setDay(current.dayType, false)}
-        />
-      )}
-      <Action
-        label="Use usual day"
-        disabled={busy}
-        onPress={() => void setDay(null, current?.rest ?? false)}
-      />
-      <Action label="Cancel" onPress={back} />
-      <ErrorText error={error} />
-    </Page>
-  );
-}
+// Existing /day links open the same controls as /pause.
+export const DayScreen = PauseScreen;

@@ -2,6 +2,14 @@
 import React from "react";
 
 const shapes = {
+  edit_note: <path d="M3 5h12M3 10h9M3 15h6m4 3 6-6 3 3-6 6-4 1z" />,
+  calendar_month: (
+    <path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 15h1m3 0h1m3 0h1" />
+  ),
+  notifications_none: (
+    <path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-3 9h18c-1-1-3-2-3-9M10 20a2 2 0 0 0 4 0" />
+  ),
+  checklist: <path d="M3 5h18v16H3zM6 9l2 2 3-4M13 9h5M6 15l2 2 3-4M13 15h5" />,
   tune: <path d="M3 7h5m4 0h9M3 17h9m4 0h5M8 4v6m8 4v6" />,
   calendar_today: (
     <>

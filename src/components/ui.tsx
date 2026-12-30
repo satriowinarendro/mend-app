@@ -70,7 +70,8 @@ export function ActionButton({
   onPress,
   disabled,
   accessibilityHint,
-}: ActionProps) {
+  style,
+}: ActionProps & { style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -80,6 +81,7 @@ export function ActionButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.action,
+        style,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}

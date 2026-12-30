@@ -8,6 +8,7 @@ import type {
 import type { PlanItem } from "../../features/plans/types";
 import { colors, fonts, radius, spacing } from "../../theme";
 import { groupTimeLabel } from "./planPresentation";
+import { TodaySymbol } from "../today/TodayActions";
 
 function planCount(count: number): string {
   return count + (count === 1 ? " plan" : " plans");
@@ -51,18 +52,55 @@ export function TodayPlanHero({
   openPlan,
   openPlans,
 }: PlanActions & { group: PlanGroup; day: string; art: ImageSource }) {
+  const first = group.items[0];
+  if (!first) return null;
   return (
     <View style={styles.hero}>
       <View style={styles.heroContent}>
         <Text style={styles.eyebrow}>Up next</Text>
-        <Text accessibilityRole="header" style={styles.heroHeading}>
-          {groupTimeLabel(group)} · {planCount(group.items.length)}
-        </Text>
-        <View>
-          {group.items.slice(0, 2).map((item) => (
-            <HeroPlan key={item.ref} item={item} openPlan={openPlan} />
-          ))}
+        <View style={styles.heroRow}>
+          <View style={styles.heroDetails}>
+            <Text accessibilityRole="header" style={styles.heroHeading}>
+              {first.title}
+            </Text>
+            <View style={styles.timeRow}>
+              <TodaySymbol name="clock" muted />
+              <Text style={styles.heroTime}>
+                Today · {groupTimeLabel(group)}
+              </Text>
+            </View>
+            {first.promise ? (
+              <Text style={styles.promiseLabel}>Promised</Text>
+            ) : null}
+          </View>
+          <Image
+            source={art}
+            contentFit="cover"
+            contentPosition="bottom"
+            accessible={false}
+            importantForAccessibility="no"
+            style={styles.heroArt}
+          />
         </View>
+        {group.items.length > 1 ? (
+          <View>
+            {group.items.slice(1, 2).map((item) => (
+              <HeroPlan key={item.ref} item={item} openPlan={openPlan} />
+            ))}
+          </View>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open plan"
+          accessibilityHint={first.title}
+          onPress={() => openPlan(first.ref)}
+          style={({ pressed }) => [styles.openPlan, pressed && styles.pressed]}
+        >
+          <Text style={styles.heroActionText}>Open plan</Text>
+          <Text accessible={false} style={styles.heroArrow}>
+            ›
+          </Text>
+        </Pressable>
         {group.items.length > 2 ? (
           <Pressable
             accessibilityRole="button"
@@ -72,20 +110,12 @@ export function TodayPlanHero({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.heroActionText}>
+            <Text style={styles.viewAllText}>
               {"View all " + planCount(group.items.length)} ›
             </Text>
           </Pressable>
         ) : null}
       </View>
-      <Image
-        source={art}
-        contentFit="cover"
-        contentPosition="bottom"
-        accessible={false}
-        importantForAccessibility="no"
-        style={styles.art}
-      />
     </View>
   );
 }
@@ -145,6 +175,7 @@ export function TodayPlanSummary({
         </Pressable>
       ) : null}
       {projection.dayTotal > 0 &&
+      !(projection.dayTotal === 1 && projection.hero?.items.length === 1) &&
       !(
         projection.hero &&
         projection.hero.items.length > 2 &&
@@ -196,13 +227,27 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: "hidden",
   },
-  heroContent: { padding: spacing.lg, gap: spacing.md },
-  art: { width: "100%", height: 96 },
+  heroContent: { padding: spacing.base, gap: spacing.md },
+  heroRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  heroDetails: { flex: 1, gap: spacing.xs },
+  heroArt: { width: 64, height: 64, borderRadius: radius.control },
+  timeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  heroTime: {
+    color: colors.muted,
+    fontFamily: fonts.strong,
+    fontSize: 16,
+    flexShrink: 1,
+  },
+  promiseLabel: { color: colors.clay, fontFamily: fonts.strong, fontSize: 14 },
   eyebrow: {
     color: colors.action,
     fontFamily: fonts.strong,
     fontSize: 14,
-    textTransform: "uppercase",
   },
   heroHeading: {
     color: colors.text,
@@ -232,8 +277,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
     borderRadius: radius.card,
+    backgroundColor: "transparent",
+  },
+  viewAllText: { color: colors.action, fontFamily: fonts.strong, fontSize: 16 },
+  openPlan: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.control,
     backgroundColor: colors.action,
   },
+  heroArrow: { color: colors.onAction, fontSize: 24 },
   heroActionText: {
     color: colors.onAction,
     fontFamily: fonts.strong,

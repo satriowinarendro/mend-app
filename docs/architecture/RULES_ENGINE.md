@@ -1,12 +1,12 @@
 # Deterministic planning
 
-Inputs are the local day, current time window, day override, current preferences, enabled habits, unresolved commitments, explicit tags and bundled content. Output contains due items, a recommended next action, alternatives, explanation codes and desired prompt intents.
+Inputs are the local day, current automatic time window, current preferences, enabled habits, unresolved commitments, explicit tags and bundled content. Output contains due items, a recommended next action, alternatives, explanation codes and desired prompt intents.
 
 1. Apply safety, pause and space boundaries. Suppress contact suggestions and contact alerts when space is requested. Keep a neutral list of due records in the app.
 2. Preserve time-sensitive commitments in due order. A reminder edit does not change a deadline.
 3. Respect an explicit pause. Capacity events only update journal history and its latest display. Never pass them to the rules engine. Use the same eligible practice reminder at every level.
 4. Rank eligible items by main practice, established habits, additional practices and remaining optional ideas. Deduplicate the same action. Resolve ties by saved order then stable ID.
-5. When due or upcoming, lead with the next group of plans, promises first. Keep My practices accessible as a compact row. Suppress any contact cue during a pause. Otherwise select one visible next step. Let the user inspect other eligible actions. Recompute on foreground, day or window change and relevant writes. Never auto-save a permanent adjustment.
+5. Show capacity and its controls first. When due or upcoming, lead with the next group of plans, promises first. Keep My practices accessible as a compact row. Suppress any contact cue during a pause. Otherwise select one visible next step. Let the user inspect other eligible actions. Recompute on foreground, day or window change and relevant writes. Never auto-save a permanent adjustment.
 
 ## Weekly review
 
@@ -15,6 +15,8 @@ On request, read the latest seven local dates. Use the [review rules](../design/
 No free-text analysis, automatic week comparisons, grades or relationship inferences. Capacity and ordinary note tags supply no practice evidence. Limit output to two observations and one optional change. Require a deliberate save before a change takes effect. The lead-time window for upcoming plans remains a prototype decision.
 
 The current review reads one selected practice's saved answers and explicitly linked plan occurrences. Source corrections change the original week's factual view. A personal impression retains its original wording and reference range. Offer a comparison only when the preceding seven dates contain an explicit answer for that practice, or when correcting an existing comparison. Standalone impressions remain available without daily entries. History uses dated ranges and never fills gaps with misses. A timing adjustment requires a deliberate plan edit and save. The prototype's proposed timing suggestion workflow (F10b) is deferred until after personal daily use and feedback.
+
+Today uses the same local window starts every day. Legacy office and home choices remain in stored history and backups. Only the rest flag affects current safety. Rest today and End rest for today are available in Pause reminders and preserve explicit deadlines.
 
 The optional What next actions appear only for the current main practice when it is eligible under the current pause and rest boundaries. Historical facts and voluntary impressions remain accessible while suggestions are paused.
 

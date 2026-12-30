@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginTop: spacing.sm,
   },
-  content: { padding: spacing.base, gap: spacing.sm },
+  content: { paddingVertical: spacing.base, gap: spacing.sm },
   header: {
     flexDirection: "row",
     alignItems: "center",

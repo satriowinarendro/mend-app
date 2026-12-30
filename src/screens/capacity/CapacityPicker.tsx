@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
   },
   compactEdge: { borderRadius: 15 },
-  compactSection: { marginHorizontal: -10 },
+  compactSection: { marginHorizontal: -spacing.sm },
   plansTile: { minHeight: 72, paddingVertical: 8, gap: 4 },
   compactTile: { paddingHorizontal: 0, borderRadius: 15 },
   sheetTile: { minHeight: 96, gap: 9 },

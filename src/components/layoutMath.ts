@@ -1,5 +1,20 @@
 export type SafeEdge = "top" | "right" | "bottom" | "left";
 
+// Sheet content has a design gutter inside each system inset. Keep both
+// contributions here so physical padding cannot override a style shorthand.
+export function sheetPadding(
+  insets: { left: number; right: number; bottom: number },
+  gutter: number,
+  keyboard: boolean,
+  minimumBottom: number,
+) {
+  return {
+    paddingLeft: insets.left + gutter,
+    paddingRight: insets.right + gutter,
+    paddingBottom: Math.max(keyboard ? 0 : insets.bottom, minimumBottom),
+  };
+}
+
 export function unhandledEdges(
   requested: readonly SafeEdge[],
   handled: readonly SafeEdge[],

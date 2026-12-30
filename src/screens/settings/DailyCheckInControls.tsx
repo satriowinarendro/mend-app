@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { AppState, Modal, ScrollView, StyleSheet, View } from "react-native";
+import {
+  AppState,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { TodaySymbol } from "../today/TodayActions";
 import {
   KeyboardViewport,
   useSheetInsets,
@@ -14,7 +23,7 @@ import {
 } from "../../runtime/reminders/dailyCheckIn";
 import { performReminderAction } from "../../runtime/reminders/reminderUi";
 import { listTransitionReminders } from "../../storage/transitionReminderRepository";
-import { colors, radius, spacing } from "../../theme";
+import { colors, fonts, radius, spacing } from "../../theme";
 import { PlanPickerDialog } from "../plans/PlanPickerDialog";
 import { formatTime, inputTime, parseTime } from "../plans/planPresentation";
 
@@ -28,7 +37,7 @@ function DailyEditor({
   initial: DailySetting;
   close: () => void;
 }) {
-  const insets = useSheetInsets();
+  const insets = useSheetInsets(spacing.lg);
   const { attach, onScroll, onScrollBy, getViewport } = useSheetScroll();
   const [minute, setMinute] = useState(initial.minute);
   const [picker, setPicker] = useState(false);
@@ -218,19 +227,36 @@ export function DailyCheckInAction({
       />
     );
   if (!setting) return null;
+  const label =
+    setting.enabled && setting.reviewed
+      ? `${today ? "Daily reminder" : "Edit check-in reminder"} · ${formatTime(setting.minute)}`
+      : "Set check-in reminder";
   return (
     <>
-      <TextAction
-        label={
-          setting.enabled && setting.reviewed
-            ? `${today ? "Daily reminder" : "Edit check-in reminder"} · ${formatTime(setting.minute)}`
-            : "Set check-in reminder"
-        }
-        accessibilityHint={
-          setting.enabled && setting.reviewed ? "Edit reminder" : undefined
-        }
-        onPress={() => setEditing(true)}
-      />
+      {today ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={
+            setting.enabled && setting.reviewed ? "Edit reminder" : undefined
+          }
+          onPress={() => setEditing(true)}
+          style={({ pressed }) => [
+            styles.todayAction,
+            pressed && styles.actionPressed,
+          ]}
+        >
+          <Text style={styles.todayActionText}>{label}</Text>
+        </Pressable>
+      ) : (
+        <TextAction
+          label={label}
+          accessibilityHint={
+            setting.enabled && setting.reviewed ? "Edit reminder" : undefined
+          }
+          onPress={() => setEditing(true)}
+        />
+      )}
       {editing ? (
         <DailyEditor
           initial={setting}
@@ -247,9 +273,11 @@ export function DailyCheckInAction({
 export function CapacityReminderAction({
   open,
   refreshKey = 0,
+  today = false,
 }: {
   open: () => void;
   refreshKey?: number;
+  today?: boolean;
 }) {
   const [hasReminders, setHasReminders] = useState<boolean | null>(null);
   useEffect(() => {
@@ -273,17 +301,48 @@ export function CapacityReminderAction({
       sub.remove();
     };
   }, [refreshKey]);
-  return (
-    <TextAction
-      label={
-        hasReminders ? "Manage capacity reminders" : "Set a capacity reminder"
-      }
+  const label = hasReminders
+    ? "Manage capacity reminders"
+    : "Set a capacity reminder";
+  return today ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={open}
-    />
+      style={({ pressed }) => [
+        styles.todayAction,
+        styles.iconAction,
+        pressed && styles.actionPressed,
+      ]}
+    >
+      <TodaySymbol name="bell" />
+      <Text style={styles.todayActionText}>{label}</Text>
+    </Pressable>
+  ) : (
+    <TextAction label={label} onPress={open} />
   );
 }
 
 const styles = StyleSheet.create({
+  todayAction: {
+    minHeight: 48,
+    justifyContent: "center",
+    paddingVertical: spacing.xs,
+    flexShrink: 1,
+  },
+  iconAction: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  todayActionText: {
+    color: colors.action,
+    fontFamily: fonts.strong,
+    fontSize: 14,
+    flexShrink: 1,
+  },
+  actionPressed: { opacity: 0.75 },
   backdrop: {
     flex: 1,
     justifyContent: "flex-end",
@@ -294,7 +353,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.base,
   },
   content: { gap: spacing.md, paddingBottom: spacing.base },

@@ -1,11 +1,10 @@
 import {
-  dayTypeFor,
   isCalendarDay,
   localClock,
   pauseStatus,
-  remainingWindows,
   todayCue,
   windowAt,
+  DEFAULT_WINDOWS,
 } from "../rules";
 import { M1State } from "../../practices/types";
 
@@ -46,17 +45,19 @@ it("suppresses manual-only and paused Today cues", () => {
   ).toBeNull();
 });
 
-it("F04 changes only today's general windows and wraps at midnight", () => {
-  const now = new Date(2026, 11, 23, 14);
-  const day = localClock(now).day;
-  const choice = { day, dayType: "home" as const, rest: false };
-  expect(dayTypeFor(now, null)).toBe("office");
-  expect(dayTypeFor(now, choice)).toBe("home");
-  expect(remainingWindows(now, choice)[0].start).toBe(17 * 60);
-  expect(remainingWindows(now, null)[0].start).toBe(18 * 60);
-  expect(dayTypeFor(new Date(2026, 11, 24, 14), choice)).toBe("office");
+it("F04 uses one automatic local schedule and wraps at midnight", () => {
+  expect(DEFAULT_WINDOWS.map((window) => window.start)).toEqual([
+    7 * 60,
+    12 * 60 + 30,
+    18 * 60,
+    21 * 60,
+  ]);
   expect(windowAt(0)).toBe("evening");
+  expect(windowAt(7 * 60 - 1)).toBe("evening");
   expect(windowAt(7 * 60)).toBe("morning");
+  expect(windowAt(12 * 60 + 30)).toBe("lunch");
+  expect(windowAt(18 * 60)).toBe("afterWork");
+  expect(windowAt(21 * 60)).toBe("evening");
   expect(windowAt(1440)).toBeNull();
   expect(isCalendarDay("2026-02-30")).toBe(false);
 });

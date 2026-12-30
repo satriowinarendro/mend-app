@@ -8,6 +8,7 @@ import React, {
 import { AppState, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { ActionButton, Body, Heading, Screen } from "../components/ui";
+import { LockScreen } from "../screens/lock/LockScreen";
 import { storageNative } from "../storage/backupFile";
 import { resumeInterruptedDeletion } from "../storage/database";
 import {
@@ -135,16 +136,11 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     <>
       {showPrivate ? <View style={{ flex: 1 }}>{children}</View> : null}
       {!showPrivate ? (
-        <Screen safeTop>
-          <Heading>Mend is locked</Heading>
-          <Body>Use your device authentication to open Mend.</Body>
-          {error ? <Body accessibilityLiveRegion="polite">{error}</Body> : null}
-          <ActionButton
-            label="Unlock Mend"
-            disabled={busy || !session.foreground}
-            onPress={() => void unlock()}
-          />
-        </Screen>
+        <LockScreen
+          error={error}
+          disabled={busy || !session.foreground}
+          onUnlock={() => void unlock()}
+        />
       ) : null}
     </>
   );
