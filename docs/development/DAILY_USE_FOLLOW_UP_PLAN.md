@@ -79,7 +79,8 @@ Inspect individual exceptions after correcting shared layouts.
   Reuse existing permission, exact scheduling and generic notification handling.
 - [ ] R02 · The Today entry point and an eligible notification open the same
   current-day Journal Quick check-in. Resolve protected records only after the
-  access gate. A stale or ineligible notification opens Today without a write.
+  access gate. A stale cold open or identifiable stale daily slot opens Today
+  without a write. An unidentifiable stale warm open preserves the current route.
 - [ ] R03 · Notification title, body and delivery payloads contain no practice,
   journal or contact content. Opening or dismissing never writes an answer.
   Save only after an explicit answer and preserve existing correction behavior.

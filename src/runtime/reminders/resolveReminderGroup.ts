@@ -1,6 +1,10 @@
 import * as Crypto from "expo-crypto";
 import type { SQLiteDatabase } from "expo-sqlite";
-import { localPlanInstant, planWeekday } from "../../features/plans/rules";
+import {
+  addPlanDays,
+  localPlanInstant,
+  planWeekday,
+} from "../../features/plans/rules";
 import { occurrenceReminderIntent } from "../../features/reminders/planReminder";
 import { localClock } from "../../features/today/rules";
 import {
@@ -76,6 +80,73 @@ async function slotFor(ref: string): Promise<string> {
   return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, ref);
 }
 
+function readSlots(
+  members: readonly OpenReminderMember[],
+  now: number,
+): Map<string, number> | null {
+  if (!Array.isArray(members) || !members.length || members.length > 2000)
+    return null;
+  const slots = new Map<string, number>();
+  for (const member of members) {
+    if (
+      !member ||
+      typeof member.slot !== "string" ||
+      !/^[0-9a-f]{64}$/.test(member.slot) ||
+      !Number.isSafeInteger(member.trigger) ||
+      member.trigger < 0 ||
+      member.trigger > now
+    )
+      return null;
+    const prior = slots.get(member.slot);
+    if (prior !== undefined && prior !== member.trigger) return null;
+    slots.set(member.slot, member.trigger);
+  }
+  return slots;
+}
+
+/**
+ * Resolve an open and identify an otherwise stale daily reminder when its
+ * opaque slot still matches the protected schedule. Unknown slots stay unknown.
+ */
+export function resolveReminderOpen(
+  resolveNativeMembers: () => Promise<readonly OpenReminderMember[] | null>,
+): Promise<{ targets: ReminderGroupTarget[]; staleDaily: boolean }> {
+  return withProtectedDatabase(async (db) => {
+    const members = await resolveNativeMembers();
+    if (!members) return { targets: [], staleDaily: false };
+    const targets = await resolveReminderGroupInQueue(db, members);
+    if (targets.length) return { targets, staleDaily: false };
+
+    const slots = readSlots(members, Date.now());
+    if (!slots) return { targets, staleDaily: false };
+    const schedule = await db.getFirstAsync<{ slot_id: string }>(
+      "SELECT slot_id FROM daily_check_in WHERE id = 1",
+    );
+    if (!schedule) return { targets, staleDaily: false };
+
+    // The original local date is within one day of the trigger's UTC date,
+    // even if the device has since changed time zones. Check the hash only.
+    const candidates = new Map<string, Set<number>>();
+    for (const trigger of new Set(slots.values())) {
+      const day = new Date(trigger).toISOString().slice(0, 10);
+      for (const offset of [-1, 0, 1]) {
+        const candidate = addPlanDays(day, offset);
+        const triggers = candidates.get(candidate) ?? new Set<number>();
+        triggers.add(trigger);
+        candidates.set(candidate, triggers);
+      }
+    }
+    for (const [day, triggers] of candidates) {
+      const trigger = slots.get(
+        await slotFor(dailyCheckInRef(schedule.slot_id, day)),
+      );
+      if (trigger !== undefined && triggers.has(trigger))
+        return { targets, staleDaily: true };
+    }
+    return { targets, staleDaily: false };
+  });
+}
+
 /**
  * Resolve only after setup and the protected access gate have succeeded.
  * This function is read-only. A stale or unavailable member is discarded.
@@ -97,24 +168,9 @@ export async function resolveReminderGroupInQueue(
   db: SQLiteDatabase,
   members: readonly OpenReminderMember[],
 ): Promise<ReminderGroupTarget[]> {
-  if (!Array.isArray(members) || !members.length || members.length > 2000)
-    return [];
   const now = Date.now();
-  const slots = new Map<string, number>();
-  for (const member of members) {
-    if (
-      !member ||
-      typeof member.slot !== "string" ||
-      !/^[0-9a-f]{64}$/.test(member.slot) ||
-      !Number.isSafeInteger(member.trigger) ||
-      member.trigger < 0 ||
-      member.trigger > now
-    )
-      return [];
-    const prior = slots.get(member.slot);
-    if (prior !== undefined && prior !== member.trigger) return [];
-    slots.set(member.slot, member.trigger);
-  }
+  const slots = readSlots(members, now);
+  if (!slots) return [];
   const caps = await reminders.capabilities();
   if (!caps.exactAlarms || caps.notifications !== "available") return [];
   const triggers = [...new Set(slots.values())];

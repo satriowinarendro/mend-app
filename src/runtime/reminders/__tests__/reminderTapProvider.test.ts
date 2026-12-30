@@ -2,7 +2,7 @@ import React from "react";
 import { render, waitFor } from "@testing-library/react-native";
 import { ReminderTapProvider } from "../ReminderTapProvider";
 import { reminderOpenBridge } from "../reminderOpenBridge";
-import { resolveReminderGroup } from "../resolveReminderGroup";
+import { resolveReminderOpen } from "../resolveReminderGroup";
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock("expo-router", () => ({
@@ -17,7 +17,7 @@ jest.mock("../reminderOpenBridge", () => ({
   },
 }));
 jest.mock("../resolveReminderGroup", () => ({
-  resolveReminderGroup: jest.fn(),
+  resolveReminderOpen: jest.fn(),
 }));
 
 const group = {
@@ -37,9 +37,10 @@ beforeEach(() => {
   jest
     .mocked(reminderOpenBridge.subscribe)
     .mockReturnValue({ remove: jest.fn() });
-  jest
-    .mocked(resolveReminderGroup)
-    .mockImplementation(async (read) => ((await read()) ? [target] : []));
+  jest.mocked(resolveReminderOpen).mockImplementation(async (read) => ({
+    targets: (await read()) ? [target] : [],
+    staleDaily: false,
+  }));
 });
 
 it("F11: waits for protected setup, consumes once and ignores duplicate opens", async () => {
@@ -75,9 +76,9 @@ it("F11: stale cold opens go to Today and stale warm opens preserve the current 
       ...group,
       generation: "generation-2",
     });
-  jest.mocked(resolveReminderGroup).mockImplementation(async (read) => {
+  jest.mocked(resolveReminderOpen).mockImplementation(async (read) => {
     await read();
-    return [];
+    return { targets: [], staleDaily: false };
   });
   await render(
     React.createElement(ReminderTapProvider, { enabled: true }, null),
@@ -90,5 +91,53 @@ it("F11: stale cold opens go to Today and stale warm opens preserve the current 
     expect(reminderOpenBridge.consume).toHaveBeenCalledTimes(2),
   );
   expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+it("F09 / F11: an identifiable stale daily warm open goes to Today", async () => {
+  jest
+    .mocked(reminderOpenBridge.consume)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce(group);
+  jest.mocked(resolveReminderOpen).mockImplementation(async (read) => {
+    const opened = await read();
+    return { targets: [], staleDaily: !!opened };
+  });
+  await render(
+    React.createElement(ReminderTapProvider, { enabled: true }, null),
+  );
+  await waitFor(() =>
+    expect(reminderOpenBridge.consume).toHaveBeenCalledTimes(1),
+  );
+  jest.mocked(reminderOpenBridge.subscribe).mock.calls[0][0]();
+  await waitFor(() =>
+    expect(mockRouter.replace).toHaveBeenCalledWith("/today"),
+  );
+  expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+it("F09 / F11: a daily target that crosses midnight before navigation goes to Today", async () => {
+  jest.mocked(reminderOpenBridge.consume).mockResolvedValueOnce(group);
+  jest.mocked(resolveReminderOpen).mockImplementation(async (read) => {
+    await read();
+    return {
+      targets: [
+        {
+          kind: "daily_check_in",
+          id: "daily-check-in",
+          day: "1900-01-01",
+          revision: 1,
+          trigger: 10,
+        },
+      ],
+      staleDaily: false,
+    };
+  });
+  await render(
+    React.createElement(ReminderTapProvider, { enabled: true }, null),
+  );
+  await waitFor(() =>
+    expect(mockRouter.replace).toHaveBeenCalledWith("/today"),
+  );
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
