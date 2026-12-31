@@ -69,6 +69,8 @@ Use the approved recommendation and catalog rules above. If several situations a
 
 ## Prototype review
 
+The [Practice first implementation plan](../development/PRACTICE_FIRST_PLAN.md) records the selected direction for My practices, post-setup discovery and the shared catalog.
+
 Test optional discovery, historical browsing and reflective prompts. Verify Personalize suggestions is discoverable in My practices. Keep sensitive selections optional and local. The earlier [history concept](PRACTICE_HISTORY.md) is superseded by the current practice-based history requirements on that page.
 
 ## Q228–229 · Scope of preferences
