@@ -35,6 +35,7 @@ export interface M1ScreenProps {
   navigate: (route: M1Route, params?: M1Params) => void;
   back: () => void;
   params?: M1Params;
+  hasRouteHeader?: boolean;
   setupHandoff?: SetupHandoff;
   setupDiscovery?: DiscoveryKey[];
   setSetupDiscovery?: (keys: DiscoveryKey[]) => void;
@@ -131,7 +132,7 @@ export function useWrite(dispatch: M1ScreenProps["dispatch"]) {
 export function Page({
   title,
   children,
-}: React.PropsWithChildren<{ title: string }>) {
+}: React.PropsWithChildren<{ title?: string }>) {
   return (
     <SafeAreaFrame edges={["left", "right", "bottom"]} style={styles.page}>
       <KeyboardScrollView
@@ -139,9 +140,11 @@ export function Page({
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="never"
       >
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
+        {title ? (
+          <Text accessibilityRole="header" style={styles.title}>
+            {title}
+          </Text>
+        ) : null}
         {children}
       </KeyboardScrollView>
     </SafeAreaFrame>
@@ -245,6 +248,63 @@ export const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.mint,
   },
+  practiceTitle: {
+    color: colors.text,
+    fontFamily: fonts.strong,
+    fontSize: 20,
+    lineHeight: 28,
+  },
+  practiceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  practiceRowStacked: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 0,
+  },
+  practiceRowView: {
+    flex: 1,
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+  practiceRowViewStacked: {
+    flex: 0,
+    width: "100%",
+  },
+  practiceRowText: {
+    color: colors.text,
+    fontFamily: fonts.strong,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  manageAction: {
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: "center",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.sm,
+    backgroundColor: "transparent",
+  },
+  manageActionStacked: {
+    alignSelf: "flex-start",
+  },
+  manageActionMain: {
+    alignSelf: "flex-start",
+  },
+  manageActionText: {
+    color: colors.action,
+    fontSize: 16,
+    fontFamily: fonts.strong,
+  },
+  discoveryActions: { gap: spacing.sm },
   action: {
     minHeight: 48,
     justifyContent: "center",

@@ -22,6 +22,7 @@ const {
   checkReminderDestinations,
 } = require("./reminder-destination-checks.cjs");
 const { choosePlanTime, checkPlanPickers } = require("./picker-checks.cjs");
+const { checkPracticeFirst } = require("./practice-checks.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const output = process.env.MEND_UI_OUTPUT_DIR
@@ -204,11 +205,15 @@ const scenarios = [
   ["suggestions", 320, 640, 1.4, "View practice"],
   ["today", 390, 844, 1, "My practices"],
   ["today", 320, 640, 1.4, "My practices"],
+  ["practices", 390, 844, 1, "Browse all practices"],
+  ["practices", 320, 640, 1.4, "Browse all practices"],
   ["paused", 320, 640, 1.4, "Manage my practices"],
+  ["catalog", 390, 844, 1, "Search practices"],
   ["catalog", 320, 640, 1.4, "Search practices"],
   ["replace", 390, 844, 1, "Review change"],
   ["replace", 320, 640, 1.4, "Review change"],
-  ["discover", 390, 844, 1, "Continue without changing preferences"],
+  ["discover", 390, 844, 1, "Continue"],
+  ["discover", 320, 640, 1.4, "Browse all practices"],
   ["plans", 390, 844, 1, "Routines"],
   ["plans", 320, 640, 1.4, "Routines"],
   ["planEditor", 390, 844, 1, "Save plan"],
@@ -645,6 +650,11 @@ async function main() {
       assert.deepEqual(errors, [], "Browser errors or external requests");
       return;
     }
+    if (process.argv.includes("--practice")) {
+      await checkPracticeFirst(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     if (process.argv.includes("--capacity")) {
       await checkCapacity(page, origin, output);
       assert.deepEqual(errors, [], "Browser errors or external requests");
@@ -659,6 +669,7 @@ async function main() {
     await checkDailyUse(page, origin, output);
     await checkTodayPolish(page, origin, output);
     await checkTodayPlans(page, origin);
+    await checkPracticeFirst(page, origin, output);
     for (const [screen, width, height, scale, label] of scenarios) {
       const name = `${screen}-${width}x${height}-${scale}`;
       await page.setViewportSize({ width, height });

@@ -180,7 +180,7 @@ async function checkReview(page, origin, output) {
   // Changing the main practice uses the existing confirmation flow. Earlier
   // records remain available from history after the change.
   await page.goto(origin + "/?screen=practices&review=1&scale=1");
-  await button(page, "View or edit").nth(1).click();
+  await button(page, "View Ask before giving advice").click();
   await button(page, "Make this the main practice").click();
   await button(page, "Confirm change").click();
   await button(page, "Review my week").click();

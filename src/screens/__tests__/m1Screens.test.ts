@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { PRACTICES } from "../../features/practices/catalog";
 import { M1State } from "../../features/practices/types";
 import { DiscoveryScreen } from "../DiscoveryScreens";
@@ -66,18 +66,36 @@ it("requires confirmation to replace a fourth practice and cancel writes nothing
   await screen.unmount();
 });
 
-it("saves in-app preferences without activating a practice", async () => {
-  const p = props(fixture());
+it("continues from saved preferences without writing and keeps Browse available", async () => {
+  const p = props(fixture({ discovery: ["trust"] }));
   const screen = await render(React.createElement(DiscoveryScreen, p));
   const preference = screen.getByRole("button", { name: "Rebuild trust" });
-  expect(preference).toHaveStyle({ minHeight: 48 });
-  await fireEvent.press(preference);
+  expect(preference).toHaveStyle({ minHeight: 60 });
+  expect(
+    screen.getByRole("button", { name: "Rebuild trust", selected: true }),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByText("A situation to consider")).toBeTruthy();
+  expect(p.dispatch).not.toHaveBeenCalled();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Browse all practices" }),
+  );
+  expect(p.navigate).toHaveBeenCalledWith("catalog");
+  expect(p.dispatch).not.toHaveBeenCalled();
+  await screen.unmount();
+});
+
+it("saves edited preferences before moving to optional situations", async () => {
+  const p = props(fixture());
+  const screen = await render(React.createElement(DiscoveryScreen, p));
+  await fireEvent.press(screen.getByRole("button", { name: "Rebuild trust" }));
   expect(
     screen.getByRole("button", { name: "Rebuild trust", selected: true }),
   ).toBeTruthy();
   await fireEvent.press(
     screen.getByRole("button", { name: "Save preferences and continue" }),
   );
+  expect(screen.getByText("A situation to consider")).toBeTruthy();
   await fireEvent.press(
     screen.getByRole("button", {
       name: "I say yes before checking how a plan affects us.",
@@ -91,13 +109,119 @@ it("saves in-app preferences without activating a practice", async () => {
     type: "setDiscovery",
     keys: ["trust"],
   });
+  expect(screen.getByText("Check in before I say yes")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Affects us both? Check with my partner before I say yes.",
+    ),
+  ).toBeTruthy();
   await fireEvent.press(
-    screen.getByRole("button", { name: /View suggestion/ }),
+    screen.getByRole("button", { name: "View suggestion" }),
   );
   expect(p.navigate).toHaveBeenCalledWith("detail", {
     id: "decisions.01",
   });
   expect(p.dispatch).toHaveBeenCalledTimes(1);
+  await screen.unmount();
+});
+
+it("clears all topic preferences through the save path", async () => {
+  const p = props(fixture({ discovery: ["trust", "communication"] }));
+  const screen = await render(React.createElement(DiscoveryScreen, p));
+  expect(
+    screen.getByRole("button", { name: "Rebuild trust", selected: true }),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Clear all" }));
+  expect(
+    screen.getByRole("button", { name: "Rebuild trust", selected: false }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save preferences and continue" }),
+  );
+  expect(p.dispatch).toHaveBeenCalledWith({
+    type: "setDiscovery",
+    keys: [],
+  });
+  expect(screen.getByText("A situation to consider")).toBeTruthy();
+  await screen.unmount();
+});
+
+it("retains an edited topic draft and error after a failed save", async () => {
+  const dispatch = jest
+    .fn()
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
+  const p = { ...props(fixture()), dispatch };
+  const screen = await render(React.createElement(DiscoveryScreen, p));
+  await fireEvent.press(screen.getByRole("button", { name: "Rebuild trust" }));
+  const save = screen.getByRole("button", {
+    name: "Save preferences and continue",
+  });
+  await fireEvent.press(save);
+  await waitFor(() =>
+    expect(
+      screen.getByText("The change could not be saved. Please try again."),
+    ).toBeTruthy(),
+  );
+  expect(screen.getByText("What would you like to improve?")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Rebuild trust", selected: true }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save preferences and continue" }),
+  );
+  await waitFor(() =>
+    expect(screen.getByText("A situation to consider")).toBeTruthy(),
+  );
+  expect(dispatch).toHaveBeenCalledTimes(2);
+  await screen.unmount();
+});
+
+it("shows eligible private suggestions without adding their cues during a contact pause", async () => {
+  const practice = PRACTICES.find((item) => item.id === "reliable.02")!;
+  const p = props(
+    fixture({
+      pauses: {
+        contact: { scope: "contact", startedAt: 1, endsAt: null },
+      },
+    }),
+  );
+  const screen = await render(React.createElement(DiscoveryScreen, p));
+  await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+  await fireEvent.press(
+    screen.getByRole("button", {
+      name: "I forget things I promised to do.",
+    }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "See suggestions" }),
+  );
+  expect(screen.getByText(practice.label)).toBeTruthy();
+  expect(screen.queryByText(practice.todayReminder)).toBeNull();
+  expect(
+    screen.getAllByRole("button", { name: /View alternative/ }).length,
+  ).toBeLessThanOrEqual(2);
+  await screen.unmount();
+});
+
+it("does not save a topic draft when Browse is opened from the topic step", async () => {
+  const p = props(fixture());
+  const screen = await render(React.createElement(DiscoveryScreen, p));
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Feel more connected" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Browse all practices" }),
+  );
+  expect(p.navigate).toHaveBeenCalledWith("catalog");
+  expect(p.dispatch).not.toHaveBeenCalled();
+  expect(screen.getByText("What would you like to improve?")).toBeTruthy();
+  expect(
+    screen.getByRole("button", {
+      name: "Feel more connected",
+      selected: true,
+    }),
+  ).toBeTruthy();
   await screen.unmount();
 });
 

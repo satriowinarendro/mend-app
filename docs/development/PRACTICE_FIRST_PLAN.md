@@ -43,3 +43,9 @@ The main practice and its cue should be easy to find on return. Someone explorin
 - [ ] **V06 · Release follow-through.** When a release is requested, follow the [reviewed-merge workflow](WORKFLOW.md) and build the [owner APK](OWNER_ANDROID_RELEASE.md) with `--ui` against the verified merge. Record the exact revision and audit results with the release evidence.
 
 The pinned UI/UX Pro Max sources in [AGENTS.md](../../AGENTS.md) inform target size, visual hierarchy, reflow and focus. The [Expo and React Native guidance](REQUIRED_SKILLS.md) informs native navigation, safe areas, derived list state and virtualization. Expo UI was considered for the new sheets. This plan uses Mend’s existing practice-picker sheet pattern so keyboard handling, dismissal and the browser adapters can share a known baseline.
+
+## Verification evidence
+
+- Host checks passed with `TZ=Asia/Jakarta`: 44/44 Jest suites and 323/323 tests. Typecheck, lint, format check and `git diff --check` passed.
+- The full browser suite passed 24 viewport scenarios, including 390 × 844 at 1× text and 320 × 640 at 1.4× text. It covered My practices, Find a practice, catalog search and topic filtering, detail return and replacement, pause privacy, plus the existing plan, journal, reminder, review and lock flows. Screenshot evidence stays outside Git.
+- Installed Android checks remain pending, including system Back, TalkBack focus, system font scaling, safe areas and app-switcher privacy.

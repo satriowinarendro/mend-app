@@ -56,6 +56,8 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
   }
   const key = screen as keyof typeof screens;
   const Component = screens[key];
+  const hasRouteHeader =
+    key === "practices" || key === "discover" || key === "catalog";
   const parsedSlot = slot === undefined ? undefined : Number(slot);
   const params = {
     id: typeof id === "string" ? id : undefined,
@@ -79,6 +81,7 @@ export function M1RouteScreen({ setup = false }: { setup?: boolean }) {
         {...navigation}
         {...(setup && setupDraft ? setupDraft : {})}
         params={params}
+        hasRouteHeader={hasRouteHeader}
       />
     </>
   );
