@@ -53,7 +53,7 @@ async function assertOrder(locators) {
   }
 }
 
-async function checkMenuCursor(page) {
+async function checkMenuCursor(page, opener = "Help me write") {
   const writer = await singleWriter(page);
   await writer.evaluate((element) => {
     element.focus();
@@ -67,7 +67,7 @@ async function checkMenuCursor(page) {
       ),
   );
   const value = await writer.inputValue();
-  await button(page, "Help me write").click();
+  await button(page, opener).click();
   await button(page, "Close").click();
   await page.waitForFunction(
     () => {
@@ -85,6 +85,36 @@ async function checkMenuCursor(page) {
     await writer.inputValue(),
     value,
     "Menu dismissal preserves text and selection",
+  );
+}
+
+async function checkWritingLayout(page) {
+  await assertOrder([
+    page.getByRole("heading", { name: "Today’s journal" }),
+    page.getByTestId("journal-writing-tools"),
+    page.getByTestId("journal-writing-surface"),
+    page.getByRole("heading", { name: "My capacity" }),
+  ]);
+  assert.equal(
+    await button(page, "Done").count(),
+    0,
+    "Today uses Back to leave",
+  );
+  assert.equal(await page.getByText("Next steps", { exact: true }).count(), 0);
+  const quick = await button(page, "Quick check-in").boundingBox();
+  const write = await button(page, "Help me write").boundingBox();
+  assert.ok(
+    quick && write && quick.height >= 48 && write.height >= 48,
+    "Writing tools have 48 dp targets",
+  );
+  const scale = await page.evaluate(() =>
+    Number(new URLSearchParams(location.search).get("scale") || 1),
+  );
+  assert.ok(
+    scale > 1
+      ? write.y > quick.y + quick.height - 1
+      : Math.abs(write.y - quick.y) < 1,
+    "Writing tools reflow with enlarged text",
   );
 }
 
@@ -128,6 +158,7 @@ async function checkJournal(page, origin, output) {
   await page.goto(origin + "/?screen=today&evidence=1&journal=1");
   await button(page, "Today’s journal").click();
   await button(page, "Quick check-in").waitFor();
+  await checkWritingLayout(page);
   await screenshot(page, output, "evidence-journal-blank.png");
   const blankPaper = page.getByTestId("journal-writing-surface");
   const paperBox = await blankPaper.boundingBox();
@@ -137,12 +168,12 @@ async function checkJournal(page, origin, output) {
     () =>
       document.activeElement?.getAttribute("aria-label") === "Journal writing",
   );
-  await button(page, "Done").click();
+  await button(page, "Back").click();
   await button(page, "Today’s journal").click();
   await page.getByText("Nothing saved yet", { exact: true }).waitFor();
   assert.equal(await (await singleWriter(page)).inputValue(), "");
   await (await singleWriter(page)).fill("I checked the time.");
-  await button(page, "Done").click();
+  await button(page, "Back").click();
   await page.getByRole("tab", { name: "Notes", exact: true }).click();
   await button(page, "Journal").click();
   await button(page, "Today’s journal").click();
@@ -157,6 +188,12 @@ async function checkJournal(page, origin, output) {
     await button(page, "Dismiss suggestion").click();
   }
   await checkMenuCursor(page);
+  await checkMenuCursor(page, "Journal actions");
+  await button(page, "Journal actions").click();
+  await button(page, "Create a plan").waitFor();
+  await button(page, "Find a practice").waitFor();
+  await screenshot(page, output, "evidence-journal-actions.png");
+  await button(page, "Close").click();
   await button(page, "Help me write").click();
   await screenshot(page, output, "evidence-journal-write-preview.png");
   await button(page, "Another").click();
@@ -182,7 +219,7 @@ async function checkJournal(page, origin, output) {
   await button(page, "Quick check-in").click();
   await button(
     page,
-    /Main practice.*Check in before I say yes.*Check in/,
+    /Check in before I say yes.*Main practice.*Check in/,
   ).click();
   await page.getByRole("radio", { name: "It varied today" }).click();
   await button(page, "Save answer").click();
@@ -203,7 +240,7 @@ async function checkJournal(page, origin, output) {
   await button(page, "Quick check-in").click();
   await button(
     page,
-    /Also practicing.*Ask before giving advice.*Check in/,
+    /Ask before giving advice.*Also practicing.*Check in/,
   ).click();
   await page.getByRole("radio", { name: "I checked first" }).click();
   await button(page, "Save answer").click();
@@ -275,12 +312,12 @@ async function checkJournal(page, origin, output) {
   await button(page, "Edit writing question").first().waitFor();
   await button(page, "Help me write").click();
   await button(page, "Close").click();
-  await button(page, "Done").click();
+  await button(page, "Back").click();
   await button(page, "Today’s journal").waitFor();
   await page.getByRole("tab", { name: "Today", exact: true }).click();
   await button(page, "Today’s journal").click();
   await findPassage(page, "I checked the calendar before replying.");
-  await button(page, "Done").click();
+  await button(page, "Back").click();
 
   await page.goto(origin + "/?screen=today&evidence=1&journal=1&seeded=1");
   await button(page, "Today’s journal").click();
@@ -306,12 +343,13 @@ async function checkJournal(page, origin, output) {
   await button(page, "Remove time marker").click();
   await button(page, "Confirm removal").click();
   await findPassage(page, "Later synthetic writing.");
-  await button(page, "Done").click();
+  await button(page, "Back").click();
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(origin + "/?screen=today&evidence=1&journal=1&scale=1.4");
   await button(page, "Today’s journal").click();
   const narrowWriter = await singleWriter(page);
+  await checkWritingLayout(page);
   const before = await narrowWriter.boundingBox();
   await narrowWriter.fill(
     Array(12).fill("I wrote down the time before replying.").join("\n\n"),
@@ -333,7 +371,7 @@ async function checkJournal(page, origin, output) {
   await button(page, "Quick check-in").click();
   await button(
     page,
-    /Main practice.*Check in before I say yes.*Check in/,
+    /Check in before I say yes.*Main practice.*Check in/,
   ).click();
   await page.getByRole("radio", { name: "Before I agreed" }).click();
   await button(page, "Save answer").click();
@@ -358,7 +396,7 @@ async function checkJournal(page, origin, output) {
   await button(page, "Back").click();
   await button(page, "Back").click();
   await button(page, "Close").click();
-  await button(page, "Done").click();
+  await button(page, "Back").click();
 
   await page.goto(
     origin + "/?screen=today&evidence=1&journal=1&scale=1.4&fail=1",
@@ -372,7 +410,7 @@ async function checkJournal(page, origin, output) {
     await (await singleWriter(page)).inputValue(),
     "Keep this draft after failure.",
   );
-  await button(page, "Done").click();
+  await button(page, "Back").click();
   await button(page, "Today’s journal").waitFor();
 
   await page.goto(
@@ -389,7 +427,7 @@ async function checkJournal(page, origin, output) {
   );
   await page.getByText("No matching practices.").waitFor();
   await button(page, "Close").click();
-  await button(page, "Done").click();
+  await button(page, "Back").click();
 }
 
 module.exports = { checkJournal, screenshot, button, input };

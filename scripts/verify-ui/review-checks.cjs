@@ -82,7 +82,7 @@ async function checkReview(page, origin, output) {
       .filter({ visible: true })
       .first()
       .waitFor();
-    await button(page, "Done").click();
+    await button(page, "Back").click();
     await page.getByRole("heading", { name: "Journal days" }).waitFor();
     await button(page, /After I agreed/)
       .first()

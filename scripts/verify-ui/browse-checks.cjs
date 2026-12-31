@@ -161,7 +161,7 @@ async function checkBrowse(page, origin, output) {
   await button(page, "Journal").click();
   await button(page, "Today’s journal").click();
   await button(page, "Quick check-in").waitFor();
-  await button(page, "Done").click();
+  await button(page, "Back").click();
   await button(page, "All").click();
 
   // Capture requires the explicit Add action from the shared tab bar.

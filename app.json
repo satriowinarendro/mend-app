@@ -3,10 +3,10 @@
     "name": "Mend",
     "slug": "mend",
     "icon": "./assets/images/new-leaf-icon.png",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "android": {
       "package": "dev.mend.foundation",
-      "versionCode": 6,
+      "versionCode": 7,
       "blockedPermissions": ["android.permission.INTERNET"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/new-leaf-foreground.png",

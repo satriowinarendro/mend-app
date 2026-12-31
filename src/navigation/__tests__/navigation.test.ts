@@ -717,7 +717,7 @@ it("shares today's journal between Today and Notes and preserves the origin", as
       app.getByLabelText("Journal writing"),
       "A fictional first line.",
     );
-    await press(app, "Done");
+    await press(app, "Back");
     await expectPath(app, "/today");
     expect(entries.get(today)?.blocks[0]).toMatchObject({
       text: "A fictional first line.",
@@ -770,7 +770,7 @@ it("reopens the same Quick check-in from Today and a notification without writin
     await expectPath(app, "/journal/" + day);
     await waitFor(() => expect(app.getByText("Quick check-in")).toBeTruthy());
     await press(app, "Close");
-    await press(app, "Done");
+    await press(app, "Back");
     await expectPath(app, "/today");
 
     // A validated notification uses this same route and one-shot parameter.
@@ -783,7 +783,7 @@ it("reopens the same Quick check-in from Today and a notification without writin
     await expectPath(app, "/journal/" + day);
     await waitFor(() => expect(app.getByText("Quick check-in")).toBeTruthy());
     await press(app, "Close");
-    await press(app, "Done");
+    await press(app, "Back");
     await expectPath(app, "/today");
     await press(app, "Quick check-in");
     await expectPath(app, "/journal/" + day);
@@ -901,7 +901,7 @@ it("edits an earlier passage beside an inline check-in without changing other wr
     );
     expect(app.getByText(answer.question)).toBeTruthy();
     await press(app, "Close");
-    await press(app, "Done");
+    await press(app, "Back");
     await expectPath(app, "/today");
     expect(entries.get(today)?.blocks).toMatchObject([
       { kind: "text", text: "An edited fictional passage." },
@@ -946,7 +946,7 @@ it("continues writing after an inline check-in on the same journal date", async 
       app.getByLabelText("Journal writing"),
       "A fictional continuation.",
     );
-    await press(app, "Done");
+    await press(app, "Back");
     await expectPath(app, "/today");
     expect(jest.mocked(applyJournalCommand).mock.calls[0][0]).toMatchObject({
       type: "appendText",
@@ -1035,7 +1035,7 @@ it("keeps the journal draft on a failed leave and retries the same write", async
     expect(app.getByLabelText("Journal writing").props.value).toBe(
       "A draft to keep.",
     );
-    await press(app, "Done");
+    await press(app, "Back");
     await waitFor(() => expect(app.getByText("Could not save")).toBeTruthy());
     await press(app, "Retry");
     await expectPath(app, "/today");
@@ -1049,6 +1049,57 @@ it("keeps the journal draft on a failed leave and retries the same write", async
     await app.unmount();
   }
 });
+
+it("dismisses journal actions and flushes before opening their destinations", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const today = localClock(new Date()).day;
+  const entries = installJournalFixtures();
+  jest
+    .mocked(applyJournalCommand)
+    .mockRejectedValueOnce(new Error("Synthetic failure"));
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await press(app, "Today’s journal");
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(app.getByLabelText("Journal writing")).toBeTruthy(),
+    );
+    expect(app.queryByRole("button", { name: "Done" })).toBeNull();
+    await fireEvent.changeText(
+      app.getByLabelText("Journal writing"),
+      "A private draft.",
+    );
+    await press(app, "Journal actions");
+    await act(async () => router.back());
+    await expectPath(app, "/journal/" + today);
+    await waitFor(() =>
+      expect(app.getByLabelText("Journal writing").props.value).toBe(
+        "A private draft.",
+      ),
+    );
+    await press(app, "Journal actions");
+    await press(app, "Create a plan");
+    await waitFor(() => expect(app.getByText("Could not save")).toBeTruthy());
+    await expectPath(app, "/journal/" + today);
+    expect(entries.size).toBe(0);
+    await press(app, "Retry");
+    await expectPath(app, "/capture/plan");
+    expect(entries.get(today)?.blocks[0]).toMatchObject({
+      text: "A private draft.",
+    });
+    await act(async () => router.back());
+    await expectPath(app, "/journal/" + today);
+    await press(app, "Journal actions");
+    await press(app, "Find a practice");
+    await expectPath(app, "/catalog");
+    await act(async () => router.back());
+    await expectPath(app, "/journal/" + today);
+    await press(app, "Back");
+    await expectPath(app, "/today");
+  } finally {
+    await app.unmount();
+  }
+}, 30000);
 
 it("opens a plan from Plans, records its occurrence and returns to Plans", async () => {
   jest.mocked(readM1State).mockResolvedValue(state(true));

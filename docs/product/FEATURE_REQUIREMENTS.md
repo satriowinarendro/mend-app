@@ -27,6 +27,8 @@ F01 and F02 use [skippable discovery and editable preferences](../design/PRACTIC
 
 F09 exposes Quick check-in separately from Help me write. Individual open-ended writing questions can be browsed by topic. See [selection rules and suggested copy](../design/JOURNAL_MENUS.md). Only explicit check-in answers update practice counts.
 
+Today's editable journal uses the approved [Writing first layout](../design/DAILY_JOURNAL.md#todays-journal--approved-writing-first-layout). Journal actions contains Create a plan and Find a practice, with pending writing saved before either destination opens.
+
 ## Q228–235 · Approved reflection behavior
 
 [Decision record](../design/REFLECTION.md) governs journal selection, private writing, template access, versioned answers and descriptive reporting. Discovery preferences apply only to practice discovery. Keep all capabilities local and available offline.

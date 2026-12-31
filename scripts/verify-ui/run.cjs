@@ -650,6 +650,11 @@ async function main() {
       assert.deepEqual(errors, [], "Browser errors or external requests");
       return;
     }
+    if (process.argv.includes("--journal")) {
+      await checkJournal(page, origin, output);
+      assert.deepEqual(errors, [], "Browser errors or external requests");
+      return;
+    }
     await checkOnboarding(page, origin, output);
     await checkDailyUse(page, origin, output);
     await checkTodayPolish(page, origin, output);
@@ -708,6 +713,7 @@ async function main() {
               ]),
             ),
             "evidence-journal-blank.png",
+            "evidence-journal-actions.png",
             "evidence-journal-write-preview.png",
             "evidence-journal-populated.png",
             "evidence-journal-earlier.png",
