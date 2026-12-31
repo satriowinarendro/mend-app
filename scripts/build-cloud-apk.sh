@@ -58,16 +58,6 @@ if [[ "$review_ui" -eq 1 && -n "${MEND_CHROMIUM_EXECUTABLE:-}" ]]; then
   MEND_CHROMIUM_EXECUTABLE="$(cd "$(dirname "$MEND_CHROMIUM_EXECUTABLE")" && pwd -P)/$(basename "$MEND_CHROMIUM_EXECUTABLE")"
   export MEND_CHROMIUM_EXECUTABLE
 fi
-gradle_workers="${MEND_GRADLE_WORKERS:-2}"
-gradle_jvm_args="${MEND_GRADLE_JVM_ARGS:--Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2}"
-if [[ ! "$gradle_workers" =~ ^[1-9][0-9]*$ ]]; then
-  echo 'MEND_GRADLE_WORKERS must be a positive integer.' >&2
-  exit 2
-fi
-if [[ "$gradle_jvm_args" == *$'\n'* || "$gradle_jvm_args" == *$'\r'* ]]; then
-  echo 'MEND_GRADLE_JVM_ARGS must not contain newlines.' >&2
-  exit 2
-fi
 # Check the installed toolchain before creating build or artifact directories.
 # shellcheck source=scripts/cloud-android-java.sh
 source "$repo_root/scripts/cloud-android-java.sh"
@@ -85,6 +75,26 @@ if [[ "$owner_release" -eq 1 ]]; then
 else
   artifact_root="$MEND_ARTIFACT_DIR"
 fi
+resource_profile="$(python3 "$repo_root/scripts/cloud-build-resources.py" "$work_root" "$GRADLE_USER_HOME" "$artifact_root")"
+if [[ "$resource_profile" == conservative ]]; then
+  default_workers=1
+  default_jvm_args="-Xmx1536m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2"
+  default_native_jobs=1
+else
+  default_workers=2
+  default_jvm_args="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2"
+  default_native_jobs=2
+fi
+gradle_workers="${MEND_GRADLE_WORKERS:-$default_workers}"
+gradle_jvm_args="${MEND_GRADLE_JVM_ARGS:-$default_jvm_args}"
+if [[ ! "$gradle_workers" =~ ^[1-9][0-9]*$ ]]; then
+  echo 'MEND_GRADLE_WORKERS must be a positive integer.' >&2
+  exit 2
+fi
+if [[ "$gradle_jvm_args" == *$'\n'* || "$gradle_jvm_args" == *$'\r'* ]]; then
+  echo 'MEND_GRADLE_JVM_ARGS must not contain newlines.' >&2
+  exit 2
+fi
 mkdir -p "$work_root" "$artifact_root"
 # Resolve caller-relative paths before changing into the archived checkout.
 work_root="$(cd -- "$work_root" && pwd -P)"
@@ -99,16 +109,28 @@ if [[ "$review_ui" -eq 1 ]]; then
 fi
 work_dir="$(mktemp -d "$work_root/mend-${short_commit}.XXXXXXXX")"
 artifact_stage=""
+remove_build_scratch() {
+  local attempt
+  for attempt in 1 2 3; do
+    if rm -rf -- "$work_dir" && [[ ! -e "$work_dir" ]]; then
+      return
+    fi
+    if [[ "$attempt" -lt 3 ]]; then
+      sleep "$attempt"
+    fi
+  done
+  echo "Could not remove build scratch: $work_dir" >&2
+}
 cleanup() {
   local status=$?
   trap - EXIT
   if [[ "$status" -ne 0 && "${MEND_KEEP_FAILED_BUILD:-0}" == "1" ]]; then
     echo "Failed build scratch kept at: $work_dir" >&2
   else
-    rm -rf -- "$work_dir"
+    remove_build_scratch
   fi
   if [[ -n "$artifact_stage" && -f "$artifact_stage" ]]; then
-    rm -f -- "$artifact_stage"
+    rm -f -- "$artifact_stage" || echo "Could not remove artifact staging file: $artifact_stage" >&2
   fi
   exit "$status"
 }
@@ -154,10 +176,24 @@ fi
 # drift, but do not modify package.json or package-lock.json.
 echo 'Checking live Expo compatibility.'
 compatibility_log="$work_dir/expo-install-check.log"
-set +e
-npx expo install --check >"$compatibility_log" 2>&1
-compatibility_status=$?
-set -e
+for attempt in 1 2 3; do
+  set +e
+  npx expo install --check >"$compatibility_log" 2>&1
+  compatibility_status=$?
+  set -e
+  if [[ "$compatibility_status" -eq 0 ]]; then
+    break
+  fi
+  # Retry known transport timeouts only. A reported dependency mismatch must
+  # stop immediately, even if the output also contains a timeout.
+  if [[ "$attempt" -ge 3 ]] ||
+    grep -Eq 'Found outdated dependencies|following packages should be updated' "$compatibility_log" ||
+    ! grep -Eq 'HTTP Proxy timed out|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|Connect Timeout Error' "$compatibility_log"; then
+    break
+  fi
+  echo "Expo compatibility check timed out (attempt $attempt/3). Retrying." >&2
+  sleep "$((attempt * 2))"
+done
 if [[ "$compatibility_status" -eq 0 ]]; then
   echo 'Expo install check passed.'
 else
@@ -224,8 +260,8 @@ PY
 # Limit JVM and native parallelism for the Cloud build. These settings apply
 # only to this process and its children, and can be adjusted by the caller.
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-XX:ActiveProcessorCount=2"
-export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
-export MAKEFLAGS="${MAKEFLAGS:--j2}"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$default_native_jobs}"
+export MAKEFLAGS="${MAKEFLAGS:--j$default_native_jobs}"
 gradle_args=(
   :app:assembleRelease --no-daemon --console=plain
   "--max-workers=$gradle_workers"

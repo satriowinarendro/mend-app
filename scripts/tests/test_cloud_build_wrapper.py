@@ -21,7 +21,9 @@ name = Path(sys.argv[0]).name
 args = sys.argv[1:]
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps({"tool": name, "args": args,
-                          "variant": os.environ.get("MEND_BUILD_VARIANT")}) + "\n")
+                          "variant": os.environ.get("MEND_BUILD_VARIANT"),
+                          "native_jobs": os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL"),
+                          "makeflags": os.environ.get("MAKEFLAGS")}) + "\n")
 if name == "npm" and args[:2] == ["run", "verify:ui"]:
     if os.environ.get("STUB_UI_FAIL"):
         sys.exit(3)
@@ -31,6 +33,16 @@ if name == "npm" and args[:2] == ["run", "verify:ui"]:
         "revision": os.environ["MEND_UI_SOURCE_COMMIT"], "workingTreeChanged": False
     }))
 elif name == "npx" and args[:3] == ["expo", "install", "--check"]:
+    case = os.environ.get("STUB_EXPO_CASE")
+    counter = Path(os.environ["STUB_LOG"] + ".expo-count")
+    attempt = int(counter.read_text()) + 1 if counter.exists() else 1
+    counter.write_text(str(attempt))
+    if case == "timeout-always" or (case == "timeout-once" and attempt == 1):
+        print("Error: HTTP Proxy timed out")
+        sys.exit(4)
+    if case == "mismatch-timeout":
+        print("Found outdated dependencies\nError: HTTP Proxy timed out")
+        sys.exit(1)
     if os.environ.get("STUB_EXPO_FAIL"):
         print("Synthetic compatibility failure")
         sys.exit(4)
@@ -58,7 +70,7 @@ class CloudBuildWrapperTests(unittest.TestCase):
         self.repo = self.root / "repo"
         self.scripts = self.repo / "scripts"
         self.scripts.mkdir(parents=True)
-        for filename in ("build-cloud-apk.sh", "cloud-android-env.sh",
+        for filename in ("build-cloud-apk.sh", "cloud-android-env.sh", "cloud-build-resources.py",
                          "cloud-android-java.sh", "cloud-android-java.py"):
             shutil.copy2(ROOT / "scripts" / filename, self.scripts / filename)
         for filename in ("check-cloud-android.sh", "prepare-verification.sh",
@@ -72,7 +84,7 @@ class CloudBuildWrapperTests(unittest.TestCase):
         )
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
-        for name in ("npm", "npx", "node", "gradle-wrapper"):
+        for name in ("npm", "npx", "node", "gradle-wrapper", "sleep"):
             tool = bin_dir / name
             tool.write_text(FAKE_TOOL)
             tool.chmod(0o755)
@@ -119,6 +131,44 @@ class CloudBuildWrapperTests(unittest.TestCase):
         self.assertIn("Strict verification stopped", result.stderr)
         self.assertFalse(any(c["args"][:2] == ["run", "typecheck"] for c in self.calls()))
         self.assertFalse(list((self.root / "apks").glob("*.apk")))
+
+    def test_expo_timeout_retries_then_succeeds(self):
+        result = self.build("--strict", STUB_EXPO_CASE="timeout-once")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        calls = self.calls()
+        self.assertEqual(sum(c["args"][:3] == ["expo", "install", "--check"] for c in calls), 2)
+        self.assertTrue(any(c["tool"] == "sleep" for c in calls))
+
+    def test_expo_timeout_exhaustion_stops_strict(self):
+        result = self.build("--strict", STUB_EXPO_CASE="timeout-always")
+        self.assertEqual(result.returncode, 4, result.stderr)
+        self.assertEqual(sum(c["args"][:3] == ["expo", "install", "--check"] for c in self.calls()), 3)
+        self.assertFalse(list((self.root / "apks").glob("*.apk")))
+
+    def test_expo_mismatch_is_not_retried_even_with_timeout(self):
+        result = self.build("--strict", STUB_EXPO_CASE="mismatch-timeout")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(sum(c["args"][:3] == ["expo", "install", "--check"] for c in self.calls()), 1)
+
+    def test_conservative_profile_and_explicit_overrides(self):
+        (self.scripts / "cloud-build-resources.py").write_text("print('conservative')\n")
+        result = self.build("--strict")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        gradle = next(c for c in self.calls() if c["tool"] == "gradlew")
+        self.assertIn("--max-workers=1", gradle["args"])
+        self.assertIn("-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=768m -XX:ActiveProcessorCount=2", gradle["args"])
+        self.assertEqual(gradle["native_jobs"], "1")
+        self.assertEqual(gradle["makeflags"], "-j1")
+        self.log.unlink()
+        result = self.build("--strict", MEND_GRADLE_WORKERS="3",
+                            MEND_GRADLE_JVM_ARGS="-Xmx1g", CMAKE_BUILD_PARALLEL_LEVEL="4",
+                            MAKEFLAGS="-j4")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        gradle = next(c for c in self.calls() if c["tool"] == "gradlew")
+        self.assertIn("--max-workers=3", gradle["args"])
+        self.assertIn("-Dorg.gradle.jvmargs=-Xmx1g", gradle["args"])
+        self.assertEqual(gradle["native_jobs"], "4")
+        self.assertEqual(gradle["makeflags"], "-j4")
 
     def test_diagnostic_variant_continues_and_audits(self):
         result = self.build(MEND_BUILD_VARIANT="verification", STUB_EXPO_FAIL="1")
