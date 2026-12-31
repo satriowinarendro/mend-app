@@ -143,7 +143,11 @@ export default function JournalRoute() {
   return (
     <>
       <Stack.Screen
-        options={{ title: "Journal", headerBackButtonMenuEnabled: false }}
+        options={{
+          title: "Journal",
+          headerShown: day !== clock.day || loaded?.day !== day,
+          headerBackButtonMenuEnabled: false,
+        }}
       />
       {quickRequested && day !== clock.day ? (
         <Screen>

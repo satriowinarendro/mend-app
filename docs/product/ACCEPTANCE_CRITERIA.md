@@ -119,6 +119,8 @@ For an explicitly timed one-time plan reminder, verify contextual exact access a
 
 ## Q219 and Q220
 
+- Today's Writing first layout. At normal and enlarged text sizes, verify Back and Journal actions, the date and save status, both writing controls above the single editor, and My capacity below it. Check 48 dp targets, wrapping, action dismissal and cursor restoration. Fail a pending save before opening either destination and verify the draft remains in recovery. Return from each destination to the same date.
+
 - Q219 B. In a populated note, test both direct actions and dismiss each. Preserve all writing and cursor state. A check-in from any group reaches the same question and existing dated answer. A non-active practice stays inactive. A manual request never resets the proactive limit.
 - Q220. Browse by topic, search, clear an empty result, preview a template, choose Another, then add one question. Only the chosen question enters the journal. Weekly counts stay unchanged. Existing journal data and plan schedules survive catalog upgrades. No disclosure or extra permission is required.
 - Selection fixture. With identical explicit preferences, time and previous question IDs, change the prose completely. The suggested question must be identical. With no selection use the neutral fallback. Check that a pause suppresses unsolicited prompts and keeps free writing available.

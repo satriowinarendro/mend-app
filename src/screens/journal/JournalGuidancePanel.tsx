@@ -10,6 +10,7 @@ import {
   FormTextInput as TextInput,
   KeyboardFlatList,
 } from "../../components/layout";
+import { TextAction } from "../../components/ui";
 import { groupLabels } from "../M1Shared";
 import {
   canBrowsePractice,
@@ -73,6 +74,7 @@ type Page =
 interface Row {
   id: string;
   label: string;
+  detail?: string;
   heading?: boolean;
   selected?: boolean;
   checkbox?: boolean;
@@ -82,6 +84,7 @@ interface Row {
 
 function GuidanceAction({
   label,
+  detail,
   onPress,
   primary = false,
   selected = false,
@@ -90,6 +93,7 @@ function GuidanceAction({
   disabled = false,
 }: {
   label: string;
+  detail?: string;
   onPress: () => void;
   primary?: boolean;
   selected?: boolean;
@@ -100,7 +104,7 @@ function GuidanceAction({
   return (
     <Pressable
       accessibilityRole={checkbox ? "checkbox" : radio ? "radio" : "button"}
-      accessibilityLabel={label}
+      accessibilityLabel={detail ? `${label}, ${detail}` : label}
       accessibilityState={
         checkbox || radio
           ? { checked: selected, disabled }
@@ -128,6 +132,7 @@ function GuidanceAction({
             : ""}
         {label}
       </Text>
+      {detail ? <Text style={styles.detail}>{detail}</Text> : null}
     </Pressable>
   );
 }
@@ -140,6 +145,7 @@ const renderRow: ListRenderItem<Row> = ({ item }) =>
   ) : (
     <GuidanceAction
       label={item.label}
+      detail={item.detail}
       onPress={item.onPress ?? (() => undefined)}
       selected={item.selected}
       checkbox={item.checkbox}
@@ -329,7 +335,8 @@ export function JournalGuidancePanel({
       );
       rows.push({
         id: item.id,
-        label: `${isMain ? "Main practice" : "Also practicing"} · ${item.label} · ${exists ? "Edit" : "Check in"}`,
+        label: item.label,
+        detail: `${isMain ? "Main practice" : "Also practicing"} · ${exists ? "Edit" : "Check in"}`,
         onPress: () => openQuestion(item.id, "quick"),
       });
     }
@@ -484,8 +491,12 @@ export function JournalGuidancePanel({
       <View style={styles.previewCard}>
         {copy(preview.text)}
         <View style={styles.actionRow}>
-          {action("Another", () => setPreviousPreviewId(preview.id))}
           {action("Add to journal", () => onPrompt(preview), true, busy)}
+          <TextAction
+            label="Another"
+            disabled={busy}
+            onPress={() => setPreviousPreviewId(preview.id)}
+          />
         </View>
       </View>,
     );
@@ -702,6 +713,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: { fontFamily: fonts.strong, fontSize: 16, color: colors.text },
+  detail: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   primary: { backgroundColor: colors.action, borderColor: colors.action },
   primaryText: { color: colors.onAction },
   selected: { backgroundColor: colors.mint, borderColor: colors.action },

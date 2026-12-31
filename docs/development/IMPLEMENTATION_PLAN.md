@@ -1,6 +1,6 @@
 # Mend v0.1 engineering plan
 
-The approved [daily-use follow-up](DAILY_USE_FOLLOW_UP_PLAN.md) and [Today and lock-screen polish](TODAY_POLISH_PLAN.md) have separate implementation and evidence checklists.
+The approved [daily-use follow-up](DAILY_USE_FOLLOW_UP_PLAN.md), [Today and lock-screen polish](TODAY_POLISH_PLAN.md) and [Today's journal layout](TODAYS_JOURNAL_PLAN.md) have separate implementation and evidence checklists.
 
 **Planning baseline · 21 December 2026.** The product handoff and browser prototype exist. No native implementation has started. This plan proposes delivery order and technical decisions. It does not change [product scope](../product/BASELINE.md) or authorize implementation.
 

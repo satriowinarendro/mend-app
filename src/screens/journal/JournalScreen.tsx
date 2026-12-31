@@ -11,9 +11,11 @@ import {
   AppState,
   Keyboard,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type TextInputInstance,
   type TextInputSelectionChangeEvent,
 } from "react-native";
@@ -186,10 +188,14 @@ function GuidanceButton({
   label,
   disabled,
   onPress,
+  inToolbar = false,
+  stacked = false,
 }: {
   label: string;
   disabled: boolean;
   onPress: () => void;
+  inToolbar?: boolean;
+  stacked?: boolean;
 }) {
   return (
     <Pressable
@@ -200,6 +206,8 @@ function GuidanceButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.guidanceButton,
+        inToolbar && styles.toolButton,
+        stacked && styles.stackedToolButton,
         pressed && styles.pressed,
       ]}
     >
@@ -261,6 +269,7 @@ export const JournalScreen = forwardRef<
       ? "quick"
       : null,
   );
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [initialPracticeId, setInitialPracticeId] = useState<
     string | undefined
   >();
@@ -293,6 +302,9 @@ export const JournalScreen = forwardRef<
   const current = editor.getEntry();
   const masked = !active || props.foreground === false;
   const archived = !!current?.archived;
+  const todayEditor = day === today && editing && !archived;
+  const { width, fontScale } = useWindowDimensions();
+  const stackedTools = width / Math.max(1, fontScale) < 330;
 
   // Capacity writes and prose saves share the same journal. Flush the editor
   // before a capacity operation, then sync the complete dated snapshot.
@@ -398,23 +410,23 @@ export const JournalScreen = forwardRef<
     [editor, flushCapacity],
   );
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      requestLeave: (continuation) => {
-        if (panel) {
-          closePanel();
-          return;
-        }
-        if (recovery) return;
-        leave(continuation);
-      },
-      flush: editor.flush,
-      discard: editor.discard,
-      hasUnsaved: editor.hasUnsaved,
-    }),
-    [editor, leave, panel, recovery],
-  );
+  useImperativeHandle(ref, () => ({
+    requestLeave: (continuation) => {
+      if (recovery) return;
+      if (actionsOpen) {
+        closeActions();
+        return;
+      }
+      if (panel) {
+        closePanel();
+        return;
+      }
+      leave(continuation);
+    },
+    flush: editor.flush,
+    discard: editor.discard,
+    hasUnsaved: editor.hasUnsaved,
+  }));
 
   function attemptOffer() {
     if (offerAttempted.current || !reserveOffer) return;
@@ -490,6 +502,10 @@ export const JournalScreen = forwardRef<
   function closePanel() {
     setPanel(null);
     setInitialPracticeId(undefined);
+    restoreFieldFocus();
+  }
+
+  function restoreFieldFocus() {
     const id = panelFocus.current;
     panelFocus.current = null;
     if (id)
@@ -508,6 +524,27 @@ export const JournalScreen = forwardRef<
           }
         }
       });
+  }
+
+  function openActions() {
+    if (busy) return;
+    panelFocus.current = focused.current;
+    Keyboard.dismiss();
+    setActionsOpen(true);
+  }
+
+  function closeActions() {
+    if (operation.current) return;
+    setActionsOpen(false);
+    restoreFieldFocus();
+  }
+
+  function leaveForAction(action: () => void) {
+    leave(() => {
+      panelFocus.current = null;
+      setActionsOpen(false);
+      action();
+    });
   }
 
   function base() {
@@ -741,46 +778,100 @@ export const JournalScreen = forwardRef<
       ?.createdAt ?? 0,
   );
   let passageNumber = 0;
+  const chart = (
+    <CapacityChart
+      events={current?.capacityEvents ?? []}
+      formatTime={formatCapacityTime}
+      onEdit={(event) =>
+        capacity.open({
+          kind: editing && !archived ? "edit" : "inspect",
+          event,
+        })
+      }
+      onViewList={() => capacity.open({ kind: "list" })}
+      onLogNow={
+        day === today && !archived
+          ? () => capacity.open({ kind: "log" })
+          : undefined
+      }
+    />
+  );
 
   if (masked)
     return <View style={styles.mask} accessibilityLabel="Journal hidden" />;
 
   return (
-    <SafeAreaFrame edges={["left", "right", "bottom"]} style={styles.root}>
+    <SafeAreaFrame
+      edges={
+        day === today
+          ? ["top", "left", "right", "bottom"]
+          : ["left", "right", "bottom"]
+      }
+      style={styles.root}
+    >
       <View
         style={[styles.root, (panel || recovery) && styles.hidden]}
-        pointerEvents={panel || recovery ? "none" : "auto"}
-        accessibilityElementsHidden={!!panel || recovery}
+        pointerEvents={panel || recovery || actionsOpen ? "none" : "auto"}
+        accessibilityElementsHidden={!!panel || recovery || actionsOpen}
         importantForAccessibility={
-          panel || recovery ? "no-hide-descendants" : "auto"
+          panel || recovery || actionsOpen ? "no-hide-descendants" : "auto"
         }
       >
-        <View style={styles.statusBar}>
-          <Text accessibilityLiveRegion="polite" style={styles.statusText}>
-            {snapshot.status === "saving"
-              ? "Saving…"
-              : snapshot.status === "dirty"
-                ? "Unsaved changes"
-                : snapshot.status === "failed" || snapshot.status === "conflict"
-                  ? "Changes need attention"
-                  : current
-                    ? "Saved"
-                    : "Nothing saved yet"}
-          </Text>
-          {failure ? (
-            <Action label="Review save" onPress={() => setRecovery(true)} />
-          ) : null}
-          <View style={styles.row}>
-            {editing && !archived ? (
-              <Action primary label="Done" disabled={busy} onPress={done} />
-            ) : null}
+        {day === today ? (
+          <View style={styles.header}>
             <TextAction
               label="Back"
               disabled={busy}
               onPress={() => leave(onClose)}
             />
+            {todayEditor ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Journal actions"
+                accessibilityHint="Open journal actions"
+                accessibilityState={{ disabled: busy, expanded: actionsOpen }}
+                disabled={busy}
+                onPress={openActions}
+                style={({ pressed }) => [
+                  styles.more,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text importantForAccessibility="no" style={styles.moreText}>
+                  ⋯
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-        </View>
+        ) : (
+          <View style={styles.statusBar}>
+            <Text accessibilityLiveRegion="polite" style={styles.statusText}>
+              {snapshot.status === "saving"
+                ? "Saving…"
+                : snapshot.status === "dirty"
+                  ? "Unsaved changes"
+                  : snapshot.status === "failed" ||
+                      snapshot.status === "conflict"
+                    ? "Changes need attention"
+                    : current
+                      ? "Saved"
+                      : "Nothing saved yet"}
+            </Text>
+            {failure ? (
+              <Action label="Review save" onPress={() => setRecovery(true)} />
+            ) : null}
+            <View style={styles.row}>
+              {editing && !archived ? (
+                <Action primary label="Done" disabled={busy} onPress={done} />
+              ) : null}
+              <TextAction
+                label="Back"
+                disabled={busy}
+                onPress={() => leave(onClose)}
+              />
+            </View>
+          </View>
+        )}
         <KeyboardScrollView
           style={styles.root}
           contentContainerStyle={styles.content}
@@ -790,7 +881,26 @@ export const JournalScreen = forwardRef<
           <Text accessibilityRole="header" style={styles.title}>
             {day === today ? "Today’s journal" : "Daily journal"}
           </Text>
-          <Text style={styles.date}>{formatDay(day)}</Text>
+          <View style={styles.dateRow}>
+            <Text style={styles.date}>{formatDay(day)}</Text>
+            {day === today ? (
+              <Text accessibilityLiveRegion="polite" style={styles.statusText}>
+                {snapshot.status === "saving"
+                  ? "Saving…"
+                  : snapshot.status === "dirty"
+                    ? "Unsaved changes"
+                    : snapshot.status === "failed" ||
+                        snapshot.status === "conflict"
+                      ? "Changes need attention"
+                      : current
+                        ? "Saved"
+                        : "Nothing saved yet"}
+              </Text>
+            ) : null}
+          </View>
+          {day === today && failure ? (
+            <Action label="Review save" onPress={() => setRecovery(true)} />
+          ) : null}
           {neighbors.previous || neighbors.next ? (
             <View style={styles.row}>
               <Action
@@ -823,23 +933,35 @@ export const JournalScreen = forwardRef<
           ) : !editing ? (
             <Action primary label="Edit" onPress={() => setEditing(true)} />
           ) : null}
-          <CapacityChart
-            events={current?.capacityEvents ?? []}
-            formatTime={formatCapacityTime}
-            onEdit={(event) =>
-              capacity.open({
-                kind: editing && !archived ? "edit" : "inspect",
-                event,
-              })
-            }
-            onViewList={() => capacity.open({ kind: "list" })}
-            onLogNow={
-              day === today && !archived
-                ? () => capacity.open({ kind: "log" })
-                : undefined
-            }
-          />
-          {capacity.visibleError}
+          {!todayEditor ? chart : null}
+          {!todayEditor ? capacity.visibleError : null}
+          {todayEditor ? (
+            <View
+              testID="journal-writing-tools"
+              style={[styles.tools, stackedTools && styles.toolsStacked]}
+            >
+              <GuidanceButton
+                inToolbar
+                stacked={stackedTools}
+                label="Quick check-in"
+                disabled={busy}
+                onPress={() => openPanel("quick")}
+              />
+              <View
+                accessible={false}
+                style={
+                  stackedTools ? styles.toolDividerStacked : styles.toolDivider
+                }
+              />
+              <GuidanceButton
+                inToolbar
+                stacked={stackedTools}
+                label="Help me write"
+                disabled={busy}
+                onPress={() => openPanel("write")}
+              />
+            </View>
+          ) : null}
           {showPaper ? (
             <View
               testID="journal-writing-surface"
@@ -857,9 +979,16 @@ export const JournalScreen = forwardRef<
                   const label =
                     block.answer.practiceLabel ?? block.answer.practiceId;
                   return (
-                    <View key={block.id} style={styles.answerCard}>
+                    <View
+                      key={block.id}
+                      style={[
+                        styles.answerCard,
+                        todayEditor && styles.quietAnswer,
+                      ]}
+                    >
                       <Text style={styles.cardHeading}>
-                        {time ? time + " / " : ""}QUICK CHECK-IN
+                        {time ? time + " / " : ""}
+                        {todayEditor ? "PRACTICE CHECK-IN" : "QUICK CHECK-IN"}
                       </Text>
                       <Text selectable style={styles.prose}>
                         {block.answer.question}
@@ -1042,6 +1171,8 @@ export const JournalScreen = forwardRef<
               ) : null}
             </View>
           ) : null}
+          {todayEditor ? chart : null}
+          {todayEditor ? capacity.visibleError : null}
           {editing && !archived ? (
             <>
               {visibleOffer ? (
@@ -1059,31 +1190,35 @@ export const JournalScreen = forwardRef<
                   />
                 </View>
               ) : null}
-              <View style={styles.row}>
-                <GuidanceButton
-                  label="Quick check-in"
-                  disabled={busy}
-                  onPress={() => openPanel("quick")}
-                />
-                <GuidanceButton
-                  label="Help me write"
-                  disabled={busy}
-                  onPress={() => openPanel("write")}
-                />
-              </View>
-              <View style={styles.options}>
-                <Text style={styles.label}>Next steps</Text>
-                <TextAction
-                  label="Create a plan"
-                  disabled={busy}
-                  onPress={() => leave(openPlan)}
-                />
-                <TextAction
-                  label="Find a practice"
-                  disabled={busy}
-                  onPress={() => leave(findPractice)}
-                />
-              </View>
+              {!todayEditor ? (
+                <View style={styles.row}>
+                  <GuidanceButton
+                    label="Quick check-in"
+                    disabled={busy}
+                    onPress={() => openPanel("quick")}
+                  />
+                  <GuidanceButton
+                    label="Help me write"
+                    disabled={busy}
+                    onPress={() => openPanel("write")}
+                  />
+                </View>
+              ) : null}
+              {!todayEditor ? (
+                <View style={styles.options}>
+                  <Text style={styles.label}>Next steps</Text>
+                  <TextAction
+                    label="Create a plan"
+                    disabled={busy}
+                    onPress={() => leave(openPlan)}
+                  />
+                  <TextAction
+                    label="Find a practice"
+                    disabled={busy}
+                    onPress={() => leave(findPractice)}
+                  />
+                </View>
+              ) : null}
               {confirm ? (
                 <View style={styles.card}>
                   <Copy>Remove this item? Your writing will stay.</Copy>
@@ -1099,8 +1234,48 @@ export const JournalScreen = forwardRef<
           ) : null}
         </KeyboardScrollView>
       </View>
-      {!panel && !recovery ? capacity.notification : null}
+      {!panel && !recovery && !actionsOpen ? capacity.notification : null}
       {capacity.overlay}
+      {actionsOpen && !recovery ? (
+        <View style={styles.actionsOverlay} accessibilityViewIsModal>
+          <Pressable
+            accessible={false}
+            importantForAccessibility="no"
+            style={styles.actionsBackdrop}
+            onPress={closeActions}
+          />
+          <ScrollView
+            style={styles.actionsSheet}
+            contentContainerStyle={styles.actionsSheetContent}
+          >
+            <Text accessibilityRole="header" style={styles.sheetTitle}>
+              Journal actions
+            </Text>
+            {(
+              [
+                ["Create a plan", openPlan],
+                ["Find a practice", findPractice],
+              ] as const
+            ).map(([label, action]) => (
+              <Pressable
+                key={label}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                onPress={() => leaveForAction(action)}
+                style={({ pressed }) => [
+                  styles.sheetAction,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.sheetActionText}>{label}</Text>
+              </Pressable>
+            ))}
+            <TextAction label="Close" disabled={busy} onPress={closeActions} />
+          </ScrollView>
+        </View>
+      ) : null}
       {panel ? (
         <View
           style={[styles.overlay, recovery && styles.hidden]}
@@ -1216,6 +1391,82 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     gap: spacing.base,
   },
+  header: {
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  more: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  moreText: { color: colors.action, fontFamily: fonts.strong, fontSize: 26 },
+  dateRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  tools: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    padding: spacing.xs,
+    backgroundColor: colors.mint,
+    borderRadius: radius.card,
+    borderCurve: "continuous",
+  },
+  toolsStacked: { flexDirection: "column" },
+  toolDivider: {
+    width: 1,
+    marginVertical: spacing.sm,
+    backgroundColor: colors.border,
+  },
+  toolDividerStacked: {
+    height: 1,
+    marginHorizontal: spacing.sm,
+    backgroundColor: colors.border,
+  },
+  actionsOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: "flex-end",
+  },
+  actionsBackdrop: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(23, 60, 56, 0.35)",
+  },
+  actionsSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    maxHeight: "85%",
+    flexGrow: 0,
+  },
+  actionsSheetContent: { padding: spacing.lg, gap: spacing.sm },
+  sheetTitle: { color: colors.text, fontFamily: fonts.heading, fontSize: 24 },
+  sheetAction: {
+    minHeight: 48,
+    justifyContent: "center",
+    paddingVertical: spacing.sm,
+  },
+  sheetActionText: {
+    color: colors.action,
+    fontFamily: fonts.strong,
+    fontSize: 16,
+  },
   statusBar: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -1227,7 +1478,12 @@ const styles = StyleSheet.create({
   },
   statusText: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text },
-  date: { fontFamily: fonts.strong, fontSize: 16, color: colors.muted },
+  date: {
+    fontFamily: fonts.strong,
+    fontSize: 16,
+    color: colors.muted,
+    flexShrink: 1,
+  },
   label: { fontFamily: fonts.strong, fontSize: 16, color: colors.text },
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   paper: {
@@ -1284,6 +1540,11 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: colors.mint,
   },
+  quietAnswer: {
+    backgroundColor: colors.canvas,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.border,
+  },
   cardHeading: {
     color: colors.action,
     fontFamily: fonts.strong,
@@ -1313,6 +1574,7 @@ const styles = StyleSheet.create({
     color: colors.action,
     fontFamily: fonts.strong,
     fontSize: 16,
+    textAlign: "center",
   },
   guidanceButton: {
     flexGrow: 1,
@@ -1326,6 +1588,8 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: colors.mint,
   },
+  toolButton: { flexGrow: 1, flexBasis: 0, backgroundColor: "transparent" },
+  stackedToolButton: { flexGrow: 0, flexBasis: "auto" },
   pressed: { opacity: 0.75 },
   options: {
     gap: spacing.sm,
