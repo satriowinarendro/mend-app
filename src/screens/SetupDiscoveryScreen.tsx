@@ -38,17 +38,20 @@ function Choice({
   selected,
   onPress,
   compact,
+  disabled,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       android_ripple={{ color: colors.border }}
       style={({ pressed }) => [
@@ -57,12 +60,43 @@ function Choice({
         compact && styles.situation,
         selected && styles.selected,
         pressed && styles.pressed,
+        disabled && styles.disabled,
       ]}
     >
       <Text style={[styles.choiceText, selected && styles.selectedText]}>
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+export function TopicGrid({
+  selected,
+  onToggle,
+  disabled,
+}: {
+  selected: DiscoveryKey[];
+  onToggle: (key: DiscoveryKey) => void;
+  disabled?: boolean;
+}) {
+  const { width, fontScale } = useWindowDimensions();
+  const singleColumn = width / fontScale < 340;
+  return (
+    <View style={[styles.grid, singleColumn && styles.singleGrid]}>
+      {DISCOVERY_KEYS.map((key) => (
+        <View
+          key={key}
+          style={singleColumn ? styles.fullCell : styles.gridCell}
+        >
+          <Choice
+            label={groupLabels[key]}
+            selected={selected.includes(key)}
+            onPress={() => onToggle(key)}
+            disabled={disabled}
+          />
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -156,8 +190,6 @@ export function SetupDiscoveryScreen({
 }: M1ScreenProps & { step: Step }) {
   const now = useNow();
   const safety = safetyFor(state, now);
-  const { width, fontScale } = useWindowDimensions();
-  const singleColumn = width / fontScale < 340;
   const { busy, error, write } = useWrite(dispatch);
   const suggestions = suggestPractices(setupDiscovery, setupSituations, safety);
 
@@ -227,20 +259,7 @@ export function SetupDiscoveryScreen({
         </Text>
         {step === "preferences" && (
           <>
-            <View style={[styles.grid, singleColumn && styles.singleGrid]}>
-              {DISCOVERY_KEYS.map((key) => (
-                <View
-                  key={key}
-                  style={singleColumn ? styles.fullCell : styles.gridCell}
-                >
-                  <Choice
-                    label={groupLabels[key]}
-                    selected={setupDiscovery.includes(key)}
-                    onPress={() => togglePreference(key)}
-                  />
-                </View>
-              ))}
-            </View>
+            <TopicGrid selected={setupDiscovery} onToggle={togglePreference} />
             <Primary label="Continue" onPress={() => navigate("situations")} />
             <View style={styles.utility}>
               <Text accessibilityRole="header" style={styles.subheading}>
@@ -438,6 +457,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   selectedText: { fontFamily: fonts.strong },
+  disabled: { opacity: 0.55 },
   primary: {
     marginTop: 18,
     minHeight: 50,
@@ -529,5 +549,4 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   pressed: { opacity: 0.78 },
-  disabled: { opacity: 0.55 },
 });

@@ -36,6 +36,10 @@ export function useLocalSearchParams() {
   return useContext(RouteContext).params;
 }
 
+export function useIsFocused() {
+  return useContext(RouteContext).focused;
+}
+
 export function useFocusEffect(effect) {
   const { focused } = useContext(RouteContext);
   useEffect(() => (focused ? effect() : undefined), [focused, effect]);
@@ -45,7 +49,9 @@ export function usePreventRemove(enabled, callback) {
   const { index, guards, focused } = useContext(RouteContext);
   useEffect(() => {
     if (!guards || !focused || !enabled) return;
-    guards.set(index, (repeat) => callback({ repeat }));
+    guards.set(index, (repeat) =>
+      callback({ data: { action: { type: "GO_BACK" } }, repeat }),
+    );
     return () => guards.delete(index);
   }, [enabled, focused, guards, index, callback]);
   return useCallback(() => guards?.delete(index), [guards, index]);

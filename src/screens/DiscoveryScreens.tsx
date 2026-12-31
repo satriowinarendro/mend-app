@@ -1,251 +1,236 @@
 import React, { useState } from "react";
 import { Text, View } from "react-native";
+import { useIsFocused, usePreventRemove } from "expo-router";
 import {
-  FormTextInput as TextInput,
-  KeyboardFlatList,
-  SafeAreaFrame,
-} from "../components/layout";
-import {
-  M1ScreenProps,
-  Page,
-  Copy,
-  Section,
   Action,
+  Copy,
   ErrorText,
-  useNow,
-  useWrite,
+  Page,
+  Section,
   safetyFor,
   styles,
-  groupLabels,
+  useNow,
+  useWrite,
+  type M1ScreenProps,
 } from "./M1Shared";
 import {
-  browseGroups,
-  browsePractices,
-  SituationKey,
   suggestPractices,
+  type SituationKey,
 } from "../features/practices/catalog";
-import { DISCOVERY_KEYS, DiscoveryKey } from "../features/practices/types";
+import { type DiscoveryKey } from "../features/practices/types";
+import { situationLabels, TopicGrid } from "./SetupDiscoveryScreen";
+
+type DiscoveryStep = "preferences" | "situations" | "suggestions";
+
+function DiscoveryStepBackGuard({
+  step,
+  onBack,
+}: {
+  step: DiscoveryStep;
+  onBack: () => void;
+}) {
+  const focused = useIsFocused();
+  usePreventRemove(focused && step !== "preferences", ({ data, repeat }) => {
+    const type = data.action.type;
+    const count =
+      (data.action.payload as { count?: number } | undefined)?.count ?? 1;
+    if (type === "GO_BACK" || (type === "POP" && count === 1)) {
+      onBack();
+      return;
+    }
+
+    // Multi-screen and non-back navigation must leave discovery as requested.
+    repeat();
+  });
+  return null;
+}
+
+function sameTopics(left: DiscoveryKey[], right: DiscoveryKey[]): boolean {
+  return (
+    left.length === right.length && left.every((key) => right.includes(key))
+  );
+}
 
 export function DiscoveryScreen({
   state,
   dispatch,
   navigate,
-  back,
-  setupDiscovery,
-  setSetupDiscovery,
+  hasRouteHeader = false,
 }: M1ScreenProps) {
   const now = useNow();
   const safety = safetyFor(state, now);
-  const [keys, setKeys] = useState<DiscoveryKey[]>(
-    state.setupComplete ? state.discovery : (setupDiscovery ?? []),
-  );
+  const [keys, setKeys] = useState<DiscoveryKey[]>([...state.discovery]);
   const [situations, setSituations] = useState<SituationKey[]>([]);
-  const [step, setStep] = useState<"preferences" | "situations" | "results">(
-    "preferences",
-  );
+  const [step, setStep] = useState<DiscoveryStep>("preferences");
   const { busy, error, write } = useWrite(dispatch);
-  const toggleKey = (key: DiscoveryKey) =>
-    setKeys((prev) =>
-      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
-    );
+  const hasTopicEdits = !sameTopics(keys, state.discovery);
   const suggestions = suggestPractices(keys, situations, safety);
-  async function savePreferences() {
-    if (!state.setupComplete) {
-      setSetupDiscovery?.(keys);
+  const canShowCue =
+    !safety.contactPaused && !safety.fullPaused && !safety.rest;
+
+  async function continueFromPreferences() {
+    if (!hasTopicEdits) {
       setStep("situations");
       return;
     }
     if (await write({ type: "setDiscovery", keys })) setStep("situations");
   }
-  return (
-    <Page title="Find a practice">
-      {step === "preferences" && (
-        <>
-          <Section title="What would you like to improve?">
-            <Copy>
-              Choose any that feel useful. You can change or clear these later.
-            </Copy>
-            {DISCOVERY_KEYS.map((key) => (
-              <Action
-                key={key}
-                label={groupLabels[key]}
-                selected={keys.includes(key)}
-                onPress={() => toggleKey(key)}
-              />
-            ))}
-          </Section>
-          <Action
-            primary
-            label={
-              state.setupComplete
-                ? "Save preferences and continue"
-                : "Continue with these preferences"
-            }
-            disabled={busy}
-            onPress={() => void savePreferences()}
-          />
-          <Action
-            label="Continue without changing preferences"
-            onPress={() => {
-              setKeys(state.setupComplete ? state.discovery : []);
-              if (!state.setupComplete) setSetupDiscovery?.([]);
-              setStep("situations");
-            }}
-          />
-        </>
-      )}
-      {step === "situations" && (
-        <>
-          <Section title="A situation to consider">
-            <Copy>Choose a situation if it fits, or skip this step.</Copy>
-            {(Object.keys(situationLabels) as SituationKey[]).map((key) => (
-              <Action
-                key={key}
-                label={situationLabels[key]}
-                selected={situations.includes(key)}
-                onPress={() =>
-                  setSituations((prev) =>
-                    prev.includes(key)
-                      ? prev.filter((item) => item !== key)
-                      : [...prev, key],
-                  )
-                }
-              />
-            ))}
-          </Section>
-          <Action
-            primary
-            label="See suggestions"
-            onPress={() => setStep("results")}
-          />
-          <Action
-            label="Back to preferences"
-            onPress={() => setStep("preferences")}
-          />
-        </>
-      )}
-      {step === "results" && (
-        <>
-          <Section title="Suggestions">
-            {suggestions.length === 0 && (
-              <Copy>
-                No suggestions from these choices right now. You can browse
-                available practices.
-              </Copy>
-            )}
-            {suggestions.map((practice, index) => (
-              <Action
-                key={practice.id}
-                primary={index === 0}
-                label={
-                  (index === 0 ? "View suggestion - " : "View alternative - ") +
-                  practice.label
-                }
-                onPress={() => {
-                  if (!state.setupComplete) setSetupDiscovery?.(keys);
-                  navigate("detail", { id: practice.id });
-                }}
-              />
-            ))}
-          </Section>
-          <Action
-            label="Back to situations"
-            onPress={() => setStep("situations")}
-          />
-        </>
-      )}
-      <Action
-        label="Browse all practices"
-        onPress={() => {
-          if (!state.setupComplete) setSetupDiscovery?.(keys);
-          navigate("catalog");
-        }}
-      />
-      <Action
-        label="Close discovery"
-        onPress={() => {
-          if (!state.setupComplete) setSetupDiscovery?.([]);
-          back();
-        }}
-      />
-      <ErrorText error={error} />
-    </Page>
-  );
-}
 
-const situationLabels: Record<SituationKey, string> = {
-  invitation: "I say yes before checking how a plan affects us.",
-  workFatigue: "I go quiet when work gets tiring.",
-  listenFirst: "I start solving things before I listen.",
-  forgottenPromises: "I forget things I promised to do.",
-  unevenPlanning: "One of us carries most of the planning.",
-};
+  function continueWithoutSaving() {
+    setKeys([...state.discovery]);
+    setStep("situations");
+  }
 
-export function CatalogScreen({ state, navigate, params }: M1ScreenProps) {
-  const now = useNow();
-  const safety = safetyFor(state, now);
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<DiscoveryKey | null>(null);
-  const groups = browseGroups(query, safety);
-  const all = browsePractices(query, safety);
-  const list = group ? (groups[group] ?? []) : all;
+  function goBackWithinDiscovery() {
+    setStep((current) =>
+      current === "suggestions"
+        ? "situations"
+        : current === "situations"
+          ? "preferences"
+          : current,
+    );
+  }
+
+  function openCatalog() {
+    navigate("catalog");
+  }
+
+  function toggleTopic(key: DiscoveryKey) {
+    if (busy) return;
+    setKeys((previous) =>
+      previous.includes(key)
+        ? previous.filter((item) => item !== key)
+        : [...previous, key],
+    );
+  }
+
+  function toggleSituation(key: SituationKey) {
+    setSituations((previous) =>
+      previous.includes(key)
+        ? previous.filter((item) => item !== key)
+        : [...previous, key],
+    );
+  }
+
   return (
-    <SafeAreaFrame edges={["left", "right", "bottom"]} style={styles.page}>
-      <KeyboardFlatList
-        style={styles.page}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        data={list}
-        keyExtractor={(practice) => practice.id}
-        ListHeaderComponent={
-          <View style={styles.section}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Browse practices
-            </Text>
-            <Text style={styles.label}>Search practices</Text>
-            <TextInput
-              accessibilityLabel="Search practices"
-              style={styles.input}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search by practice"
+    <>
+      {hasRouteHeader ? (
+        <DiscoveryStepBackGuard step={step} onBack={goBackWithinDiscovery} />
+      ) : null}
+      <Page title={hasRouteHeader ? undefined : "Find a practice"}>
+        {step === "preferences" ? (
+          <>
+            <Section title="What would you like to improve?">
+              <Copy>This is optional. Choose any topics that feel useful.</Copy>
+              <TopicGrid
+                selected={keys}
+                onToggle={toggleTopic}
+                disabled={busy}
+              />
+            </Section>
+            <Action
+              primary
+              label={
+                hasTopicEdits ? "Save preferences and continue" : "Continue"
+              }
+              disabled={busy}
+              onPress={() => void continueFromPreferences()}
             />
-            <Section title="Browse groups">
+            {hasTopicEdits ? (
               <Action
-                label="All practices"
-                selected={group === null}
-                onPress={() => setGroup(null)}
+                label="Continue without saving"
+                disabled={busy}
+                onPress={continueWithoutSaving}
               />
-              {DISCOVERY_KEYS.map((key) => (
+            ) : null}
+            {keys.length > 0 ? (
+              <Action
+                label="Clear all"
+                disabled={busy}
+                onPress={() => setKeys([])}
+              />
+            ) : null}
+          </>
+        ) : null}
+
+        {step === "situations" ? (
+          <>
+            <Section title="A situation to consider">
+              <Copy>Choose any that fit, or skip this optional step.</Copy>
+              {(Object.keys(situationLabels) as SituationKey[]).map((key) => (
                 <Action
                   key={key}
-                  label={groupLabels[key]}
-                  selected={group === key}
-                  onPress={() => setGroup(key)}
+                  label={situationLabels[key]}
+                  selected={situations.includes(key)}
+                  onPress={() => toggleSituation(key)}
                 />
               ))}
             </Section>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Practices
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={
-          <Copy>No matching practices. Try another search or group.</Copy>
-        }
-        renderItem={({ item }) => (
-          <Action
-            label={item.label}
-            onPress={() =>
-              navigate("detail", {
-                id: item.id,
-                slot: params?.slot,
-                returnTo: params?.returnTo,
-              })
-            }
-          />
-        )}
-      />
-    </SafeAreaFrame>
+            <Action
+              primary
+              label="See suggestions"
+              onPress={() => setStep("suggestions")}
+            />
+          </>
+        ) : null}
+
+        {step === "suggestions" ? (
+          <>
+            {suggestions.length === 0 ? (
+              <Section title="Suggestions">
+                <Copy>
+                  No suggestions from these choices right now. You can browse
+                  available practices.
+                </Copy>
+              </Section>
+            ) : (
+              <>
+                <Section title="Suggested practice">
+                  <View style={styles.card}>
+                    <Text
+                      accessibilityRole="header"
+                      style={styles.sectionTitle}
+                    >
+                      {suggestions[0].label}
+                    </Text>
+                    {canShowCue ? (
+                      <Text style={styles.copy}>
+                        {suggestions[0].todayReminder}
+                      </Text>
+                    ) : null}
+                    <Action
+                      primary
+                      label="View suggestion"
+                      onPress={() =>
+                        navigate("detail", { id: suggestions[0].id })
+                      }
+                    />
+                  </View>
+                </Section>
+                {suggestions.length > 1 ? (
+                  <Section title="Other options">
+                    {suggestions.slice(1, 3).map((practice) => (
+                      <Action
+                        key={practice.id}
+                        label={`View alternative: ${practice.label}`}
+                        onPress={() => navigate("detail", { id: practice.id })}
+                      />
+                    ))}
+                  </Section>
+                ) : null}
+              </>
+            )}
+          </>
+        ) : null}
+
+        <Action
+          primary={step === "suggestions" && suggestions.length === 0}
+          label="Browse all practices"
+          disabled={busy}
+          onPress={openCatalog}
+        />
+        {step === "preferences" ? <ErrorText error={error} /> : null}
+      </Page>
+    </>
   );
 }

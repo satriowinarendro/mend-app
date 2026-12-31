@@ -1,5 +1,11 @@
-import React, { useState } from "react";
-import { Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+  type ViewInstance,
+} from "react-native";
 import { FormTextInput as TextInput } from "../components/layout";
 import {
   M1ScreenProps,
@@ -15,12 +21,96 @@ import {
 } from "./M1Shared";
 import { canBrowsePractice, getPractice } from "../features/practices/catalog";
 import { PracticeContext } from "../features/practices/types";
+import { todayCue } from "../features/today/rules";
+import { PracticeSheet } from "./PracticeSheet";
 
-export function PracticesScreen({ state, navigate, dispatch }: M1ScreenProps) {
+function ManageAction({
+  label,
+  accessibilityLabel,
+  layout = "inline",
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  layout?: "inline" | "stacked" | "main";
+  onPress: (focusRef: React.RefObject<ViewInstance | null>) => void;
+}) {
+  const focusRef = useRef<ViewInstance>(null);
+  return (
+    <Pressable
+      ref={focusRef}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={() => onPress(focusRef)}
+      style={({ pressed }) => [
+        styles.manageAction,
+        layout === "stacked" && styles.manageActionStacked,
+        layout === "main" && styles.manageActionMain,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={styles.manageActionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function PracticesScreen({
+  state,
+  navigate,
+  dispatch,
+  hasRouteHeader,
+}: M1ScreenProps) {
   const now = useNow();
   const safety = safetyFor(state, now);
+  const cue = todayCue(state, now);
+  const { width, fontScale } = useWindowDimensions();
+  const compactPracticeRows = width / fontScale < 340;
   const { busy, error, write } = useWrite(dispatch);
+  const [managingId, setManagingId] = useState<string | null>(null);
+  const [confirmingRemovalId, setConfirmingRemovalId] = useState<string | null>(
+    null,
+  );
+  const [returnFocusRef, setReturnFocusRef] = useState<
+    React.RefObject<ViewInstance | null> | undefined
+  >();
+  const savedPractices = state.savedIds.flatMap((id) => {
+    const practice = getPractice(id);
+    return practice && canBrowsePractice(practice, safety) ? [practice] : [];
+  });
+
+  useEffect(() => {
+    if (managingId && !state.activeIds.includes(managingId)) {
+      const timer = setTimeout(() => {
+        setConfirmingRemovalId(null);
+        setManagingId(null);
+        setReturnFocusRef(undefined);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [managingId, state.activeIds]);
+
+  function openManage(
+    id: string,
+    focusRef: React.RefObject<ViewInstance | null>,
+  ) {
+    setReturnFocusRef(focusRef);
+    setConfirmingRemovalId(null);
+    setManagingId(id);
+  }
+
+  function closeManage() {
+    if (busy) return;
+    setConfirmingRemovalId(null);
+    setManagingId(null);
+  }
+
   async function remove(id: string) {
+    if (!state.activeIds.includes(id)) {
+      setConfirmingRemovalId(null);
+      setManagingId(null);
+      setReturnFocusRef(undefined);
+      return;
+    }
     const ids = state.activeIds.filter((item) => item !== id);
     if (
       await write({
@@ -30,97 +120,224 @@ export function PracticesScreen({ state, navigate, dispatch }: M1ScreenProps) {
         expectedActiveIds: state.activeIds,
       })
     ) {
-      setRemoving(null);
+      setConfirmingRemovalId(null);
+      setManagingId(null);
+      setReturnFocusRef(undefined);
     }
   }
-  const [removing, setRemoving] = useState<string | null>(null);
-  const renderPractice = (id: string, slot: number) => {
+
+  const renderManageAction = (
+    id: string,
+    practiceLabel: string,
+    visible: boolean,
+  ) => (
+    <ManageAction
+      accessibilityLabel={
+        visible ? `Manage ${practiceLabel}` : "Manage practice"
+      }
+      label="Manage practice"
+      layout={
+        id === state.activeIds[0]
+          ? "main"
+          : compactPracticeRows
+            ? "stacked"
+            : "inline"
+      }
+      onPress={(focusRef) => openManage(id, focusRef)}
+    />
+  );
+
+  const renderMainPractice = () => {
+    const id = state.activeIds[0];
+    if (!id) {
+      return (
+        <View style={styles.card}>
+          <Copy>
+            Pick one action to remember during your day. You can also use Plans
+            and Notes without choosing one.
+          </Copy>
+          <Action
+            primary
+            label="Find a practice"
+            onPress={() => navigate("discover")}
+          />
+          <Action
+            label="Browse all practices"
+            onPress={() => navigate("catalog", { slot: 0 })}
+          />
+        </View>
+      );
+    }
+    const practice = getPractice(id);
+    if (!practice) return null;
+    const visible = canBrowsePractice(practice, safety);
+    const currentCue = cue?.practice.id === id ? cue.text : null;
+    return (
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.practiceTitle}>
+          {visible ? practice.label : "Practice hidden during pause"}
+        </Text>
+        {visible && currentCue ? (
+          <Text style={styles.copy}>{currentCue}</Text>
+        ) : null}
+        {visible ? (
+          <Action
+            primary
+            label="View practice"
+            onPress={() => navigate("detail", { id, slot: 0 })}
+          />
+        ) : null}
+        {renderManageAction(id, practice.label, visible)}
+      </View>
+    );
+  };
+
+  const renderAdditionalPractice = (id: string, slot: number) => {
     const practice = getPractice(id);
     if (!practice) return null;
     const visible = canBrowsePractice(practice, safety);
     return (
-      <View key={id} style={styles.card}>
-        <Copy>{visible ? practice.label : "Practice hidden during pause"}</Copy>
-        {visible && (
-          <Action
-            label="View or edit"
+      <View
+        key={id}
+        style={[
+          styles.practiceRow,
+          compactPracticeRows && styles.practiceRowStacked,
+        ]}
+      >
+        {visible ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`View ${practice.label}`}
             onPress={() => navigate("detail", { id, slot })}
-          />
-        )}
-        <Action
-          label="Change practice"
-          onPress={() => navigate("catalog", { slot })}
-        />
-        {removing === id ? (
-          <>
-            <Copy>
-              Remove this practice from Practicing now? Earlier records stay
-              saved.
-            </Copy>
-            <Action label="Cancel removal" onPress={() => setRemoving(null)} />
-            <Action
-              label="Confirm removal"
-              disabled={busy}
-              onPress={() => void remove(id)}
-            />
-          </>
+            style={({ pressed }) => [
+              styles.practiceRowView,
+              compactPracticeRows && styles.practiceRowViewStacked,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.practiceRowText}>{practice.label}</Text>
+          </Pressable>
         ) : (
-          <Action
-            label="Remove from practicing"
-            onPress={() => setRemoving(id)}
-          />
+          <View
+            accessible={false}
+            style={[
+              styles.practiceRowView,
+              compactPracticeRows && styles.practiceRowViewStacked,
+            ]}
+          >
+            <Text style={styles.practiceRowText}>
+              Practice hidden during pause
+            </Text>
+          </View>
         )}
+        {renderManageAction(id, practice.label, visible)}
       </View>
     );
   };
+
+  const activeManagePractice =
+    managingId && state.activeIds.includes(managingId)
+      ? getPractice(managingId)
+      : undefined;
+  const activeManageVisible = activeManagePractice
+    ? canBrowsePractice(activeManagePractice, safety)
+    : false;
+
   return (
-    <Page title="My practices">
-      <Section title="Practicing now">
-        {state.activeIds[0] ? (
-          renderPractice(state.activeIds[0], 0)
-        ) : (
-          <Action
-            primary
-            label="Choose a main practice"
-            onPress={() => navigate("catalog", { slot: 0 })}
-          />
-        )}
-      </Section>
-      <Section title="Also practicing">
-        {state.activeIds
-          .slice(1)
-          .map((id, index) => renderPractice(id, index + 1))}
-        {state.activeIds.length < 3 && (
-          <Action
-            label="Add a practice"
-            onPress={() =>
-              navigate("catalog", { slot: state.activeIds.length })
-            }
-          />
-        )}
-      </Section>
-      <Section title="Saved for later">
-        {state.savedIds.length === 0 && <Copy>No saved practices yet.</Copy>}
-        {state.savedIds.map((id) => {
-          const practice = getPractice(id);
-          return practice && canBrowsePractice(practice, safety) ? (
+    <Page title={hasRouteHeader ? undefined : "My practices"}>
+      <Section title="Practicing now">{renderMainPractice()}</Section>
+      {state.activeIds.length > 0 ? (
+        <Section title="Also practicing">
+          {state.activeIds
+            .slice(1)
+            .map((id, index) => renderAdditionalPractice(id, index + 1))}
+          {state.activeIds.length < 3 ? (
             <Action
-              key={id}
-              label={practice.label}
-              onPress={() => navigate("detail", { id })}
+              label="Add a practice"
+              onPress={() =>
+                navigate("catalog", { slot: state.activeIds.length })
+              }
             />
-          ) : null;
-        })}
+          ) : null}
+        </Section>
+      ) : null}
+      {state.activeIds.length > 0 ? (
+        <View style={styles.discoveryActions}>
+          <Action
+            label="Personalize suggestions"
+            onPress={() => navigate("discover")}
+          />
+          <Action
+            label="Browse all practices"
+            onPress={() => navigate("catalog")}
+          />
+        </View>
+      ) : null}
+      <Section title="Saved for later">
+        {state.savedIds.length === 0 ? (
+          <Copy>No saved practices yet.</Copy>
+        ) : null}
+        {state.savedIds.length > 0 && savedPractices.length === 0 ? (
+          <Copy>No saved practices to show right now.</Copy>
+        ) : null}
+        {savedPractices.map((practice) => (
+          <Action
+            key={practice.id}
+            label={practice.label}
+            onPress={() => navigate("detail", { id: practice.id })}
+          />
+        ))}
       </Section>
-      <Action
-        label="Personalize suggestions"
-        onPress={() => navigate("discover")}
-      />
-      <Action
-        label="Browse all practices"
-        onPress={() => navigate("catalog")}
-      />
-      <ErrorText error={error} />
+      <PracticeSheet
+        title={
+          activeManageVisible && activeManagePractice
+            ? `Manage ${activeManagePractice.label}`
+            : "Manage practice"
+        }
+        visible={!!activeManagePractice}
+        onClose={closeManage}
+        returnFocusRef={returnFocusRef}
+      >
+        {activeManagePractice && managingId ? (
+          confirmingRemovalId === managingId ? (
+            <>
+              <Copy>
+                Remove this practice from Practicing now? Earlier records stay
+                saved.
+              </Copy>
+              <Action
+                label="Cancel removal"
+                disabled={busy}
+                onPress={() => setConfirmingRemovalId(null)}
+              />
+              <Action
+                primary
+                label="Confirm removal"
+                disabled={busy}
+                onPress={() => void remove(managingId)}
+              />
+            </>
+          ) : (
+            <>
+              <Action
+                label="Change practice"
+                onPress={() => {
+                  const slot = state.activeIds.indexOf(managingId);
+                  setReturnFocusRef(undefined);
+                  closeManage();
+                  navigate("catalog", { slot: slot >= 0 ? slot : 0 });
+                }}
+              />
+              <Action
+                label="Remove from practicing"
+                onPress={() => setConfirmingRemovalId(managingId)}
+              />
+            </>
+          )
+        ) : null}
+        <ErrorText error={error} />
+      </PracticeSheet>
+      {!activeManagePractice ? <ErrorText error={error} /> : null}
     </Page>
   );
 }

@@ -538,6 +538,100 @@ it("keeps optional choices through Back and activates only after viewing and sta
   }
 });
 
+it("keeps in-app discovery drafts across Browse and details and starts the chosen practice", async () => {
+  const initial: M1State = { ...state(true), discovery: ["trust"] };
+  jest.mocked(readM1State).mockResolvedValue(initial);
+  jest.mocked(applyM1Command).mockResolvedValue({
+    ...initial,
+    activeIds: ["listen.01"],
+  });
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Find a practice");
+    await expectPath(app, "/discover");
+    expect(
+      app.getByRole("button", { name: "Rebuild trust", selected: true }),
+    ).toBeTruthy();
+
+    await press(app, "Communicate better");
+    await press(app, "Browse all practices");
+    await expectPath(app, "/catalog");
+    await act(async () => router.back());
+    await expectPath(app, "/discover");
+    expect(
+      app.getByRole("button", {
+        name: "Communicate better",
+        selected: true,
+      }),
+    ).toBeTruthy();
+
+    await press(app, "Continue without saving");
+    await expectPath(app, "/discover");
+    await act(async () => router.back());
+    await expectPath(app, "/discover");
+    expect(
+      app.getByRole("button", { name: "Rebuild trust", selected: true }),
+    ).toBeTruthy();
+    expect(
+      app.getByRole("button", {
+        name: "Communicate better",
+        selected: false,
+      }),
+    ).toBeTruthy();
+
+    await press(app, "Continue");
+    await press(app, "I start solving things before I listen.");
+    await press(app, "See suggestions");
+    expect(app.getByText("Ask before giving advice")).toBeTruthy();
+    await act(async () => router.back());
+    await expectPath(app, "/discover");
+    expect(app.getByRole("button", { name: "See suggestions" })).toBeTruthy();
+    await press(app, "See suggestions");
+
+    await press(app, "Browse all practices");
+    await expectPath(app, "/catalog");
+    await act(async () => router.back());
+    await expectPath(app, "/discover");
+    expect(app.getByRole("button", { name: "View suggestion" })).toBeTruthy();
+
+    await press(app, "View suggestion");
+    await expectPath(app, "/detail");
+    expect(app.getSearchParams()).toMatchObject({ id: "listen.01" });
+    await act(async () => router.back());
+    await expectPath(app, "/discover");
+    await press(app, "View suggestion");
+    await expectPath(app, "/detail");
+    await press(app, "Start this practice");
+    await expectPath(app, "/today");
+    expect(applyM1Command).toHaveBeenCalledWith({
+      type: "setPractices",
+      ids: ["listen.01"],
+      confirmed: false,
+      expectedActiveIds: [],
+      discovery: undefined,
+    });
+  } finally {
+    await app.unmount();
+  }
+}, 30000);
+
+it("allows a deliberate multi-screen dismiss from an intermediate discovery step", async () => {
+  jest.mocked(readM1State).mockResolvedValue(state(true));
+  const app = await renderRouter("./src/app", { initialUrl: "/today" });
+  try {
+    await expectPath(app, "/today");
+    await press(app, "Find a practice");
+    await expectPath(app, "/discover");
+    await press(app, "Continue");
+    await press(app, "See suggestions");
+    await act(async () => router.dismiss(2));
+    await expectPath(app, "/today");
+  } finally {
+    await app.unmount();
+  }
+});
+
 it("returns from the existing catalog to optional setup without replacing the main practice", async () => {
   const main = PRACTICES[0];
   const extra = PRACTICES[1];

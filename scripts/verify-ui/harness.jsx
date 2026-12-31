@@ -115,7 +115,10 @@ const contactPractice = PRACTICES.find(
 const contactCue = "Ask before making a shared plan.";
 
 const initial = {
-  calendarDay: localClock(new Date()).day,
+  calendarDay:
+    query.get("stale") === "1"
+      ? offsetDay(today, -1)
+      : localClock(new Date()).day,
   setupComplete: !["setupFind", "situations", "suggestions"].includes(screen),
   discovery: [],
   activeIds: ["setupFind", "situations", "suggestions"].includes(screen)
@@ -147,7 +150,10 @@ const initial = {
           : screen === "paused"
             ? { full: { scope: "full", startedAt: Date.now(), endsAt: null } }
             : {},
-  dayChoice: null,
+  dayChoice:
+    query.get("rest") === "1"
+      ? { day: today, dayType: null, rest: true }
+      : null,
 };
 
 const screens = {
@@ -165,6 +171,11 @@ const screens = {
   discover: DiscoveryScreen,
   pause: PauseScreen,
   day: PauseScreen,
+};
+const routeHeaderTitles = {
+  practices: "My practices",
+  discover: "Find a practice",
+  catalog: "Browse practices",
 };
 
 // The browser adapter uses the same shared tab bar and feature routes as the app.
@@ -569,6 +580,7 @@ function Harness() {
         <View style={{ flex: 1, height: "100%" }}>
           {stack.map((entry, index) => {
             const Screen = screens[entry.screen] || SetupPreferencesScreen;
+            const headerTitle = routeHeaderTitles[entry.screen];
             const body =
               query.get("evidence") === "1" &&
               index === 0 &&
@@ -726,6 +738,7 @@ function Harness() {
                   openCapacityReminders={() => navigate("transitions")}
                   openJournal={openJournal}
                   params={entry.params}
+                  hasRouteHeader={!!headerTitle}
                   setupDiscovery={setupDiscovery}
                   setSetupDiscovery={setSetupDiscovery}
                   setupSituations={setupSituations}
@@ -761,6 +774,51 @@ function Harness() {
                   index={index}
                   guards={guards}
                 >
+                  {headerTitle ? (
+                    <div
+                      style={{
+                        height: 56,
+                        flexShrink: 0,
+                        display: "flex",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        paddingLeft: 16,
+                        paddingRight: 16,
+                        background: "#FCFBF7",
+                        borderBottom: "1px solid #A5B7AF",
+                      }}
+                    >
+                      {index > 0 ? (
+                        <button
+                          aria-label="Back"
+                          onClick={back}
+                          style={{
+                            minWidth: 48,
+                            minHeight: 48,
+                            border: 0,
+                            background: "transparent",
+                            color: "#173C38",
+                            fontSize: 28,
+                          }}
+                        >
+                          ‹
+                        </button>
+                      ) : null}
+                      <h1
+                        style={{
+                          margin: 0,
+                          color: "#173C38",
+                          fontFamily: "DMSans_600SemiBold",
+                          fontSize: 18,
+                          lineHeight: "24px",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {headerTitle}
+                      </h1>
+                    </div>
+                  ) : null}
                   {query.get("evidence") !== "1" &&
                   ["today", "paused", "plans"].includes(entry.screen) ? (
                     <TabFrame>{body}</TabFrame>
