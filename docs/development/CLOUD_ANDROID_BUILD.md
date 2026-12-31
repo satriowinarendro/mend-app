@@ -19,10 +19,10 @@ The scripts discover retained sibling directories named `mend-cloud-toolchain`, 
 | Node / npm | 24.24.0 / 11.21.3 |
 | Full JDK | Temurin 21.0.13.1+2 |
 | Android command-line tools | 20.0 (build 14742923) |
-| Android SDK | Platform 37.0, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.22.1 |
+| Android SDK | Platform 37.0, build-tools 37.0.0 and 36.0.0, platform-tools, NDK 27.1.12297006, CMake 3.22.1 |
 | Gradle | 9.4.1 from the generated wrapper. Its checksum is pinned by `prepare-verification.sh` |
 
-The setup script asks `sdkmanager` to install only the four pinned packages. Review any license prompt interactively. The script never accepts licenses automatically. The build runs a local preflight before `npm ci` and checks the exact installed package IDs and tool paths. If a pin is missing, run setup first. Gradle may still install ancillary SDK packages covered by an accepted license, as described in the [Android SDK documentation](https://developer.android.com/studio/intro/update).
+The setup script asks `sdkmanager` to install the listed packages. Build-tools 36.0.0 and platform-tools are needed by the observed Gradle build. The platform-tools package has no versioned ID, so setup installs the available revision and preflight checks its registration and `adb`. The observed revision was 37.0.3. Review any license prompt interactively. The script never accepts licenses automatically. The build runs a local preflight before `npm ci` and checks the installed package IDs and tool paths. If a package is missing, run setup first. Gradle may still install other ancillary SDK packages covered by an accepted license, as described in the [Android SDK documentation](https://developer.android.com/studio/intro/update).
 
 Command-line tools 20.0 can print a non-blocking SDK XML version 4 warning while reading current package metadata. The setup script still checks the installed package IDs and tool paths before reporting success.
 
@@ -44,7 +44,9 @@ scripts/build-cloud-apk.sh --strict --ui
 
 These commands are optional local diagnostics. The first reports a failed live `npx expo install --check` and continues with the unchanged lockfile. Strict mode stops on that failure. Unset `MEND_BUILD_VARIANT` to verify the canonical app ID. Add `--ui` for visible changes when diagnosing them. An optional commit can follow the flags. No separate pre-push suite or diagnostic APK is required.
 
-The script checks the pinned tools, runs clean `npm ci`, Expo compatibility, TypeScript, lint, formatting, Jest and reminder checks, then performs clean Android prebuild, disposable signing, Gradle release compilation and the packaged APK audit. It validates the native ABI set and reports the source commit, output path and SHA-256. The default work directory is the sibling `mend-build-work`. Set `MEND_WORK_ROOT` for a disk-backed location with sufficient space. Existing artifacts are never overwritten.
+The script checks the pinned tools, runs clean `npm ci`, Expo compatibility, TypeScript, lint, formatting, Jest and reminder checks, then performs clean Android prebuild, disposable signing, Gradle release compilation and the packaged APK audit. It validates the native ABI set and reports the source commit, output path and SHA-256. The default work directory is the sibling `mend-build-work`. Set `MEND_WORK_ROOT` for a disk-backed location with sufficient space and `GRADLE_USER_HOME` for a reusable disk-backed cache. Existing artifacts are never overwritten.
+
+The compatibility check makes up to three attempts, with two retries for recognized proxy or connection timeouts. Strict mode still stops on dependency mismatches, other failures or exhausted retries. Setup removes only temporary downloads and extraction directories it created. Build cleanup removes its own temporary checkout and staging file, unless failed-build retention is enabled. Existing downloads, caches and published artifacts are preserved.
 
 `--ui` runs the existing browser harness after host checks. It uses `MEND_CHROMIUM_EXECUTABLE` when set, otherwise the Playwright cache. The script checks that the selected browser launches before host checks. Install the pinned Playwright browser with `npx playwright install chromium` if needed. No browser or package is installed automatically. Successful screenshots and `run.json` are saved in a unique `ui-<commit>-<suffix>` directory under `MEND_UI_ARTIFACT_DIR`, which defaults to the sibling `mend-ui-artifacts` directory outside the APK artifact directory. Review the screenshots and interactions against the [approved design](../design/INDEX.md) using the [visual review procedure](WORKFLOW.md#visual-and-navigation-review). Record the review and any remaining device checks. Browser tests cannot certify Android system Back, TalkBack, safe areas, font scaling, encrypted storage or notification behavior.
 
@@ -70,9 +72,9 @@ Each Cloud build generates and deletes a new disposable signer. A later build ca
 
 ## Gradle resources
 
-The default profile uses two Gradle workers, a 2 GiB Gradle heap, 768 MiB metaspace, a 512 MiB Kotlin daemon heap and two active JVM processors. Gradle parallel execution is disabled. Native CMake and make parallelism default to two jobs. The build applies these settings to its child processes only.
+Preflight reports available space for work, Gradle cache and artifacts. It warns when work or Gradle cache space falls below 5 GiB. It also reports available memory when detectable. These reports do not block the build. The standard profile uses two Gradle workers, a 2 GiB Gradle heap, 768 MiB metaspace, a 512 MiB Kotlin daemon heap and two active JVM processors. Native CMake and make parallelism default to two jobs. Below an estimated 4 GiB available memory, the defaults use one worker, a 1536 MiB heap and one native job. Gradle parallel execution is disabled. The build applies these settings to its child processes only.
 
-When `taskset` and CPU affinity are available, the script selects up to two allowed CPUs for Gradle. Set `MEND_CPU_AFFINITY=0` to disable this limit. `MEND_GRADLE_WORKERS` accepts a positive integer. `MEND_GRADLE_JVM_ARGS` replaces the full Gradle JVM argument string. `CMAKE_BUILD_PARALLEL_LEVEL` and `MAKEFLAGS` can also be set by the caller. The successful Cloud build used this resource profile together. The individual settings were not tested independently.
+When `taskset` and CPU affinity are available, the script selects up to two allowed CPUs for Gradle. Set `MEND_CPU_AFFINITY=0` to disable this limit. `MEND_GRADLE_WORKERS` accepts a positive integer. `MEND_GRADLE_JVM_ARGS` replaces the full Gradle JVM argument string. `CMAKE_BUILD_PARALLEL_LEVEL` and `MAKEFLAGS` can also be set by the caller. Explicit settings take precedence. Free memory and disk before retrying a resource failure.
 
 On failure, `MEND_KEEP_FAILED_BUILD=1` retains the generated checkout and log and prints its location. The directory may contain the disposable signer and build configuration. Keep it private and delete it after diagnosis. A manual retry does not automatically audit or copy an APK.
 

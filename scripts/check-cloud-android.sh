@@ -17,7 +17,8 @@ if ! grep -Eq '^[[:xdigit:]]{40}$' "$ANDROID_HOME/licenses/android-sdk-license" 
 fi
 for path in \
   "$ANDROID_HOME/platforms/android-37.0/android.jar" \
-  "$ANDROID_HOME/ndk/27.1.12297006/source.properties"; do
+  "$ANDROID_HOME/ndk/27.1.12297006/source.properties" \
+  "$ANDROID_HOME/platform-tools/source.properties"; do
   [[ -f "$path" ]] || { echo "Missing pinned SDK component: $path. Run scripts/setup-cloud-android.sh first." >&2; exit 1; }
 done
 for path in \
@@ -25,14 +26,27 @@ for path in \
   "$ANDROID_HOME/cmdline-tools/20.0/bin/apkanalyzer" \
   "$ANDROID_HOME/build-tools/37.0.0/aapt2" \
   "$ANDROID_HOME/build-tools/37.0.0/apksigner" \
+  "$ANDROID_HOME/build-tools/36.0.0/aapt2" \
+  "$ANDROID_HOME/platform-tools/adb" \
   "$ANDROID_HOME/cmake/3.22.1/bin/cmake"; do
   [[ -x "$path" ]] || { echo "Missing pinned SDK tool: $path. Run scripts/setup-cloud-android.sh first." >&2; exit 1; }
 done
 installed="$(sdkmanager --list_installed --sdk_root="$ANDROID_HOME")"
-for package in 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'; do
+for package in 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' \
+  'platform-tools' 'ndk;27.1.12297006' 'cmake;3.22.1'; do
   if ! awk -F'|' -v expected="$package" '{ gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); if ($1 == expected) found=1 } END { exit !found }' <<<"$installed"; then
     echo "Missing registered SDK package: $package. Run scripts/setup-cloud-android.sh first." >&2
     exit 1
   fi
 done
+for version in 36.0.0 37.0.0; do
+  grep -Fqx "Pkg.Revision=$version" "$ANDROID_HOME/build-tools/$version/source.properties" || {
+    echo "Unexpected Android build-tools revision at $ANDROID_HOME/build-tools/$version." >&2
+    exit 1
+  }
+done
+grep -Eq '^Pkg\.Revision=[0-9]+([.][0-9]+)*[[:space:]]*$' "$ANDROID_HOME/platform-tools/source.properties" || {
+  echo 'Android platform-tools revision is missing or invalid.' >&2
+  exit 1
+}
 echo 'Pinned Cloud Android toolchain is ready.'
